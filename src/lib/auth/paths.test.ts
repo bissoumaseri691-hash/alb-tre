@@ -100,7 +100,6 @@ describe("matcher du proxy", () => {
       "/_next/image",
       "/favicon.ico",
       "/manifest.webmanifest",
-      "/robots.txt",
       "/api/webhooks/meta",
       "/api/inngest",
       "/logo.png",
@@ -112,7 +111,8 @@ describe("matcher du proxy", () => {
   });
 
   it("couvre les pages et API applicatives (rafraîchissement de session)", () => {
-    for (const p of ["/", "/pipeline", "/leads/1", "/connexion", "/mfa/verifier", "/api/leads", "/reglages"]) {
+    // robots.txt aussi : fermé sur l'adresse séparée du CRM (src/lib/auth/hosts.ts).
+    for (const p of ["/", "/pipeline", "/leads/1", "/connexion", "/mfa/verifier", "/api/leads", "/reglages", "/robots.txt", "/sitemap.xml"]) {
       expect(re.test(p), p).toBe(true);
     }
   });

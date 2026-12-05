@@ -10,6 +10,11 @@ import { z } from "zod";
 const EnvSchema = z.object({
   APP_ENV: z.enum(["development", "test", "staging", "production"]).default("development"),
   APP_URL: z.url().default("http://localhost:3000"),
+  /**
+   * Adresse séparée du CRM (ex. https://albatre-crm.vercel.app), servie par la même application.
+   * Absente : site et CRM partagent APP_URL. Voir src/lib/auth/hosts.ts.
+   */
+  CRM_URL: z.url().optional(),
 
   // Base de données (Supabase Postgres, région UE). Pooler en mode transaction => prepare: false.
   DATABASE_URL: z.string().optional(),
