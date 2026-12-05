@@ -7,7 +7,10 @@ import { Card, EmptyState, PageHeader } from "@/components/ui/page";
 import { costPer, loadAdsOverview, type AdLine } from "@/lib/dashboard/ads";
 import { requirePermission } from "@/lib/dashboard/context";
 import { EMPTY_VALUE, formatDate, formatDateTime, formatEuros, formatNumber } from "@/lib/dashboard/format";
+import { capiSummary } from "@/agents/pub/conversions";
 import { isMetaAdsConfigured } from "@/lib/meta/ads";
+import { CRM_STAGES, CRM_STAGE_ORDER, isMetaCapiConfigured } from "@/lib/meta/capi";
+import { getSetting } from "@/lib/settings";
 import { NOTIFICATION_KIND_LABELS, type NotificationKind } from "@/lib/notify";
 
 export const metadata: Metadata = { title: "Publicité" };
@@ -18,7 +21,14 @@ export const metadata: Metadata = { title: "Publicité" };
  */
 export default async function PublicitePage() {
   await requirePermission("ads:decide");
-  const o = await loadAdsOverview(getDb(), { now: new Date(), tokenConfigured: isMetaAdsConfigured() });
+  const db = getDb();
+  const now = new Date();
+  const [o, capi, { pixelId }] = await Promise.all([
+    loadAdsOverview(db, { now, tokenConfigured: isMetaAdsConfigured() }),
+    capiSummary(db, new Date(now.getTime() - 30 * 86_400_000)),
+    getSetting(db, "publicite"),
+  ]);
+  const capiReady = pixelId !== "" && isMetaCapiConfigured();
   const t = o.totals;
   const ready = o.configured.account && o.configured.token && o.agent.enabled;
 
@@ -98,6 +108,23 @@ export default async function PublicitePage() {
           </div>
         )}
       </section>
+
+      <Card
+        title="Étapes renvoyées à Meta (30 jours)"
+        description="API Conversions pour le CRM : Meta apprend quels leads deviennent des clients. Envoyées chaque heure, jamais en simulation."
+        className="mb-6"
+      >
+        {capiReady ? null : (
+          <p className="mb-2 text-sm text-muted-foreground">
+            Pas encore actif : identifiant du pixel (Réglages &gt; Publicité) et jeton META_CAPI_ACCESS_TOKEN nécessaires.
+          </p>
+        )}
+        <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {CRM_STAGE_ORDER.map((stage) => (
+            <Tile key={stage} label={CRM_STAGES[stage]} value={formatNumber(capi[stage])} />
+          ))}
+        </dl>
+      </Card>
 
       <Card title="Alertes et rapports" description="Rapport chaque matin sur Telegram ; alertes immédiates, une seule fois chacune.">
         <p className="mb-2 text-sm">Dernier rapport : {o.lastReportAt ? formatDateTime(o.lastReportAt) : "aucun pour l'instant"}.</p>

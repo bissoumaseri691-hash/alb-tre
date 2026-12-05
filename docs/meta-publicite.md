@@ -35,9 +35,27 @@ par mois.
 7. **Agents** : allumer l'agent 4. En simulation, il lit et envoie les messages Telegram préfixés « [SIMULATION] ».
 8. Dans Meta, régler aussi un **plafond de dépenses du compte** (protection ultime, SPEC).
 
+## API Conversions pour le CRM (4b)
+
+Chaque heure, les étapes atteintes par les leads des formulaires Meta sont renvoyées au pixel :
+« Demande reçue », « Lead qualifié », « Devis validé », « Devis signé » (documentation « Conversion Leads »
+vérifiée le 5 décembre 2026 : `action_source = system_generated`, `custom_data.event_source = crm`,
+`lead_event_source = In-house CRM`, `user_data.lead_id` = identifiant Meta du lead, 7 jours au plus).
+Une étape part une seule fois (table `capi_events`) ; rien ne part en simulation.
+
+À faire par le dirigeant :
+
+1. Gestionnaire d'événements > le pixel (ou en créer un pour les étapes du CRM) > Paramètres > API Conversions :
+   **générer un jeton** ; Vercel : `META_CAPI_ACCESS_TOKEN` = ce jeton.
+2. Réglages > Publicité : **identifiant du pixel**.
+3. Essai : Gestionnaire d'événements > Tester les événements : copier le code dans `META_CAPI_TEST_EVENT_CODE`,
+   couper la simulation pour l'agent 4, qualifier un lead de test Meta, vérifier que l'étape apparaît, puis
+   **vider `META_CAPI_TEST_EVENT_CODE`** (à retirer en production, dit Meta).
+4. L'optimisation « Conversion Leads » ne s'active dans Meta qu'avec assez de volume (Meta : au moins 200 leads par mois) ;
+   les étapes sont envoyées dès maintenant pour accumuler l'historique.
+
 ## Pas encore fait (suite de la phase 4)
 
-- 4b : API Conversions pour le CRM (renvoyer « qualifié », « devis validé », « signé » à Meta).
 - 4c : propositions hebdomadaires dans « À valider » (couper une pub trop chère, variantes de texte).
 - 4d : création des pubs en pause après validation, activation par un clic.
 - 4e : bandeau cookies et pixel Meta chargé seulement après accord.

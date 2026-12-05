@@ -6,23 +6,32 @@ import { createRuntimeDeps } from "@/inngest/deps";
 import { inngest } from "@/inngest/client";
 import { toStepTools, type StepTools } from "@/inngest/steps";
 import { createMetaAdsClient, isMetaAdsConfigured } from "@/lib/meta/ads";
+import { createMetaCapiClient, isMetaCapiConfigured, type MetaCapiClient } from "@/lib/meta/capi";
 import { captureError } from "@/lib/observability";
+import { runCrmConversions, type ConversionsResult } from "./conversions";
 import { runAdsMonitor, type MonitorResult, type PubDeps } from "./monitor";
+
+export type PubRuntimeDeps = PubDeps & { capi: MetaCapiClient; capiConfigured: boolean };
 
 export const PUB_MONITOR_FUNCTION_ID = "pub-surveillance";
 export const PUB_MONITOR_CRON = "15 * * * *";
 
-export async function handleAdsMonitor(p: { step: StepTools; deps: PubDeps }): Promise<MonitorResult> {
-  return p.step.run("surveiller", () => runAdsMonitor(p.deps));
+export async function handleAdsMonitor(p: { step: StepTools; deps: PubRuntimeDeps }): Promise<{ lecture: MonitorResult; conversions: ConversionsResult }> {
+  const lecture = await p.step.run("surveiller", () => runAdsMonitor(p.deps));
+  // Boucle de résultats (API Conversions) : indépendante de la lecture (autre jeton).
+  const conversions = await p.step.run("conversions", () => runCrmConversions(p.deps));
+  return { lecture, conversions };
 }
 
 export function createPubMonitorFunction(
-  getDeps: () => PubDeps = () => {
+  getDeps: () => PubRuntimeDeps = () => {
     const d = createRuntimeDeps();
     return {
       db: d.db,
       ads: createMetaAdsClient(),
       adsConfigured: isMetaAdsConfigured(),
+      capi: createMetaCapiClient(),
+      capiConfigured: isMetaCapiConfigured(),
       telegram: d.telegram,
       appUrl: d.appUrl,
       now: d.now,

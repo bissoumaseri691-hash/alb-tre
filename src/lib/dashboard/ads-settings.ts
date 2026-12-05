@@ -24,6 +24,8 @@ export async function saveAdsSettings(db: Db, actor: Actor, form: FormData): Pro
   if (!/^\d{0,25}$/.test(compteId)) {
     return actionError("Identifiant du compte : chiffres seulement (ex. 1234567890).", { compteId: "Chiffres seulement." });
   }
+  const pixelId = String(values.pixelId ?? "").trim();
+  if (!/^\d{0,25}$/.test(pixelId)) return actionError("Identifiant du pixel : chiffres seulement.", { pixelId: "Chiffres seulement." });
   const amounts: Record<string, number> = {};
   for (const [field, key] of Object.entries(EUR_FIELDS)) {
     const cents = parseEurosToCents(String(values[field] ?? ""));
@@ -43,6 +45,7 @@ export async function saveAdsSettings(db: Db, actor: Actor, form: FormData): Pro
     seuilCoutParDevisCents: amounts.seuilCoutParDevisCents,
     minLeadsAvantCoupure: minLeads,
     heureRapport: hour,
+    pixelId,
   }));
   return actionOk("Réglages de la publicité enregistrés.");
 }

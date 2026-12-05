@@ -28,7 +28,7 @@ function Field({ name, label, value, hint, inputMode = "decimal" }: { name: stri
 }
 
 /** Réglages de l'agent 4 : il lit et propose ; il ne crée, n'active et ne dépense rien. */
-export function AdsTab({ pub, tokenConfigured }: { pub: SettingValue<"publicite">; tokenConfigured: boolean }) {
+export function AdsTab({ pub, tokenConfigured, capiConfigured }: { pub: SettingValue<"publicite">; tokenConfigured: boolean; capiConfigured: boolean }) {
   return (
     <div className="flex flex-col gap-4">
       {!tokenConfigured ? (
@@ -49,6 +49,13 @@ export function AdsTab({ pub, tokenConfigured }: { pub: SettingValue<"publicite"
             <Field name="seuilDepenseJour" label="Alerte si la dépense du jour dépasse (€)" value={euros(pub.seuilDepenseJourCents)} hint="0 : pas d'alerte de dépense." />
             <Field name="seuilCoutParDevis" label="Coût par devis validé jugé trop élevé (€)" value={euros(pub.seuilCoutParDevisCents)} hint="Au-delà, l'agent proposera de couper la pub (vous décidez)." />
             <Field name="minLeadsAvantCoupure" label="… après au moins (leads)" value={String(pub.minLeadsAvantCoupure)} inputMode="numeric" />
+            <Field
+              name="pixelId"
+              label="Pixel pour les étapes du CRM"
+              value={pub.pixelId}
+              inputMode="numeric"
+              hint={`Gestionnaire d'événements. Les étapes (reçue, qualifiée, devis validé, signée) sont renvoyées à Meta${capiConfigured ? "" : " quand le jeton META_CAPI_ACCESS_TOKEN sera ajouté"}.`}
+            />
           </div>
         </ActionForm>
       </Card>

@@ -235,6 +235,8 @@ export const PubliciteSettingsSchema = z.object({
   minLeadsAvantCoupure: z.number().int().min(1).max(1000),
   /** Heure locale du rapport quotidien (SPEC : 7 h). */
   heureRapport: z.number().int().min(0).max(23),
+  /** Pixel (jeu de données) qui reçoit les étapes du CRM par l'API Conversions. Vide : rien n'est envoyé. */
+  pixelId: z.string().trim().regex(/^\d{0,25}$/, "Identifiant du pixel : chiffres seulement").default(""),
 });
 
 export const SETTINGS_SCHEMAS = {
@@ -383,5 +385,6 @@ export const SETTINGS_DEFAULTS: { [K in SettingKey]: SettingValue<K> } = {
     seuilCoutParDevisCents: 8_000,
     minLeadsAvantCoupure: 10,
     heureRapport: 7,
+    pixelId: "",
   },
 };

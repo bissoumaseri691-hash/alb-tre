@@ -73,7 +73,7 @@ describe("Réglages > Publicité", () => {
     const ok = await saveAdsSettings(
       t.db,
       owner,
-      form({ compteId: "act_1234567890", plafondJour: "25", seuilDepenseJour: "35,50", seuilCoutParDevis: "90", minLeadsAvantCoupure: "8", heureRapport: "8" }),
+      form({ compteId: "act_1234567890", plafondJour: "25", seuilDepenseJour: "35,50", seuilCoutParDevis: "90", minLeadsAvantCoupure: "8", heureRapport: "8", pixelId: "987654321" }),
     );
     expect(ok.ok).toBe(true);
     expect(await getSetting(t.db, "publicite")).toEqual({
@@ -83,11 +83,13 @@ describe("Réglages > Publicité", () => {
       seuilCoutParDevisCents: 9_000,
       minLeadsAvantCoupure: 8,
       heureRapport: 8,
+      pixelId: "987654321",
     });
     const bad = { compteId: "123", plafondJour: "25", seuilDepenseJour: "35", seuilCoutParDevis: "90", minLeadsAvantCoupure: "8", heureRapport: "8" };
     expect((await saveAdsSettings(t.db, owner, form({ ...bad, compteId: "mon compte" }))).ok).toBe(false);
     expect((await saveAdsSettings(t.db, owner, form({ ...bad, plafondJour: "beaucoup" }))).ok).toBe(false);
     expect((await saveAdsSettings(t.db, owner, form({ ...bad, heureRapport: "25" }))).ok).toBe(false);
+    expect((await saveAdsSettings(t.db, owner, form({ ...bad, pixelId: "pixel" }))).ok).toBe(false);
     expect((await saveAdsSettings(t.db, employee, form(bad))).ok).toBe(false);
     expect((await getSetting(t.db, "publicite")).compteId).toBe("1234567890");
   });

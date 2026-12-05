@@ -38,6 +38,10 @@ const EnvSchema = z.object({
   META_GRAPH_VERSION: z.string().optional(),
   /** Jeton d'utilisateur système Meta (permission ads_read) : lecture des résultats publicitaires (agent 4). */
   META_ADS_ACCESS_TOKEN: z.string().optional(),
+  /** Jeton de l'API Conversions (Gestionnaire d'événements > pixel) : envoi des étapes du CRM (agent 4). */
+  META_CAPI_ACCESS_TOKEN: z.string().optional(),
+  /** Code de l'outil de test des événements de Meta (essais seulement ; vide en production). */
+  META_CAPI_TEST_EVENT_CODE: z.string().optional(),
 
   // Emails / SMS
   RESEND_API_KEY: z.string().optional(),

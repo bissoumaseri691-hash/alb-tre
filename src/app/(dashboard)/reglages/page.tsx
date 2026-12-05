@@ -55,6 +55,7 @@ import { GridTab } from "./grid-tab";
 import { SiteTab } from "./site-tab";
 import { AdsTab } from "./ads-tab";
 import { isMetaAdsConfigured } from "@/lib/meta/ads";
+import { isMetaCapiConfigured } from "@/lib/meta/capi";
 
 export const metadata: Metadata = { title: "Réglages" };
 
@@ -131,7 +132,7 @@ export default async function ReglagesPage({ searchParams }: Props) {
     ]);
     content = <SiteTab offered={collecte.prestationsProposees} site={site} checklist={interventions.checklist} />;
   } else if (tab === "publicite") {
-    content = <AdsTab pub={await loadSettingsValue(db, "publicite")} tokenConfigured={isMetaAdsConfigured()} />;
+    content = <AdsTab pub={await loadSettingsValue(db, "publicite")} tokenConfigured={isMetaAdsConfigured()} capiConfigured={isMetaCapiConfigured()} />;
   } else {
     content = <EmptyState icon={<IconSliders />} title="Bientôt disponible" description={COMING[tab]} />;
   }

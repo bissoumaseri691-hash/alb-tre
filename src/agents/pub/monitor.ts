@@ -73,7 +73,7 @@ function dayStartUtc(day: string, timeZone: string): Date {
 // Marqueurs « une seule fois » (journal des agents)
 // ---------------------------------------------------------------------------
 
-async function done(db: DbOrTx, step: string, key: string): Promise<boolean> {
+export async function markerExists(db: DbOrTx, step: string, key: string): Promise<boolean> {
   const rows = await db
     .select({ id: agentRuns.id })
     .from(agentRuns)
@@ -228,7 +228,7 @@ export async function runAdsMonitor(deps: PubDeps): Promise<MonitorResult> {
     if (!(err instanceof MetaPermissionError)) throw err; // passager : Inngest réessaie
     // Accès refusé ou réglage faux : une ligne rouge et un message par jour, pas à chaque heure.
     const key = `acces:${today}`;
-    if (!(await done(deps.db, "erreur", key))) {
+    if (!(await markerExists(deps.db, "erreur", key))) {
       await logAgentRun(deps.db, { agent: PUB_AGENT, step: "erreur", input: { cle: key }, status: "erreur", error: err.message, simulated: control.simulation });
       await notifyOwners(notify, { kind: "erreur_agent", path: "/agents" });
     }
@@ -237,7 +237,7 @@ export async function runAdsMonitor(deps: PubDeps): Promise<MonitorResult> {
 
   let sent = 0;
   for (const alert of await computeAdAlerts(deps.db, { today, thresholdCents: settings.seuilDepenseJourCents, statuses })) {
-    if (await done(deps.db, "alerte", alert.key)) continue;
+    if (await markerExists(deps.db, "alerte", alert.key)) continue;
     await notifyOwners(notify, {
       kind: alert.kind,
       path: "/publicite",
@@ -250,7 +250,7 @@ export async function runAdsMonitor(deps: PubDeps): Promise<MonitorResult> {
   let report = false;
   const hour = wallClockInTimeZone(now, fuseau).hour;
   const yesterday = addDays(today, -1);
-  if (hour >= settings.heureRapport && !(await done(deps.db, "rapport", `rapport:${yesterday}`))) {
+  if (hour >= settings.heureRapport && !(await markerExists(deps.db, "rapport", `rapport:${yesterday}`))) {
     const stats = await dailyAdReport(deps.db, yesterday, fuseau);
     await notifyOwners(notify, { kind: "pub_rapport", pub: stats, path: "/publicite" });
     await mark(deps.db, "rapport", `rapport:${yesterday}`, stats, control.simulation);
