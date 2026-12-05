@@ -1,5 +1,6 @@
 import { createCollecteFunctions } from "@/agents/collecte/functions";
 import { createDevisFunctions } from "@/agents/devis/functions";
+import { createRelancesFunction } from "@/agents/relances/functions";
 import { createCallbackFunction } from "./callback";
 import { createRecapFunction } from "./recap";
 import { createValidationFunction } from "./validation";
@@ -11,6 +12,7 @@ import { createValidationFunction } from "./validation";
 export const functions = [
   ...createCollecteFunctions(),
   ...createDevisFunctions(),
+  createRelancesFunction(),
   createValidationFunction(),
   createRecapFunction(),
   createCallbackFunction(),

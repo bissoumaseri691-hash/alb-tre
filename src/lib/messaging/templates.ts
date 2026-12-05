@@ -14,7 +14,16 @@ import type { DbOrTx } from "@/db/types";
  * dans « Réglages », chaque envoi passe par la file de validation.
  */
 
-export const TEMPLATE_KEYS = ["accuse_reception", "complement_infos", "relance_complement", "refus_hors_zone", "devis_envoi"] as const;
+export const TEMPLATE_KEYS = [
+  "accuse_reception",
+  "complement_infos",
+  "relance_complement",
+  "refus_hors_zone",
+  "devis_envoi",
+  "relance_devis_1",
+  "relance_devis_2",
+  "relance_devis_3",
+] as const;
 export type TemplateKey = (typeof TEMPLATE_KEYS)[number];
 
 /** Variables autorisées dans un modèle. `nom_societe`, `telephone_societe` et `lien_desinscription` sont fournies par le système. */
@@ -40,6 +49,9 @@ export const TEMPLATE_LABELS: Record<TemplateKey, string> = {
   relance_complement: "Relance du complément",
   refus_hors_zone: "Refus hors zone",
   devis_envoi: "Envoi du devis",
+  relance_devis_1: "Relance du devis (J+2)",
+  relance_devis_2: "Relance du devis (J+7)",
+  relance_devis_3: "Dernière relance du devis (J+14)",
 };
 
 /** Modèles sans version SMS (pièce jointe : email seulement). */
@@ -192,6 +204,86 @@ export const DEFAULT_TEMPLATES: readonly DefaultTemplate[] = [
     ].join("\n"),
     variables: ["prenom", "nom_societe", "telephone_societe", "lien_desinscription", "numero_devis", "message_devis"],
     description: "Envoi du devis validé, avec le PDF en pièce jointe et le message d'accompagnement validé.",
+  },
+  // --- Relances du devis envoyé (agent 3) : J+2, J+7, J+14 ---------------------------
+  {
+    key: "relance_devis_1",
+    channel: "email",
+    subject: "Votre devis {{numero_devis}} – {{nom_societe}}",
+    body: [
+      "Assistant automatique de {{nom_societe}} : bonjour {{prenom}},",
+      "",
+      "Nous vous avons envoyé il y a quelques jours notre devis n° {{numero_devis}}. Avez-vous pu le consulter ?",
+      "Pour toute question, répondez simplement à cet email ou appelez-nous au {{telephone_societe}}.",
+      "",
+      "Bien cordialement,",
+      "L'équipe {{nom_societe}}",
+    ].join("\n"),
+    variables: ["prenom", "nom_societe", "telephone_societe", "lien_desinscription", "numero_devis"],
+    description: "Première relance, deux jours après l'envoi du devis.",
+  },
+  {
+    key: "relance_devis_1",
+    channel: "sms",
+    subject: null,
+    body:
+      "Assistant automatique de {{nom_societe}} : bonjour {{prenom}}, avez-vous pu consulter notre devis n° {{numero_devis}} ? " +
+      "Une question : {{telephone_societe}}.",
+    variables: ["prenom", "nom_societe", "telephone_societe", "lien_desinscription", "numero_devis"],
+    description: "Première relance, deux jours après l'envoi du devis (SMS).",
+  },
+  {
+    key: "relance_devis_2",
+    channel: "email",
+    subject: "Notre devis {{numero_devis}} – {{nom_societe}}",
+    body: [
+      "Assistant automatique de {{nom_societe}} : bonjour {{prenom}},",
+      "",
+      "Nous revenons vers vous au sujet de notre devis n° {{numero_devis}}.",
+      "S'il ne correspond pas tout à fait à votre besoin, dites-le-nous : nous pouvons en parler et l'adapter.",
+      "Vous pouvez répondre à cet email ou nous appeler au {{telephone_societe}}.",
+      "",
+      "Bien cordialement,",
+      "L'équipe {{nom_societe}}",
+    ].join("\n"),
+    variables: ["prenom", "nom_societe", "telephone_societe", "lien_desinscription", "numero_devis"],
+    description: "Deuxième relance, une semaine après l'envoi du devis.",
+  },
+  {
+    key: "relance_devis_2",
+    channel: "sms",
+    subject: null,
+    body:
+      "Assistant automatique de {{nom_societe}} : bonjour {{prenom}}, notre devis n° {{numero_devis}} vous convient-il ? " +
+      "Nous pouvons l'adapter : {{telephone_societe}}.",
+    variables: ["prenom", "nom_societe", "telephone_societe", "lien_desinscription", "numero_devis"],
+    description: "Deuxième relance, une semaine après l'envoi du devis (SMS).",
+  },
+  {
+    key: "relance_devis_3",
+    channel: "email",
+    subject: "Dernier message au sujet de votre devis {{numero_devis}}",
+    body: [
+      "Assistant automatique de {{nom_societe}} : bonjour {{prenom}},",
+      "",
+      "Un dernier message au sujet de notre devis n° {{numero_devis}}. Sans nouvelles de votre part, nous ne vous relancerons plus.",
+      "Vous pouvez bien sûr nous recontacter à tout moment au {{telephone_societe}} ou en répondant à cet email.",
+      "",
+      "Bien cordialement,",
+      "L'équipe {{nom_societe}}",
+    ].join("\n"),
+    variables: ["prenom", "nom_societe", "telephone_societe", "lien_desinscription", "numero_devis"],
+    description: "Dernière relance, deux semaines après l'envoi du devis.",
+  },
+  {
+    key: "relance_devis_3",
+    channel: "sms",
+    subject: null,
+    body:
+      "Assistant automatique de {{nom_societe}} : bonjour {{prenom}}, dernier message au sujet de notre devis n° {{numero_devis}}. " +
+      "Nous restons à votre disposition : {{telephone_societe}}.",
+    variables: ["prenom", "nom_societe", "telephone_societe", "lien_desinscription", "numero_devis"],
+    description: "Dernière relance, deux semaines après l'envoi du devis (SMS).",
   },
 ];
 

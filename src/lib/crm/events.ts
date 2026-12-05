@@ -59,6 +59,13 @@ export const LEAD_EVENT_LABELS: Record<string, string> = {
   devis_valide: "Devis validé",
   devis_modifie: "Devis modifié et validé",
   devis_refuse: "Pré-devis refusé",
+  // Envoi et relances (src/lib/quotes/send.ts, src/agents/relances)
+  devis_envoye: "Devis envoyé au client",
+  devis_envoi_simule: "Envoi du devis simulé (rien n'est parti)",
+  devis_envoi_bloque: "Envoi du devis bloqué",
+  relance_devis: "Relance du devis",
+  relances_arretees: "Relances arrêtées",
+  dernier_appel: "Dernier appel à passer",
 };
 
 export type RecordLeadEventInput = {
