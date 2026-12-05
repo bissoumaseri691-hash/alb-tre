@@ -172,6 +172,9 @@ async function ownerChecks(base: string, seeded: DemoSeedResult, remote: Db) {
   });
   await check(base, "propriétaire", "/indicateurs?source=site", { status: 200, contains: ["Par mois (Site web)", 'aria-current="page"'] });
   await check(base, "propriétaire", "/indicateurs?source=inconnue", { status: 200, contains: ["Par mois (toutes sources)"] });
+  await check(base, "propriétaire", "/indicateurs", { status: 200, contains: ["Avec un devis validé", "Chiffre d&#x27;affaires signé (HT)", "Écarts de prix et motifs de perte du mois"] });
+  await check(base, "propriétaire", "/indicateurs/ecarts", { status: 200, contains: ["Écarts de prix", "Propositions pour la grille", "Devis validés", "Motifs de perte"] });
+  await check(base, "propriétaire", "/indicateurs/ecarts?mois=2099-01", { status: 200, contains: ["Écarts de prix"] });
   await check(base, "propriétaire", "/interventions", { status: 200, contains: ["Interventions", "Planning, check-list et photos"] });
   await check(base, "propriétaire", "/contacts", {
     status: 200,
@@ -316,7 +319,7 @@ async function employeeChecks(base: string, seeded: DemoSeedResult) {
   await check(base, "employé", `/leads/${L.lea}`, { status: 200, contains: ["Léa Garnier"], absent: ["Données personnelles", "Supprimer le contact"] });
   await check(base, "employé", `/leads/${L.lea}/export`, { status: 307, location: "/pipeline" });
   await check(base, "employé", `/leads/${L.hugo}`, { status: 404 });
-  for (const page of ["/a-valider", "/agents", "/reglages", "/reglages/recapitulatif", "/indicateurs"]) {
+  for (const page of ["/a-valider", "/agents", "/reglages", "/reglages/recapitulatif", "/indicateurs", "/indicateurs/ecarts"]) {
     await check(base, "employé", page, { status: 307, location: "/pipeline" });
   }
   await check(base, "employé", "/interventions", { status: 200 });

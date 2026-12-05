@@ -4,7 +4,7 @@
  */
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { contacts, leads, settings } from "@/db/schema";
+import { contacts, leads, quotes, settings } from "@/db/schema";
 import { createTestDb, type TestDb } from "@/db/testing";
 import {
   cellKey,
@@ -37,9 +37,9 @@ type LeadInput = {
   responseSeconds?: number;
 };
 
-async function addLead(input: LeadInput): Promise<void> {
+async function addLead(input: LeadInput): Promise<string> {
   const receivedAt = new Date(input.receivedAt);
-  await t.db.insert(leads).values({
+  const [row] = await t.db.insert(leads).values({
     contactId,
     source: input.source ?? "site",
     sourceRef: randomUUID(),
@@ -49,6 +49,20 @@ async function addLead(input: LeadInput): Promise<void> {
     qualifiedAt: input.qualified ? new Date(receivedAt.getTime() + 3_600_000) : null,
     complementRequestedAt: input.complementRequested ? new Date(receivedAt.getTime() + 60_000) : null,
     firstResponseAt: input.responseSeconds === undefined ? null : new Date(receivedAt.getTime() + input.responseSeconds * 1000),
+  }).returning({ id: leads.id });
+  return row.id;
+}
+
+/** Devis d'une demande : numéroté (validé) ou brouillon ; montant final facultatif. */
+async function addQuote(leadId: string, version: number, values: { number?: string | null; totalHtCents: number; finalHtCents?: number | null }) {
+  await t.db.insert(quotes).values({
+    leadId,
+    version,
+    number: values.number ?? null,
+    inputs: {},
+    totalHtCents: values.totalHtCents,
+    finalHtCents: values.finalHtCents ?? null,
+    status: values.number ? "valide" : "brouillon",
   });
 }
 
@@ -63,6 +77,7 @@ afterAll(async () => {
 });
 
 beforeEach(async () => {
+  await t.db.delete(quotes);
   await t.db.delete(leads);
   await t.db.delete(settings);
   await seedDefaultSettings(t.db);
@@ -100,8 +115,14 @@ describe("fonctions pures", () => {
       r_demarchage: 0,
       r_spam: 0,
       r_doublon: 0,
+      quoted: "2",
+      signed: 1,
+      lost: 0,
+      signedHt: "45000",
+      signedQuoted: 1,
     });
     expect(row).toMatchObject({ received: 4, qualificationRate: 0.25, avgResponseSeconds: 150.5, underTargetShare: 0.5 });
+    expect(row).toMatchObject({ quoted: 2, signed: 1, signedHtCents: 45_000, signatureRate: 0.5 });
     expect(row.rejectedByReason.hors_zone).toBe(1);
   });
 
@@ -173,6 +194,32 @@ describe("agrégation SQL", () => {
     // Mois sans demande pour une source : ligne vide, pas d'erreur.
     expect(monthRow(r, "2026-12", "meta_lead_ads")).toEqual(emptyKpiRow());
     expect(periodRow(r, "partenaire")).toEqual(emptyKpiRow());
+  });
+
+  it("devis, signées, perdues et chiffre d'affaires : dernier devis numéroté, montant final sinon total", async () => {
+    // Signée : v1 numérotée 500 €, v2 numérotée modifiée à 450 € → 450 €.
+    const a = await addLead({ source: "site", receivedAt: "2026-11-03T09:00:00.000Z", status: "signe" });
+    await addQuote(a, 1, { number: "D2026-0001", totalHtCents: 50_000 });
+    await addQuote(a, 2, { number: "D2026-0002", totalHtCents: 50_000, finalHtCents: 45_000 });
+    // Signée sans montant final : total HT ; un brouillon plus récent n'est pas compté.
+    const b = await addLead({ source: "meta_lead_ads", receivedAt: "2026-11-04T09:00:00.000Z", status: "signe" });
+    await addQuote(b, 1, { number: "D2026-0003", totalHtCents: 30_000 });
+    await addQuote(b, 2, { totalHtCents: 99_900 });
+    // Perdue avec devis ; devis seulement en brouillon (pas compté) ; signée sans devis (pas de montant).
+    const c = await addLead({ source: "site", receivedAt: "2026-12-01T09:00:00.000Z", status: "perdu" });
+    await addQuote(c, 1, { number: "D2026-0004", totalHtCents: 20_000 });
+    const d = await addLead({ source: "site", receivedAt: "2026-12-02T09:00:00.000Z", status: "devis_a_valider" });
+    await addQuote(d, 1, { totalHtCents: 10_000 });
+    await addLead({ source: "site", receivedAt: "2026-12-03T09:00:00.000Z", status: "signe" });
+
+    const r = await loadKpiReport(t.db, NOW);
+    expect(r.total).toMatchObject({ quoted: 3, signed: 3, lost: 1, signedHtCents: 75_000 });
+    expect(r.total.signatureRate).toBeCloseTo(2 / 3);
+    expect(monthRow(r, "2026-11", null)).toMatchObject({ quoted: 2, signed: 2, signedHtCents: 75_000, signatureRate: 1 });
+    // Signée sans devis : comptée dans « signées », pas dans le taux de signature des devis.
+    expect(monthRow(r, "2026-12", null)).toMatchObject({ quoted: 1, signed: 1, lost: 1, signedHtCents: 0, signatureRate: 0 });
+    expect(periodRow(r, "meta_lead_ads")).toMatchObject({ quoted: 1, signed: 1, signedHtCents: 30_000 });
+    expect(periodRow(r, "site")).toMatchObject({ quoted: 2, signed: 2, signedHtCents: 45_000 });
   });
 
   it("réponse datée avant la réception (horloges décalées) : délai compté zéro, pas négatif", async () => {

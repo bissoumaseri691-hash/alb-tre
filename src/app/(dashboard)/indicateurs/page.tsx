@@ -5,7 +5,7 @@ import { getDb } from "@/db";
 import { Alert } from "@/components/ui/feedback";
 import { Card, PageHeader } from "@/components/ui/page";
 import { getDashboardContext, requirePermission } from "@/lib/dashboard/context";
-import { EMPTY_VALUE, LEAD_SOURCE_LABELS, formatDuration, formatNumber, formatPercent } from "@/lib/dashboard/format";
+import { EMPTY_VALUE, LEAD_SOURCE_LABELS, formatDuration, formatEuros, formatNumber, formatPercent } from "@/lib/dashboard/format";
 import {
   formatMonthKey,
   loadKpiReport,
@@ -84,6 +84,21 @@ export default async function IndicateursPage({ searchParams }: Props) {
             tone={current.underTargetShare !== null && current.underTargetShare < 1 ? "warning" : undefined}
           />
         </dl>
+        <dl className="mt-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <Tile label="Avec un devis validé" value={formatNumber(current.quoted)} />
+          <Tile label="Signées" value={formatNumber(current.signed)} detail={current.lost > 0 ? `${formatNumber(current.lost)} perdue${current.lost > 1 ? "s" : ""}` : undefined} />
+          <Tile label="Chiffre d'affaires signé (HT)" value={formatEuros(current.signedHtCents)} />
+          <Tile
+            label="Taux de signature des devis"
+            value={current.signatureRate === null ? EMPTY_VALUE : formatPercent(current.signatureRate)}
+            detail="signées parmi les demandes avec devis"
+          />
+        </dl>
+        <p className="mt-2 text-xs text-muted-foreground">
+          <Link href="/indicateurs/ecarts" className="underline">
+            Écarts de prix et motifs de perte du mois
+          </Link>
+        </p>
       </section>
 
       <Section id="par-mois" title={`Par mois (${sourceLabel})`}>
@@ -110,12 +125,9 @@ export default async function IndicateursPage({ searchParams }: Props) {
         <RejectionTable report={report} source={source} />
       </Section>
 
-      <Card
-        title="Devis, ventes et publicité"
-        description="Ces colonnes se rempliront avec l'agent 2 (phase 2 : devis, signés, chiffre d'affaires) et l'agent 4 (phase 4 : dépense publicitaire, coût par signé)."
-      >
-        <dl className="grid grid-cols-2 gap-3 sm:grid-cols-5">
-          {["Devis", "Signés", "Chiffre d'affaires", "Dépense pub", "Coût par signé"].map((label) => (
+      <Card title="Publicité" description="Ces colonnes se rempliront avec l'agent 4 (phase 4 : dépense publicitaire, coût par signé).">
+        <dl className="grid grid-cols-2 gap-3">
+          {["Dépense pub", "Coût par signé"].map((label) => (
             <Tile key={label} label={label} value={EMPTY_VALUE} />
           ))}
         </dl>
@@ -164,6 +176,11 @@ const COLUMNS: { label: string; short?: string; render: (row: KpiRow) => string 
   { label: "Délai moyen de première réponse", short: "Délai moyen", render: (r) => seconds(r.avgResponseSeconds) },
   { label: "Délai médian de première réponse", short: "Délai médian", render: (r) => seconds(r.medianResponseSeconds) },
   { label: "Réponses en moins de 5 minutes", short: "< 5 min", render: (r) => (r.underTargetShare === null ? EMPTY_VALUE : formatPercent(r.underTargetShare)) },
+  { label: "Avec un devis validé", short: "Devis", render: (r) => formatNumber(r.quoted) },
+  { label: "Signées", render: (r) => formatNumber(r.signed) },
+  { label: "Perdues", render: (r) => formatNumber(r.lost) },
+  { label: "Chiffre d'affaires signé (HT)", short: "CA HT", render: (r) => formatEuros(r.signedHtCents) },
+  { label: "Taux de signature des devis", short: "Signature", render: (r) => (r.signatureRate === null ? EMPTY_VALUE : formatPercent(r.signatureRate)) },
 ];
 
 function KpiCells({ row }: { row: KpiRow }) {

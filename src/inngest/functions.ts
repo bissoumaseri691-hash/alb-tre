@@ -3,6 +3,7 @@ import { createDevisFunctions } from "@/agents/devis/functions";
 import { createRelancesFunction, createReviewsFunction } from "@/agents/relances/functions";
 import { createCoprosFunction, createVeilleFunction } from "@/agents/veille/functions";
 import { createCallbackFunction } from "./callback";
+import { createPriceGapsFunction } from "./price-gaps";
 import { createRecapFunction } from "./recap";
 import { createRgpdPurgeFunction } from "./rgpd";
 import { createValidationFunction } from "./validation";
@@ -22,4 +23,5 @@ export const functions = [
   createRecapFunction(),
   createCallbackFunction(),
   createRgpdPurgeFunction(),
+  createPriceGapsFunction(),
 ];

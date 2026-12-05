@@ -40,6 +40,14 @@ export type KpiRow = {
   medianResponseSeconds: number | null;
   /** Part des réponses parties en moins de 5 minutes ; `null` sans réponse. */
   underTargetShare: number | null;
+  /** Demandes ayant au moins un devis validé (numéroté). */
+  quoted: number;
+  signed: number;
+  lost: number;
+  /** Chiffre d'affaires HT des demandes signées : montant final de leur dernier devis numéroté (centimes). */
+  signedHtCents: number;
+  /** Part des demandes avec devis qui sont signées ; `null` sans devis. */
+  signatureRate: number | null;
 };
 
 export type KpiReport = {
@@ -74,6 +82,11 @@ export function emptyKpiRow(): KpiRow {
     avgResponseSeconds: null,
     medianResponseSeconds: null,
     underTargetShare: null,
+    quoted: 0,
+    signed: 0,
+    lost: 0,
+    signedHtCents: 0,
+    signatureRate: null,
   };
 }
 
@@ -122,6 +135,11 @@ type RawRow = {
   avgDelay: unknown;
   medianDelay: unknown;
   underTarget: unknown;
+  quoted: unknown;
+  signed: unknown;
+  lost: unknown;
+  signedHt: unknown;
+  signedQuoted: unknown;
 } & Record<`r_${RejectionReason}`, unknown>;
 
 /** Ligne SQL -> indicateurs (taux calculés ici, en flottant : ce ne sont pas des montants). */
@@ -130,6 +148,8 @@ export function toKpiRow(raw: Omit<RawRow, "month" | "source">): KpiRow {
   const qualified = num(raw.qualified);
   const responded = num(raw.responded);
   const underTarget = num(raw.underTarget);
+  const quoted = num(raw.quoted);
+  const signed = num(raw.signed);
   return {
     received,
     qualified,
@@ -141,6 +161,11 @@ export function toKpiRow(raw: Omit<RawRow, "month" | "source">): KpiRow {
     avgResponseSeconds: responded > 0 ? numOrNull(raw.avgDelay) : null,
     medianResponseSeconds: responded > 0 ? numOrNull(raw.medianDelay) : null,
     underTargetShare: responded > 0 ? underTarget / responded : null,
+    quoted,
+    signed,
+    lost: num(raw.lost),
+    signedHtCents: Math.round(num(raw.signedHt)),
+    signatureRate: quoted > 0 ? num(raw.signedQuoted) / quoted : null,
   };
 }
 
@@ -166,6 +191,10 @@ export async function loadKpiReport(db: DbOrTx, now: Date = new Date()): Promise
       complementRequestedAt: leads.complementRequestedAt,
       // `greatest` ignore NULL en Postgres : sans le `case`, une demande sans réponse compterait 0 s.
       delay: sql<number | null>`case when ${leads.firstResponseAt} is null then null else greatest(0, extract(epoch from (${leads.firstResponseAt} - ${leads.receivedAt}))) end`.as("delay"),
+      // Colonnes qualifiées écrites en clair : dans la liste du SELECT, Drizzle omet le nom de la
+      // table, et « id » nu désignerait ici la colonne de `quotes`.
+      quoted: sql<boolean>`exists (select 1 from quotes q where q.lead_id = "leads"."id" and q.number is not null)`.as("quoted"),
+      signedHt: sql<number | null>`case when "leads"."status" = 'signe' then (select coalesce(q.final_ht_cents, q.total_ht_cents) from quotes q where q.lead_id = "leads"."id" and q.number is not null order by q.version desc limit 1) end`.as("signed_ht"),
     })
     .from(leads)
     .where(and(gte(leads.receivedAt, from), lt(leads.receivedAt, to)))
@@ -190,6 +219,11 @@ export async function loadKpiReport(db: DbOrTx, now: Date = new Date()): Promise
       avgDelay: sql<number | null>`avg(${base.delay})`,
       medianDelay: sql<number | null>`percentile_cont(0.5) within group (order by ${base.delay})`,
       underTarget: sql<number>`count(*) filter (where ${base.delay} <= ${RESPONSE_TARGET_SECONDS})`,
+      quoted: sql<number>`count(*) filter (where ${base.quoted})`,
+      signed: sql<number>`count(*) filter (where ${base.status} = 'signe')`,
+      lost: sql<number>`count(*) filter (where ${base.status} = 'perdu')`,
+      signedHt: sql<number>`coalesce(sum(${base.signedHt}), 0)`,
+      signedQuoted: sql<number>`count(*) filter (where ${base.quoted} and ${base.status} = 'signe')`,
       ...reasonColumns,
     })
     .from(base)

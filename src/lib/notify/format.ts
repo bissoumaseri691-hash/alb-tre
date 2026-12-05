@@ -37,6 +37,8 @@ export const NOTIFICATION_KINDS = [
   "veille_digest",
   /** Purge RGPD mensuelle : nombre de contacts supprimés ou anonymisés. */
   "purge_rgpd",
+  /** Rapport mensuel des écarts de prix (nombre de devis validés le mois précédent). */
+  "rapport_ecarts",
 ] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 
@@ -77,6 +79,7 @@ export const NOTIFICATION_KIND_LABELS: Record<NotificationKind, string> = {
   avis_sans_lien: "Demande d'avis en attente : réglez le lien d'avis Google (Réglages > Société)",
   veille_digest: "Veille B2B : prospects du jour",
   purge_rgpd: "Purge RGPD du mois : contacts anciens supprimés ou anonymisés",
+  rapport_ecarts: "Rapport du mois : écarts de prix et motifs de perte",
 };
 
 /** Alertes qui concernent une vraie personne à rappeler : jamais préfixées « [SIMULATION] ». */
