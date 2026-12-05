@@ -11,6 +11,12 @@ import { callProspectAction, dismissProspectAction } from "./actions";
 
 export const metadata: Metadata = { title: "Veille B2B" };
 
+const SOURCE_LABELS = {
+  veille_boamp: "Marché public (BOAMP)",
+  veille_bodacc: "Nouvelle société (BODACC)",
+  veille_rnic: "Syndic de copropriétés (registre national)",
+} as const;
+
 /** Prospects trouvés chaque matin par l'agent 5 (marchés publics, sociétés nouvelles de la zone). */
 export default async function VeillePage() {
   await requirePermission("leads:view_all");
@@ -19,7 +25,7 @@ export default async function VeillePage() {
     <div className="page-container" data-size="narrow">
       <PageHeader
         title="Veille B2B"
-        description="Chaque matin, l'agent 5 lit le BOAMP (marchés publics de nettoyage) et le BODACC (sociétés créées dans la zone), les note et vous les présente. Il ne contacte jamais personne : à vous de décider."
+        description="Chaque matin, l'agent 5 lit le BOAMP (marchés publics de nettoyage) et le BODACC (sociétés créées dans la zone) ; chaque mois, le registre des copropriétés (syndics professionnels de la zone). Il les note et vous les présente, sans jamais contacter personne : à vous de décider."
       />
       {prospects.length === 0 ? (
         <EmptyState icon={<IconSearch />} title="Aucun prospect en attente" description="Les prochains arriveront demain matin, si l'agent 5 est allumé (écran Agents)." />
@@ -29,7 +35,7 @@ export default async function VeillePage() {
             <li key={p.id}>
               <Card
                 title={p.name}
-                description={[p.source === "veille_boamp" ? "Marché public (BOAMP)" : "Nouvelle société (BODACC)", p.city, p.distanceKm !== null ? `${p.distanceKm} km` : null, `paru le ${formatDateTime(p.publishedAt).split(" à ")[0]}`]
+                description={[SOURCE_LABELS[p.source], p.city, p.distanceKm !== null ? `${p.distanceKm} km` : null, `paru le ${formatDateTime(p.publishedAt).split(" à ")[0]}`]
                   .filter(Boolean)
                   .join(" · ")}
                 actions={<Badge tone={(p.score ?? 0) >= 70 ? "success" : (p.score ?? 0) >= 40 ? "info" : "neutral"}>{p.score !== null ? `${p.score} / 100` : "Non noté"}</Badge>}

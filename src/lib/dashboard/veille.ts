@@ -13,7 +13,7 @@ import { VEILLE_SOURCES } from "@/lib/domain";
 
 export type ProspectView = {
   id: string;
-  source: "veille_boamp" | "veille_bodacc";
+  source: "veille_boamp" | "veille_bodacc" | "veille_rnic";
   name: string;
   score: number | null;
   reason: string | null;
@@ -39,7 +39,7 @@ export async function listProspects(db: DbOrTx, limit = 50): Promise<ProspectVie
     const reason = ((lead.extracted as { veille?: { raison?: unknown } } | null)?.veille?.raison ?? null) as string | null;
     return {
       id: lead.id,
-      source: lead.source === "veille_boamp" ? "veille_boamp" : "veille_bodacc",
+      source: lead.source === "veille_boamp" || lead.source === "veille_rnic" ? lead.source : "veille_bodacc",
       name: company ?? "Sans nom",
       score: lead.score,
       reason: typeof reason === "string" ? reason : null,

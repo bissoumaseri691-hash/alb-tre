@@ -24,6 +24,7 @@ import { NoActiveServiceAreaError, evaluateZone, getActiveServiceArea, type Geoc
 import { notifyOwners, type TelegramClient } from "@/lib/notify";
 import { getSetting } from "@/lib/settings";
 import { companyFromBodacc, tenderFromBoamp, type CompanyProspect, type TenderProspect } from "@/lib/veille/filters";
+import { fetchCommuneCopros, latestRnicResource, syndicsFromRows, type SyndicProspect } from "@/lib/veille/rnic";
 import { fetchBoampNotices, fetchBodaccCreations, type FetchLike } from "@/lib/veille/sources";
 
 export const VEILLE_AGENT = "veille" as const;
@@ -46,30 +47,43 @@ export type VeilleDeps = {
 
 /** Départements de la zone : ceux des communes des secteurs du site et des communes incluses. */
 export async function zoneDepartments(db: Db): Promise<string[]> {
-  const site = await getSetting(db, "site");
-  const codes = site.secteurs.flatMap((s) => s.communes);
-  try {
-    codes.push(...(await getActiveServiceArea(db)).includedCitycodes);
-  } catch (err) {
-    if (!(err instanceof NoActiveServiceAreaError)) throw err;
-  }
+  const codes = await zoneCitycodes(db);
   return [...new Set(codes.map((c) => (c.startsWith("97") ? c.slice(0, 3) : c.slice(0, 2))))].sort();
 }
 
 export type CollectResult = {
   status: "ok" | "agent_arrete" | "sans_departement";
   newLeadIds: string[];
-  sources: { boamp: number | string; bodacc: number | string };
+  sources: { boamp: number | string; bodacc: number | string; rnic?: number };
 };
 
-function codeScore(p: TenderProspect | CompanyProspect): number {
+type Prospect = TenderProspect | CompanyProspect | SyndicProspect;
+
+function codeScore(p: Prospect): number {
   if (p.source === "veille_boamp") return p.windows ? 80 : 60;
+  if (p.source === "veille_rnic") return p.coproCount >= 20 ? 90 : p.coproCount >= 10 ? 80 : p.coproCount >= 5 ? 65 : p.coproCount >= 2 ? 50 : 35;
   return p.activity ? 40 : 30;
+}
+
+function companyNameOf(p: Prospect): string {
+  return p.source === "veille_boamp" ? p.buyer : p.name;
+}
+
+/** Résumé affiché dans l'écran Veille (texte de la source, jamais d'instruction). */
+function summaryOf(p: Prospect): string | null {
+  if (p.source === "veille_boamp") return p.subject;
+  if (p.source === "veille_bodacc") return p.activity;
+  const sample = p.buildings
+    .map((b) => [b.name, b.address].filter(Boolean).join(" — "))
+    .filter(Boolean)
+    .slice(0, 3)
+    .join(" ; ");
+  return `Syndic de ${p.coproCount} copropriété(s) dans votre zone (${p.lots} lots)${sample ? ` : ${sample}` : ""}.`;
 }
 
 async function storeProspect(
   db: Db,
-  p: TenderProspect | CompanyProspect,
+  p: Prospect,
   place: { lat: number; lng: number; distanceKm: number; citycode: string | null; label: string | null } | null,
   now: Date,
 ): Promise<string | null> {
@@ -79,13 +93,14 @@ async function storeProspect(
       .insert(contacts)
       .values({
         type: "pro",
-        companyName: p.source === "veille_boamp" ? p.buyer : p.name,
-        siret: p.source === "veille_bodacc" ? p.siren : null,
-        city: p.source === "veille_bodacc" ? p.city : null,
+        companyName: companyNameOf(p),
+        siret: p.source === "veille_boamp" ? null : p.siren,
+        city: p.source === "veille_boamp" ? null : p.city,
         postcode: p.source === "veille_bodacc" ? p.postcode : null,
       })
       .returning({ id: contacts.id });
-    const published = p.publishedAt ? new Date(`${p.publishedAt.slice(0, 10)}T08:00:00Z`) : now;
+    const publishedText = p.source === "veille_rnic" ? null : p.publishedAt;
+    const published = publishedText ? new Date(`${publishedText.slice(0, 10)}T08:00:00Z`) : now;
     const [lead] = await tx
       .insert(leads)
       .values({
@@ -93,12 +108,12 @@ async function storeProspect(
         source: p.source,
         sourceRef: p.ref,
         status: "nouveau",
-        segment: p.source === "veille_boamp" ? "bureaux_commerces" : "bureaux_commerces",
-        service: "vitres_professionnels",
+        segment: p.source === "veille_rnic" ? "copropriete" : "bureaux_commerces",
+        service: p.source === "veille_rnic" ? "vitres_copropriete" : "vitres_professionnels",
         score: codeScore(p),
-        customerMessage: p.source === "veille_boamp" ? p.subject : (p.activity ?? null),
+        customerMessage: summaryOf(p),
         rawPayload: { veille: p },
-        city: p.source === "veille_bodacc" ? p.city : null,
+        city: p.source === "veille_boamp" ? null : p.city,
         postcode: p.source === "veille_bodacc" ? p.postcode : null,
         addressLabel: place?.label ?? null,
         citycode: place?.citycode ?? null,
@@ -164,9 +179,42 @@ export async function collectProspects(deps: VeilleDeps): Promise<CollectResult>
   return { status: "ok", newLeadIds, sources };
 }
 
+/** Communes de la zone (codes INSEE) : secteurs du site et communes toujours incluses. */
+export async function zoneCitycodes(db: Db): Promise<string[]> {
+  const site = await getSetting(db, "site");
+  const codes = site.secteurs.flatMap((s) => s.communes);
+  try {
+    codes.push(...(await getActiveServiceArea(db)).includedCitycodes);
+  } catch (err) {
+    if (!(err instanceof NoActiveServiceAreaError)) throw err;
+  }
+  return [...new Set(codes)].sort();
+}
+
+/**
+ * Collecte mensuelle : syndics PROFESSIONNELS du registre des copropriétés qui gèrent des
+ * immeubles dans les communes de la zone (un prospect par syndic, jamais en double).
+ */
+export async function collectSyndics(deps: VeilleDeps): Promise<CollectResult> {
+  const control = await getAgentControl(deps.db, VEILLE_AGENT, deps.now());
+  if (!control.canRun) return { status: "agent_arrete", newLeadIds: [], sources: { boamp: 0, bodacc: 0 } };
+  const communes = await zoneCitycodes(deps.db);
+  if (communes.length === 0) return { status: "sans_departement", newLeadIds: [], sources: { boamp: 0, bodacc: 0 } };
+  const resourceId = await latestRnicResource(deps.fetch);
+  const rows = [];
+  for (const code of communes) rows.push(...(await fetchCommuneCopros(deps.fetch, resourceId, code)));
+  const newLeadIds: string[] = [];
+  for (const syndic of syndicsFromRows(rows)) {
+    const id = await storeProspect(deps.db, syndic, null, deps.now());
+    if (id) newLeadIds.push(id);
+  }
+  return { status: "ok", newLeadIds, sources: { boamp: 0, bodacc: 0, rnic: newLeadIds.length } };
+}
+
 const SCORING_SYSTEM_PROMPT = [
   "Tu aides une entreprise de lavage de vitres (particuliers, commerces, bureaux, copropriétés) à trier des prospects professionnels.",
   "Pour le prospect fourni, donne une pertinence de 0 à 100 : probabilité qu'il ait des vitres à faire nettoyer régulièrement par un prestataire (vitrine, bureaux, locaux recevant du public, bâtiments publics).",
+  "Un syndic professionnel qui gère beaucoup de copropriétés dans la zone est très pertinent (halls, portes vitrées, cages d'escalier).",
   "Un marché public de nettoyage qui mentionne les vitres est très pertinent ; un nettoyage de locaux sans mention des vitres l'est moyennement ; une société sans local probable (holding, activité à domicile, en ligne) l'est peu.",
   "La raison tient en une phrase courte et factuelle, sans inventer d'information absente des données.",
   UNTRUSTED_DATA_RULE,
@@ -187,7 +235,9 @@ export async function scoreProspect(deps: Pick<VeilleDeps, "db" | "llm" | "now">
   const facts =
     lead.source === "veille_boamp"
       ? { type: "marché public", acheteur: prospect.buyer, objet: prospect.subject, vitresMentionnees: prospect.windows, dateLimite: prospect.deadline }
-      : { type: "société nouvellement créée", nom: prospect.name, formeJuridique: prospect.legalForm, activite: prospect.activity, commune: lead.city, distanceKm: lead.distanceKm };
+      : lead.source === "veille_rnic"
+        ? { type: "syndic professionnel de copropriétés", nom: prospect.name, coproprietesDansLaZone: prospect.coproCount, lots: prospect.lots, ville: lead.city }
+        : { type: "société nouvellement créée", nom: prospect.name, formeJuridique: prospect.legalForm, activite: prospect.activity, commune: lead.city, distanceKm: lead.distanceKm };
   const ia = await getSetting(deps.db, "ia");
   const result = await callStructured(
     { db: deps.db, llm: deps.llm, now: deps.now },

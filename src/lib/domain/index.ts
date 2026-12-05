@@ -19,6 +19,8 @@ export const LEAD_SOURCES = [
   "autre",
   /** Saisie à la main : la personne a elle-même demandé un devis (appel, email, recommandation…). */
   "direct",
+  /** Veille B2B : syndics professionnels du registre national des copropriétés (Anah). */
+  "veille_rnic",
 ] as const;
 export type LeadSource = (typeof LEAD_SOURCES)[number];
 
@@ -40,7 +42,7 @@ export const COLLECTE_SOURCES: readonly LeadSource[] = ["meta_lead_ads", "site"]
  * Prospects de la veille B2B (agent 5) : tant qu'ils sont « nouveaux », ils vivent dans l'écran
  * Veille, pas dans le pipeline ni dans le récapitulatif des demandes de clients.
  */
-export const VEILLE_SOURCES: readonly LeadSource[] = ["veille_bodacc", "veille_boamp"];
+export const VEILLE_SOURCES: readonly LeadSource[] = ["veille_bodacc", "veille_boamp", "veille_rnic"];
 
 /** Sources proposées pour une demande saisie à la main dans le tableau de bord. */
 export const MANUAL_LEAD_SOURCES = ["direct", "partenaire", "copro", "autre"] as const satisfies readonly LeadSource[];

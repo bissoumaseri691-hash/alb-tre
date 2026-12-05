@@ -6,7 +6,7 @@ import { createRuntimeDeps, type RuntimeDeps } from "@/inngest/deps";
 import { inngest } from "@/inngest/client";
 import { toStepTools, type StepTools } from "@/inngest/steps";
 import { captureError } from "@/lib/observability";
-import { collectProspects, scoreProspect, sendDigest, type VeilleDeps } from "./run";
+import { collectProspects, collectSyndics, scoreProspect, sendDigest, type CollectResult, type VeilleDeps } from "./run";
 
 export const VEILLE_FUNCTION_ID = "veille-quotidienne";
 /**
@@ -16,8 +16,20 @@ export const VEILLE_FUNCTION_ID = "veille-quotidienne";
  */
 export const VEILLE_CRON = "30 5 * * *";
 
+/** Copropriétés : le 1er de chaque mois, 6 h UTC (le registre est mis à jour chaque trimestre). */
+export const COPROS_FUNCTION_ID = "veille-coproprietes";
+export const COPROS_CRON = "0 6 1 * *";
+
 export async function handleDailyVeille(p: { step: StepTools; deps: VeilleDeps }) {
-  const collected = await p.step.run("collecte", () => collectProspects(p.deps));
+  return collectScoreDigest(p, () => collectProspects(p.deps));
+}
+
+export async function handleMonthlyCopros(p: { step: StepTools; deps: VeilleDeps }) {
+  return collectScoreDigest(p, () => collectSyndics(p.deps));
+}
+
+async function collectScoreDigest(p: { step: StepTools; deps: VeilleDeps }, collect: () => Promise<CollectResult>) {
+  const collected = await p.step.run("collecte", collect);
   if (collected.status !== "ok") return { statut: collected.status };
   let scored = 0;
   for (const leadId of collected.newLeadIds) {
@@ -26,6 +38,26 @@ export async function handleDailyVeille(p: { step: StepTools; deps: VeilleDeps }
   }
   const { digest } = await p.step.run("digest", () => sendDigest(p.deps, collected.newLeadIds));
   return { statut: "ok", nouveaux: collected.newLeadIds.length, notes: scored, digest, sources: collected.sources };
+}
+
+export function createCoprosFunction(getDeps: () => RuntimeDeps = createRuntimeDeps) {
+  return inngest.createFunction(
+    {
+      id: COPROS_FUNCTION_ID,
+      name: "Agent 5 — syndics de copropriétés (mensuel)",
+      triggers: [{ cron: COPROS_CRON }],
+      concurrency: { limit: 1 },
+      retries: 2,
+      onFailure: async ({ error }) => {
+        captureError(error, { source: COPROS_FUNCTION_ID });
+      },
+    },
+    async ({ step }) => handleMonthlyCopros({ step: toStepTools(step), deps: veilleDeps(getDeps()) }),
+  );
+}
+
+function veilleDeps(d: RuntimeDeps): VeilleDeps {
+  return { db: d.db, llm: d.llm, geocoder: d.geocoder, fetch: (url, init) => fetch(url, init), telegram: d.telegram, appUrl: d.appUrl, now: d.now, reportError: d.reportError };
 }
 
 export function createVeilleFunction(getDeps: () => RuntimeDeps = createRuntimeDeps) {

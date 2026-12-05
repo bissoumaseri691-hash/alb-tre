@@ -15,6 +15,13 @@
       "when": 1796453772434,
       "tag": "0001_lead_source_direct",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796492628155,
+      "tag": "0002_lead_source_veille_rnic",
+      "breakpoints": true
     }
   ]
 }
