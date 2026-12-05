@@ -101,6 +101,8 @@ function PendingCard({ item, now }: { item: ApprovalCard; now: Date }) {
     >
       {item.quote ? (
         <QuotePreviewBox quote={item.quote} />
+      ) : item.ad ? (
+        <AdPreviewBox ad={item.ad} />
       ) : item.message ? (
         <div className="mb-4 rounded-card border border-border bg-muted/50 p-3 text-sm">
           <p className="mb-2 flex flex-wrap gap-2 text-xs text-muted-foreground">
@@ -118,11 +120,59 @@ function PendingCard({ item, now }: { item: ApprovalCard; now: Date }) {
         <ApprovalActions
           approvalId={item.id}
           action={decideApprovalAction}
-          message={item.message ? { subject: item.message.subject, content: item.message.content, channel: item.message.channel } : null}
+          message={
+            item.message
+              ? { subject: item.message.subject, content: item.message.content, channel: item.message.channel }
+              : item.ad?.kind === "variantes"
+                ? { subject: null, content: item.ad.editableText, channel: "pub" }
+                : null
+          }
         />
       )}
     </Card>
   );
+}
+
+/** Proposition de l'agent 4 : rien n'est appliqué chez Meta, la décision est notée et une personne agit. */
+function AdPreviewBox({ ad }: { ad: NonNullable<ApprovalCard["ad"]> }) {
+  if (ad.kind === "couper") {
+    return (
+      <div className="mb-4 rounded-card border border-border bg-muted/50 p-3 text-sm">
+        <p className="mb-2 font-semibold">
+          {ad.adName}
+          {ad.campaignName ? <span className="font-normal text-muted-foreground"> · {ad.campaignName}</span> : null}
+        </p>
+        <p>
+          {`${capitalizeFirst(ad.period)} : ${ad.spend} dépensés, ${ad.crmLeads} demande(s), ${ad.quoted} devis validé(s), ${ad.signed} signé(s).`}
+        </p>
+        <p>{`Coût par devis validé : ${ad.costPerQuote} (seuil : ${ad.threshold}).`}</p>
+        <p className="mt-2 text-xs text-muted-foreground">Après validation : mettez la pub en pause dans le Gestionnaire de publicités (la mise en pause automatique viendra plus tard).</p>
+      </div>
+    );
+  }
+  return (
+    <div className="mb-4 rounded-card border border-border bg-muted/50 p-3 text-sm">
+      <p className="mb-2 text-xs text-muted-foreground">{`Inspirées de « ${ad.sourceAdName} », la pub la plus rentable ${ad.period}. Aucun prix, aucune promesse invérifiable (contrôlé par le code).`}</p>
+      <ol className="flex list-decimal flex-col gap-3 pl-5">
+        {ad.variants.map((v, i) => (
+          <li key={i}>
+            <p className="font-semibold">{v.titre}</p>
+            <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{v.texte}</p>
+            {v.description ? <p className="text-xs text-muted-foreground">{v.description}</p> : null}
+          </li>
+        ))}
+      </ol>
+      <p className="mt-2 text-xs text-muted-foreground">
+        {ad.reusablePhotoJobs > 0
+          ? `Visuels : ${ad.reusablePhotoJobs} intervention(s) avec photos avant/après et accord du client, à choisir dans Interventions.`
+          : "Visuels : aucune photo avant/après avec l'accord du client pour l'instant (aucune image inventée)."}
+      </p>
+    </div>
+  );
+}
+
+function capitalizeFirst(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 /** Pré-devis : chiffres du moteur ; il se valide sur sa page (lignes, écart, numéro), pas par les boutons génériques. */

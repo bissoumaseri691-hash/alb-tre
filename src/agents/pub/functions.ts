@@ -10,6 +10,7 @@ import { createMetaCapiClient, isMetaCapiConfigured, type MetaCapiClient } from 
 import { captureError } from "@/lib/observability";
 import { runCrmConversions, type ConversionsResult } from "./conversions";
 import { runAdsMonitor, type MonitorResult, type PubDeps } from "./monitor";
+import { runWeeklyAdProposals, type ProposalsDeps, type ProposalsResult } from "./proposals";
 
 export type PubRuntimeDeps = PubDeps & { capi: MetaCapiClient; capiConfigured: boolean };
 
@@ -51,5 +52,43 @@ export function createPubMonitorFunction(
       },
     },
     async ({ step }) => handleAdsMonitor({ step: toStepTools(step), deps: getDeps() }),
+  );
+}
+
+export const PUB_PROPOSALS_FUNCTION_ID = "pub-propositions";
+/** Le lundi à 6 h 30 UTC (7 h 30 l'hiver, 8 h 30 l'été à Paris). */
+export const PUB_PROPOSALS_CRON = "30 6 * * 1";
+
+export async function handleAdProposals(p: { step: StepTools; deps: ProposalsDeps }): Promise<ProposalsResult> {
+  return p.step.run("proposer", () => runWeeklyAdProposals(p.deps));
+}
+
+export function createPubProposalsFunction(
+  getDeps: () => ProposalsDeps = () => {
+    const d = createRuntimeDeps();
+    return {
+      db: d.db,
+      ads: createMetaAdsClient(),
+      adsConfigured: isMetaAdsConfigured(),
+      llm: d.llm,
+      telegram: d.telegram,
+      appUrl: d.appUrl,
+      now: d.now,
+      reportError: (err, context) => captureError(err, context),
+    };
+  },
+) {
+  return inngest.createFunction(
+    {
+      id: PUB_PROPOSALS_FUNCTION_ID,
+      name: "Agent 4 — propositions de la semaine (couper, variantes de texte)",
+      triggers: [{ cron: PUB_PROPOSALS_CRON }],
+      concurrency: { limit: 1 },
+      retries: 2,
+      onFailure: async ({ error }) => {
+        captureError(error, { source: PUB_PROPOSALS_FUNCTION_ID });
+      },
+    },
+    async ({ step }) => handleAdProposals({ step: toStepTools(step), deps: getDeps() }),
   );
 }

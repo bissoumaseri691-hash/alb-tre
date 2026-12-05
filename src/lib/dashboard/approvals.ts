@@ -17,7 +17,7 @@ import {
 import { TEMPLATE_LABELS } from "@/lib/messaging";
 import { actionError, actionErrorFromZod, actionOk, type ActionResult } from "./context";
 import { formatEuros } from "@/lib/pricing/money";
-import { approvalTypeLabel, displayName, formatMinutes, messageChannelLabel, serviceLabel, APPROVAL_STATUS_LABELS } from "./format";
+import { approvalTypeLabel, displayName, formatDate, formatMinutes, messageChannelLabel, serviceLabel, APPROVAL_STATUS_LABELS } from "./format";
 
 // ---------------------------------------------------------------------------
 // Lecture
@@ -45,7 +45,32 @@ export type ApprovalCard = {
   message: MessagePreview | null;
   /** Pré-devis de l'agent 2 (chiffres du moteur) ; se valide depuis la fiche, pas ici. */
   quote: QuotePreview | null;
+  /** Proposition de l'agent 4 (couper une pub, variantes de texte). */
+  ad: AdPreview | null;
 };
+
+export type AdPreview =
+  | {
+      kind: "couper";
+      adName: string;
+      campaignName: string | null;
+      period: string;
+      spend: string;
+      crmLeads: number;
+      quoted: number;
+      signed: number;
+      costPerQuote: string;
+      threshold: string;
+    }
+  | {
+      kind: "variantes";
+      sourceAdName: string;
+      period: string;
+      variants: Array<{ titre: string; texte: string; description: string | null }>;
+      reusablePhotoJobs: number;
+      /** Texte modifiable (Modifier) : une variante par bloc. */
+      editableText: string;
+    };
 
 export type QuotePreview = {
   quoteId: string;
@@ -109,6 +134,66 @@ export function messagePreviewOf(item: Pick<ApprovalListItem, "type" | "preview"
   };
 }
 
+const AdPreviewSchema = z.discriminatedUnion("kind", [
+  z.object({
+    kind: z.literal("couper"),
+    adId: z.string(),
+    adName: z.string().nullish(),
+    campaignName: z.string().nullish(),
+    from: z.string(),
+    to: z.string(),
+    spendCents: z.number().int(),
+    crmLeads: z.number().int(),
+    quoted: z.number().int(),
+    signed: z.number().int(),
+    costPerQuoteCents: z.number().int().nullable(),
+    thresholdCents: z.number().int(),
+  }),
+  z.object({
+    kind: z.literal("variantes"),
+    sourceAdName: z.string(),
+    from: z.string(),
+    to: z.string(),
+    variants: z.array(z.object({ titre: z.string(), texte: z.string(), description: z.string().nullish() })),
+    reusablePhotoJobs: z.number().int(),
+  }),
+]);
+
+function period(from: string, to: string): string {
+  return `du ${formatDate(from)} au ${formatDate(to)}`;
+}
+
+/** Proposition de l'agent 4, validée avant affichage ; null si illisible ou d'un autre type. */
+export function adPreviewOf(item: Pick<ApprovalListItem, "type" | "preview">): AdPreview | null {
+  if (item.type !== "pub") return null;
+  const parsed = AdPreviewSchema.safeParse(item.preview);
+  if (!parsed.success) return null;
+  const p = parsed.data;
+  if (p.kind === "couper") {
+    return {
+      kind: "couper",
+      adName: p.adName ?? `Pub ${p.adId}`,
+      campaignName: p.campaignName ?? null,
+      period: period(p.from, p.to),
+      spend: formatEuros(p.spendCents),
+      crmLeads: p.crmLeads,
+      quoted: p.quoted,
+      signed: p.signed,
+      costPerQuote: p.costPerQuoteCents === null ? "aucun devis validé" : formatEuros(p.costPerQuoteCents),
+      threshold: formatEuros(p.thresholdCents),
+    };
+  }
+  const variants = p.variants.map((v) => ({ titre: v.titre, texte: v.texte, description: v.description ?? null }));
+  return {
+    kind: "variantes",
+    sourceAdName: p.sourceAdName,
+    period: period(p.from, p.to),
+    variants,
+    reusablePhotoJobs: p.reusablePhotoJobs,
+    editableText: variants.map((v, i) => [`Variante ${i + 1}`, `Titre : ${v.titre}`, `Texte : ${v.texte}`, ...(v.description ? [`Description : ${v.description}`] : [])].join("\n")).join("\n\n"),
+  };
+}
+
 export function toApprovalCard(item: ApprovalListItem): ApprovalCard {
   return {
     id: item.id,
@@ -124,6 +209,7 @@ export function toApprovalCard(item: ApprovalListItem): ApprovalCard {
       : null,
     message: messagePreviewOf(item),
     quote: quotePreviewOf(item),
+    ad: adPreviewOf(item),
   };
 }
 

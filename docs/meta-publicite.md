@@ -54,8 +54,15 @@ Une étape part une seule fois (table `capi_events`) ; rien ne part en simulatio
 4. L'optimisation « Conversion Leads » ne s'active dans Meta qu'avec assez de volume (Meta : au moins 200 leads par mois) ;
    les étapes sont envoyées dès maintenant pour accumuler l'historique.
 
+## Propositions de la semaine (4c)
+
+Le lundi matin, dans « À valider » : couper une pub trop chère (coût par devis validé au-dessus du seuil après
+le nombre de demandes réglé) et 3 à 5 variantes de texte inspirées de la pub la plus rentable (aucun prix,
+aucun pourcentage, aucune promesse invérifiable : contrôlé par le code). Valider enregistre la décision ;
+c'est vous qui appliquez dans le Gestionnaire de publicités. Visuels : seulement de vraies photos avant/après
+d'interventions dont le client a donné son accord.
+
 ## Pas encore fait (suite de la phase 4)
 
-- 4c : propositions hebdomadaires dans « À valider » (couper une pub trop chère, variantes de texte).
 - 4d : création des pubs en pause après validation, activation par un clic.
 - 4e : bandeau cookies et pixel Meta chargé seulement après accord.

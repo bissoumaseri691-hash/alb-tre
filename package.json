@@ -20,6 +20,7 @@
     "user:create-owner": "tsx --conditions=react-server scripts/create-owner.ts",
     "eval:collecte": "tsx --conditions=react-server scripts/eval-collecte.ts",
     "eval:devis": "tsx --conditions=react-server scripts/eval-devis.ts",
+    "eval:pub": "tsx --conditions=react-server scripts/eval-pub.ts",
     "demo": "tsx --conditions=react-server scripts/demo.ts",
     "smoke": "tsx --conditions=react-server scripts/smoke.ts"
   },

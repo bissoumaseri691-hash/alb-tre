@@ -9,7 +9,6 @@ import {
   MetaPermissionError,
   VERSION_RE,
   classifyGraphError,
-  redact,
 } from "./graph";
 import { computeAppSecretProof } from "./signature";
 
@@ -58,7 +57,12 @@ export type AdStatus = {
   reasons: string[];
 };
 
+/** Textes d'une pub (champs du « creative »), pour inspirer des variantes. */
+export type AdCreativeText = { adName: string | null; primaryText: string | null; headline: string | null; description: string | null };
+
 export interface MetaAdsClient {
+  /** Textes de la pub : `creative{body,title,object_story_spec}` (link_data : message, name, description). */
+  fetchAdCreativeText(adId: string): Promise<AdCreativeText>;
   /** Résultats par pub et par jour, du `since` au `until` inclus (dates du fuseau du compte). */
   fetchDailyAdInsights(accountId: string, since: string, until: string): Promise<AdInsightRow[]>;
   /** Pubs du compte avec leur statut effectif. */
@@ -144,6 +148,19 @@ const AdSchema = z.object({
   ad_review_feedback: z.object({ global: z.record(z.string(), z.string()).nullish() }).nullish(),
 });
 
+const CreativeSchema = z.object({
+  name: z.string().nullish(),
+  creative: z
+    .object({
+      body: z.string().nullish(),
+      title: z.string().nullish(),
+      object_story_spec: z
+        .object({ link_data: z.object({ message: z.string().nullish(), name: z.string().nullish(), description: z.string().nullish() }).nullish() })
+        .nullish(),
+    })
+    .nullish(),
+});
+
 export function parseInsightRow(json: unknown): AdInsightRow | null {
   const parsed = InsightSchema.safeParse(json);
   if (!parsed.success) return null;
@@ -200,13 +217,11 @@ export function createMetaAdsClient(opts: MetaAdsClientOptions = {}): MetaAdsCli
     return { version, accessToken, appSecret };
   }
 
-  /** Lit toutes les pages d'une liste (lien `paging.next` de Meta, limité à 20 pages). */
-  async function getAll(first: URL, what: string): Promise<unknown[]> {
+  /** Une requête GET : JSON validé comme non-erreur, ou erreur classée (jamais le jeton). */
+  async function getJson(url: URL, what: string): Promise<unknown> {
     const { accessToken, appSecret } = credentials();
     const secrets = [accessToken, appSecret];
-    const out: unknown[] = [];
-    let url: URL | null = first;
-    for (let page = 0; url && page < MAX_PAGES; page++) {
+    {
       let response: Response;
       try {
         response = await fetchImpl(url, { method: "GET", headers: { accept: "application/json" }, signal: AbortSignal.timeout(timeoutMs) });
@@ -233,14 +248,18 @@ export function createMetaAdsClient(opts: MetaAdsClientOptions = {}): MetaAdsCli
           "Vérifier le jeton d'utilisateur système (permission ads_read), son accès au compte publicitaire et l'identifiant du compte (Réglages > Publicité).",
         );
       }
-      const parsed = PageSchema.safeParse(json);
+      return json;
+    }
+  }
+
+  /** Lit toutes les pages d'une liste (lien `paging.next` de Meta, limité à 20 pages). */
+  async function getAll(first: URL, what: string): Promise<unknown[]> {
+    const out: unknown[] = [];
+    let url: URL | null = first;
+    for (let page = 0; url && page < MAX_PAGES; page++) {
+      const parsed = PageSchema.safeParse(await getJson(url, what));
       if (!parsed.success) {
-        throw new MetaGraphError(`API Marketing de Meta : réponse inattendue (${redact(what, secrets)}).`, {
-          httpStatus: response.status,
-          code: null,
-          subcode: null,
-          fbtraceId: null,
-        });
+        throw new MetaGraphError(`API Marketing de Meta : réponse inattendue (${what}).`, { httpStatus: null, code: null, subcode: null, fbtraceId: null });
       }
       out.push(...parsed.data.data);
       const next = parsed.data.paging?.next ?? null;
@@ -259,6 +278,23 @@ export function createMetaAdsClient(opts: MetaAdsClientOptions = {}): MetaAdsCli
   }
 
   return {
+    async fetchAdCreativeText(adId) {
+      if (!ACCOUNT_ID_RE.test(adId)) throw configError("Identifiant de pub invalide (chiffres).");
+      const url = baseUrl(adId);
+      url.searchParams.set("fields", "name,creative{body,title,object_story_spec}");
+      const parsed = CreativeSchema.safeParse(await getJson(url, "texte d'une pub"));
+      if (!parsed.success) return { adName: null, primaryText: null, headline: null, description: null };
+      const c = parsed.data.creative;
+      const link = c?.object_story_spec?.link_data;
+      const clip = (v: string | null | undefined, max: number) => (v && v.trim() ? v.trim().slice(0, max) : null);
+      return {
+        adName: clip(parsed.data.name, 200),
+        primaryText: clip(link?.message ?? c?.body, 1000),
+        headline: clip(link?.name ?? c?.title, 200),
+        description: clip(link?.description, 300),
+      };
+    },
+
     async fetchDailyAdInsights(accountId, since, until) {
       if (!ACCOUNT_ID_RE.test(accountId)) throw configError("Identifiant de compte publicitaire invalide (chiffres, sans « act_ »).");
       if (!DATE_RE.test(since) || !DATE_RE.test(until)) throw configError("Dates de lecture invalides.");
@@ -300,10 +336,20 @@ export function createMetaAdsClient(opts: MetaAdsClientOptions = {}): MetaAdsCli
 }
 
 /** Faux client pour les tests : renvoie les lignes données, filtre par dates. */
-export function createFakeMetaAdsClient(data: { insights?: AdInsightRow[]; ads?: AdStatus[]; fail?: Error }): MetaAdsClient & { calls: string[] } {
+export function createFakeMetaAdsClient(data: {
+  insights?: AdInsightRow[];
+  ads?: AdStatus[];
+  creatives?: Record<string, AdCreativeText>;
+  fail?: Error;
+}): MetaAdsClient & { calls: string[] } {
   const calls: string[] = [];
   return {
     calls,
+    async fetchAdCreativeText(adId) {
+      calls.push(`creative:${adId}`);
+      if (data.fail) throw data.fail;
+      return data.creatives?.[adId] ?? { adName: null, primaryText: null, headline: null, description: null };
+    },
     async fetchDailyAdInsights(accountId, since, until) {
       calls.push(`insights:${accountId}:${since}:${until}`);
       if (data.fail) throw data.fail;

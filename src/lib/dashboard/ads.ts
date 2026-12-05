@@ -1,11 +1,13 @@
 import "server-only";
-import { and, desc, eq, gte, inArray, lt, sql } from "drizzle-orm";
-import { adSnapshots, agentRuns, leads } from "@/db/schema";
+import { and, desc, eq, inArray } from "drizzle-orm";
+import { agentRuns } from "@/db/schema";
 import type { DbOrTx } from "@/db/types";
 import { PUB_AGENT, addDays, localDate } from "@/agents/pub/monitor";
-import { zonedMidnightToUtc } from "@/lib/ai/month";
+import { adPerformance, type AdLine } from "@/agents/pub/performance";
 import { getAgentControl } from "@/lib/agents/control";
 import { getSetting } from "@/lib/settings";
+
+export { costPer, type AdLine } from "@/agents/pub/performance";
 
 /**
  * Écran « Publicité » (agent 4) : résultats des 30 derniers jours par pub, croisés avec le CRM
@@ -14,22 +16,6 @@ import { getSetting } from "@/lib/settings";
  */
 
 export const ADS_WINDOW_DAYS = 30;
-
-export type AdLine = {
-  adId: string;
-  adName: string | null;
-  campaignName: string | null;
-  spendCents: number;
-  impressions: number;
-  clicks: number;
-  /** Leads comptés par Meta. */
-  metaLeads: number;
-  /** Demandes reçues dans le CRM depuis cette pub (source Meta, même période). */
-  crmLeads: number;
-  qualified: number;
-  quoted: number;
-  signed: number;
-};
 
 export type AdsOverview = {
   configured: { account: boolean; token: boolean };
@@ -43,16 +29,6 @@ export type AdsOverview = {
   recentAlerts: Array<{ at: Date; kind: string }>;
 };
 
-/** Coût par unité en centimes ; null sans unité. */
-export function costPer(spendCents: number, units: number): number | null {
-  return units > 0 ? Math.round(spendCents / units) : null;
-}
-
-function n(v: unknown): number {
-  const x = Number(v ?? 0);
-  return Number.isFinite(x) ? x : 0;
-}
-
 export async function loadAdsOverview(db: DbOrTx, opts: { now: Date; tokenConfigured: boolean }): Promise<AdsOverview> {
   const [settings, horaires, control] = await Promise.all([
     getSetting(db, "publicite"),
@@ -61,57 +37,7 @@ export async function loadAdsOverview(db: DbOrTx, opts: { now: Date; tokenConfig
   ]);
   const to = localDate(opts.now, horaires.fuseau);
   const from = addDays(to, -(ADS_WINDOW_DAYS - 1));
-  const [fy, fm, fd] = from.split("-").map(Number);
-  const [ty, tm, td] = addDays(to, 1).split("-").map(Number);
-  const start = zonedMidnightToUtc(fy, fm, fd, horaires.fuseau);
-  const end = zonedMidnightToUtc(ty, tm, td, horaires.fuseau);
-
-  const ads = await db
-    .select({
-      adId: adSnapshots.adId,
-      adName: sql<string | null>`max(${adSnapshots.adName})`,
-      campaignName: sql<string | null>`max(${adSnapshots.campaignName})`,
-      spend: sql<number>`sum(${adSnapshots.spendCents})`,
-      impressions: sql<number>`sum(${adSnapshots.impressions})`,
-      clicks: sql<number>`sum(${adSnapshots.clicks})`,
-      leads: sql<number>`sum(${adSnapshots.leads})`,
-    })
-    .from(adSnapshots)
-    .where(and(gte(adSnapshots.date, from), lt(adSnapshots.date, addDays(to, 1))))
-    .groupBy(adSnapshots.adId);
-
-  const crm = await db
-    .select({
-      adId: leads.adId,
-      received: sql<number>`count(*)`,
-      qualified: sql<number>`count(*) filter (where ${leads.qualifiedAt} is not null)`,
-      quoted: sql<number>`count(*) filter (where exists (select 1 from quotes q where q.lead_id = "leads"."id" and q.number is not null))`,
-      signed: sql<number>`count(*) filter (where ${leads.status} = 'signe')`,
-    })
-    .from(leads)
-    .where(and(eq(leads.source, "meta_lead_ads"), gte(leads.receivedAt, start), lt(leads.receivedAt, end), sql`${leads.adId} is not null`))
-    .groupBy(leads.adId);
-  const crmByAd = new Map(crm.map((c) => [c.adId as string, c]));
-
-  const ids = new Set([...ads.map((a) => a.adId), ...crmByAd.keys()]);
-  const lines: AdLine[] = [...ids].map((adId) => {
-    const a = ads.find((x) => x.adId === adId);
-    const c = crmByAd.get(adId);
-    return {
-      adId,
-      adName: a?.adName ?? null,
-      campaignName: a?.campaignName ?? null,
-      spendCents: n(a?.spend),
-      impressions: n(a?.impressions),
-      clicks: n(a?.clicks),
-      metaLeads: n(a?.leads),
-      crmLeads: n(c?.received),
-      qualified: n(c?.qualified),
-      quoted: n(c?.quoted),
-      signed: n(c?.signed),
-    };
-  });
-  lines.sort((x, y) => y.spendCents - x.spendCents || y.crmLeads - x.crmLeads);
+  const lines = await adPerformance(db, { from, to, timeZone: horaires.fuseau });
 
   const totals = lines.reduce(
     (t, l) => ({
