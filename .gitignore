@@ -47,3 +47,7 @@ next-env.d.ts
 
 # Démonstration locale (base PGlite, scripts de prévisualisation)
 /.demo/
+
+# Sauvegardes chiffrées de la base : jamais dans le dépôt
+*.albsav
+/sauvegardes/

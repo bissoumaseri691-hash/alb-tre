@@ -107,6 +107,23 @@ tar czf - schema.sql data.sql | gpg --symmetric --cipher-algo AES256 -o "albatre
 - Une tâche GitHub Actions planifiée peut exécuter ces commandes ; elle exigerait des secrets (`BACKUP_DATABASE_URL`, phrase de chiffrement) et produirait des fichiers de données clients : à mettre en place seulement après décision explicite du dirigeant sur le lieu de stockage. Elle n'est volontairement **pas** incluse dans le dépôt.
 - Ne jamais déposer un export non chiffré sur un poste ou un service tiers.
 
+### Option C — outil du dépôt : `pnpm db:backup` (sans `pg_dump` ni Supabase CLI)
+
+Avec `DATABASE_URL` de la base à sauvegarder (ex. `set -a; . ./.env.supabase.local; set +a`) :
+
+```bash
+# Contrôle sans rien écrire : lecture complète, restauration en mémoire (PGlite), comparaison.
+pnpm db:backup -- --verifier
+# Sauvegarde chiffrée (AES-256-GCM) ; BACKUP_PASSPHRASE : 16 caractères au moins, gardée HORS du stockage.
+BACKUP_PASSPHRASE='…' pnpm db:backup -- --sortie sauvegardes/albatre-$(date +%F).albsav
+```
+
+- Les 16 tables sont lues dans une seule transaction en lecture seule (image cohérente), compressées puis chiffrées ; le fichier est relu, déchiffré et restauré en mémoire aussitôt écrit (une sauvegarde illisible est signalée tout de suite).
+- Une sauvegarde n'en écrase jamais une autre ; `*.albsav` et `sauvegardes/` sont exclus du dépôt.
+- N'affiche que des noms de tables et des nombres de lignes.
+- Vérifié le 5 décembre 2026 sur la vraie base : 89 lignes, 16 tables identiques après restauration (1,1 s).
+- Photos : non comprises (voir option B).
+
 ## 7. Test de restauration trimestriel
 
 Une sauvegarde non testée n'est pas une sauvegarde. Chaque trimestre (janvier, avril, juillet, octobre) :
@@ -114,7 +131,8 @@ Une sauvegarde non testée n'est pas une sauvegarde. Chaque trimestre (janvier, 
 1. Créer un projet Supabase **temporaire** dans l'UE (ou une base Postgres locale), jamais le staging.
 2. Restaurer la dernière sauvegarde :
    - option A : *Database* > *Backups* > restaurer dans le projet temporaire (ou télécharger l'export si disponible) ;
-   - option B : déchiffrer l'export puis `psql "$RESTORE_URL" -f schema.sql && psql "$RESTORE_URL" -f data.sql`.
+   - option B : déchiffrer l'export puis `psql "$RESTORE_URL" -f schema.sql && psql "$RESTORE_URL" -f data.sql` ;
+   - option C : `BACKUP_PASSPHRASE='…' pnpm db:backup -- --restaurer-test <fichier>.albsav` — déchiffre, restaure dans une base en mémoire au schéma du dépôt et compare chaque table ; rien n'est écrit, aucun projet temporaire à créer.
 3. Vérifier :
    - `pnpm db:migrate` avec `DATABASE_URL` pointant sur la base restaurée : aucune migration à appliquer (le schéma est à jour) ;
    - nombre de lignes de `leads`, `contacts`, `quotes`, `messages` cohérent avec la production à la date de la sauvegarde ;
