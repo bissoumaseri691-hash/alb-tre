@@ -3,5 +3,8 @@
  * Le calcul reste dans lib/pricing ; le pré-devis est préparé par l'agent 2 (src/agents/devis).
  */
 export * from "./decide";
+export * from "./document";
 export * from "./math";
 export * from "./numbering";
+export * from "./pdf";
+export * from "./send";

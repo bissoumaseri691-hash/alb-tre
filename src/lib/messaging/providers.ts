@@ -15,6 +15,9 @@ import { sanitizeErrorMessage } from "./sanitize";
  * lève une erreur claire (utiliser un faux fournisseur ou le mode simulation).
  */
 
+/** Pièce jointe d'un email (ex. PDF du devis). */
+export type EmailAttachment = { filename: string; content: Uint8Array; contentType?: string };
+
 export type EmailMessage = {
   to: string;
   subject: string;
@@ -22,6 +25,7 @@ export type EmailMessage = {
   html?: string;
   idempotencyKey: string;
   headers?: Record<string, string>;
+  attachments?: EmailAttachment[];
 };
 export type SmsMessage = { to: string; text: string; idempotencyKey: string };
 
@@ -121,6 +125,16 @@ export function createResendEmailProvider(opts: ResendProviderOptions = {}): Ema
         text: m.text,
         ...(m.html ? { html: m.html } : {}),
         ...(m.headers ? { headers: m.headers } : {}),
+        // SDK Resend : contenu binaire accepté (envoyé en base64), type déduit du nom ou imposé.
+        ...(m.attachments && m.attachments.length > 0
+          ? {
+              attachments: m.attachments.map((a) => ({
+                filename: a.filename,
+                content: Buffer.from(a.content),
+                ...(a.contentType ? { contentType: a.contentType } : {}),
+              })),
+            }
+          : {}),
       };
       const res = await client.emails.send(payload, { idempotencyKey: m.idempotencyKey });
       if (res.error) {
@@ -232,7 +246,7 @@ export function createBrevoSmsProvider(opts: BrevoProviderOptions = {}): SmsProv
 // ---------------------------------------------------------------------------
 
 export type FakeEmailProvider = EmailProvider & {
-  sent: Array<{ to: string; subject: string; text: string; idempotencyKey: string; headers?: Record<string, string> }>;
+  sent: Array<{ to: string; subject: string; text: string; idempotencyKey: string; headers?: Record<string, string>; attachments?: EmailAttachment[] }>;
   /** Nombre d'appels à send(), réussis ou non. */
   calls: number;
   /** Fait échouer les `count` prochains appels. */
@@ -271,7 +285,14 @@ export function createFakeEmailProvider(): FakeEmailProvider {
     async send(m) {
       provider.calls += 1;
       failures.maybeThrow();
-      provider.sent.push({ to: m.to, subject: m.subject, text: m.text, idempotencyKey: m.idempotencyKey, headers: m.headers });
+      provider.sent.push({
+        to: m.to,
+        subject: m.subject,
+        text: m.text,
+        idempotencyKey: m.idempotencyKey,
+        headers: m.headers,
+        ...(m.attachments ? { attachments: m.attachments } : {}),
+      });
       return { providerId: `fake-email-${provider.sent.length}` };
     },
   };

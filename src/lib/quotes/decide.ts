@@ -15,6 +15,7 @@ import type { Db, DbOrTx } from "@/db/types";
 import { changeLeadStatus, recordLeadEvent } from "@/lib/crm";
 import { isUuid } from "@/lib/crm/utils";
 import { MODIFICATION_REASON_THRESHOLD_BP, deviationBp, totalsFromLines } from "./math";
+import { freezeQuoteDocument } from "./document";
 import { takeNextQuoteNumber } from "./numbering";
 
 export class QuoteNotFoundError extends Error {
@@ -33,6 +34,8 @@ export class QuoteDecisionError extends Error {
 }
 
 export const QUOTE_TEXT_MAX = 3_000;
+/** Message d'accompagnement : repris dans l'email d'envoi (variable limitée à 2 000 caractères). */
+export const QUOTE_MESSAGE_MAX = 2_000;
 export const QUOTE_LINES_MAX = 30;
 
 export const QUOTE_EVENT_TYPES = {
@@ -62,7 +65,7 @@ const ModifySchema = z.object({
   lines: z.array(LineSchema).min(1, "Il faut au moins une ligne.").max(QUOTE_LINES_MAX, `${QUOTE_LINES_MAX} lignes au plus.`),
   reason: z.string().trim().max(2_000, "Motif trop long.").nullish(),
   description: z.string().trim().max(QUOTE_TEXT_MAX, "Descriptif trop long.").nullish(),
-  coverMessage: z.string().trim().max(QUOTE_TEXT_MAX, "Message trop long.").nullish(),
+  coverMessage: z.string().trim().max(QUOTE_MESSAGE_MAX, "Message trop long (2 000 caractères au plus).").nullish(),
 });
 
 type DecisionBase = { quoteId: string; userId: string; now?: Date };
@@ -113,6 +116,8 @@ export async function validateQuote(db: Db, input: DecisionBase): Promise<{ numb
       .update(quotes)
       .set({ status: "valide", number, finalHtCents: quote.totalHtCents, validatedBy: input.userId, validatedAt: now, updatedAt: now })
       .where(eq(quotes.id, quote.id));
+    // Contenu du PDF figé avec le numéro (même transaction).
+    if (number) await freezeQuoteDocument(tx, quote.id, now);
     await closeApproval(tx, quote.id, { status: "valide", userId: input.userId, comment: null, now });
     await recordLeadEvent(tx, {
       leadId: quote.leadId,
@@ -175,6 +180,7 @@ export async function modifyAndValidateQuote(
         updatedAt: now,
       })
       .where(eq(quotes.id, quote.id));
+    await freezeQuoteDocument(tx, quote.id, now);
     await closeApproval(tx, quote.id, { status: "modifie", userId: input.userId, comment: reason, now });
     await recordLeadEvent(tx, {
       leadId: quote.leadId,

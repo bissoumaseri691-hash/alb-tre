@@ -8,6 +8,7 @@ import { createBrevoSmsProvider, createResendEmailProvider } from "@/lib/messagi
 import { createMetaGraphClient, type MetaGraphClient } from "@/lib/meta";
 import { createTelegramClient } from "@/lib/notify";
 import { captureError } from "@/lib/observability";
+import { createQuoteAttachmentResolver } from "@/lib/quotes/send";
 import { complementRequested, inngest, leadQualified, leadReceived } from "./client";
 
 /**
@@ -71,7 +72,8 @@ export function createRuntimeDeps(): RuntimeDeps {
     now,
     llm: createLazyLlmClient(),
     geocoder: createGeoplateformeGeocoder(),
-    messaging: { db, email: createResendEmailProvider(), sms: createBrevoSmsProvider(), now },
+    // Pièces jointes : PDF du devis pour un email `devis_envoi` validé dans la file « À valider ».
+    messaging: { db, email: createResendEmailProvider(), sms: createBrevoSmsProvider(), now, attachmentsFor: createQuoteAttachmentResolver(db) },
     telegram: createTelegramClient(),
     graph: createMetaGraphClient(),
     appUrl: env().APP_URL,

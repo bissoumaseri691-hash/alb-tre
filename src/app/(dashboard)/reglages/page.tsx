@@ -108,9 +108,10 @@ export default async function ReglagesPage({ searchParams }: Props) {
   } else if (tab === "utilisateurs") {
     content = <UsersTab items={await loadUsers(db)} currentUserId={user.id} />;
   } else if (tab === "grille") {
-    const [collecte, devis, travelFees, config, ...stored] = await Promise.all([
+    const [collecte, devis, numbering, travelFees, config, ...stored] = await Promise.all([
       loadSettingsValue(db, "collecte"),
       loadSettingsValue(db, "devis"),
+      loadSettingsValue(db, "numerotation"),
       loadTravelFees(db),
       loadPricingConfig(db),
       ...WINDOW_SERVICES.map((service) => loadWindowGrid(db, service)),
@@ -118,7 +119,7 @@ export default async function ReglagesPage({ searchParams }: Props) {
     const grids = Object.fromEntries(
       WINDOW_SERVICES.map((service, i) => [service, stored[i] ? { grid: stored[i].grid, minimumCents: stored[i].minimumCents } : null]),
     );
-    content = <GridTab offered={collecte.prestationsProposees} grids={grids} devis={devis} travelFees={travelFees} config={config} />;
+    content = <GridTab offered={collecte.prestationsProposees} grids={grids} devis={devis} numbering={numbering} travelFees={travelFees} config={config} />;
   } else {
     content = <EmptyState icon={<IconSliders />} title="Bientôt disponible" description={COMING[tab]} />;
   }

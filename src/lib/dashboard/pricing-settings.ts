@@ -31,7 +31,8 @@ import {
 } from "@/lib/domain";
 import { getActiveServiceArea } from "@/lib/geo";
 import { parseEurosToCents, parsePercentToBp, saveWindowGrid, TravelFeesSchema, type TravelFees, type WindowGrid } from "@/lib/pricing";
-import { updateSetting } from "@/lib/settings";
+import { formatQuoteNumber, yearIn } from "@/lib/quotes/numbering";
+import { getSetting, updateSetting } from "@/lib/settings";
 import { can } from "@/lib/auth";
 import { actionError, actionErrorFromZod, actionOk, type ActionResult } from "./context";
 import { FORBIDDEN, formObject, type Actor } from "./settings";
@@ -218,6 +219,7 @@ export const DevisFormSchema = z
       .optional()
       .transform((v) => v === "on"),
     sapNumeroDeclaration: z.string().trim().max(40, "40 caractères au plus.").default(""),
+    conditionsPaiement: z.string().trim().max(1000, "1 000 caractères au plus.").default(""),
   })
   .refine((v) => !v.sapActif || v.sapNumeroDeclaration.length > 0, {
     message: "Indiquez le numéro de déclaration « services à la personne » pour afficher le crédit d'impôt.",
@@ -238,8 +240,46 @@ export async function saveDevisSettings(db: Db, actor: Actor, form: FormData): P
     seuilDeuxAgentsMinutes: v.seuilDeuxAgentsMinutes,
     sapActif: v.sapActif,
     sapNumeroDeclaration: v.sapNumeroDeclaration,
+    conditionsPaiement: v.conditionsPaiement,
   }));
   return actionOk("Réglages des devis enregistrés.");
+}
+
+// ---------------------------------------------------------------------------
+// Numérotation des devis
+// ---------------------------------------------------------------------------
+
+export const NumberingFormSchema = z.object({
+  prefixe: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .regex(/^[A-Z]{1,4}$/, "Préfixe : 1 à 4 lettres (ex. D)."),
+  dernier: intField("Dernier numéro", 0, 999_999),
+});
+
+/**
+ * Reprendre une numérotation existante : préfixe et dernier numéro DÉJÀ utilisé cette année.
+ * Jamais en arrière (un numéro attribué ne doit pas resservir) : refus sous le dernier numéro connu.
+ */
+export async function saveNumberingSettings(db: Db, actor: Actor, form: FormData, now: Date = new Date()): Promise<ActionResult> {
+  if (!can(actor, "settings:edit")) return actionError(FORBIDDEN);
+  const parsed = NumberingFormSchema.safeParse(formObject(form));
+  if (!parsed.success) return actionErrorFromZod(parsed.error);
+  const v = parsed.data;
+  const { fuseau } = await getSetting(db, "horaires");
+  const year = yearIn(now, fuseau);
+  let refused: string | null = null;
+  await updateSetting(db, "numerotation", actor.id, (current) => {
+    const currentLast = current.annee === year ? current.dernier : 0;
+    if (v.prefixe === current.prefixe && v.dernier < currentLast) {
+      refused = `Impossible de revenir en arrière : le dernier numéro attribué cette année est ${currentLast}.`;
+      return current;
+    }
+    return { prefixe: v.prefixe, annee: year, dernier: v.dernier };
+  });
+  if (refused) return actionError(refused, { dernier: refused });
+  return actionOk(`Numérotation enregistrée : le prochain devis validé portera le n° ${formatQuoteNumber(v.prefixe, year, v.dernier + 1)}.`);
 }
 
 // ---------------------------------------------------------------------------

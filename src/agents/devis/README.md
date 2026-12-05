@@ -28,4 +28,8 @@ Propriétaire uniquement (`approvals:decide`, revérifié dans chaque action). O
 - **Refuser** : motif obligatoire ; demande rendue « qualifiée » ; option « recalculer » : nouvel événement `lead-qualifie-<id>-recalcul-<devis>` → version 2 par l'agent.
 - `decideApproval` refuse toujours le type `devis` : seule cette page décide.
 
-Rien ne part chez le client : l'envoi du devis (PDF numéroté) est l'étape 2d.
+## PDF et envoi (2d, `src/lib/quotes/{document,pdf,send}.ts`)
+
+- **Contenu figé** à la validation (même transaction que le numéro) dans `quotes.inputs.document` : société (nom, forme, SIRET, RCS, adresse, contact, assurance RC pro), client et lieu d'intervention, objet, descriptif, lignes, HT, TVA ou mention de franchise, TTC, crédit d'impôt (seulement si le montant n'a pas été modifié), validité, conditions de paiement (réglage `devis.conditionsPaiement`). Changer ensuite la fiche Société ne change pas un devis numéroté. Champ vide : « [à compléter] » en rouge sur le PDF.
+- **PDF** (`pdf-lib`, A4, Helvetica) toujours recalculé depuis ce contenu : téléchargement `/devis/[id]/pdf` (propriétaire, ou employé assigné), pièce jointe de l'email.
+- **Envoi** (`sendQuoteToClient`, bouton « Envoyer au client » de `/devis/[id]`, pendant ou après l'appel) : refus si le devis n'est pas validé (critère de la SPEC, testé) ; modèle `devis_envoi` (email seulement) par lib/messaging (opposition, consentement, simulation, idempotence, mention d'assistant automatique) ; modèle non pré-approuvé : le clic vaut validation, enregistrée dans « À valider » au nom de la personne ; PDF joint à chaque essai (`attachmentsFor`), jamais stocké ; devis `envoye` après un envoi réel. Clé `devis:<id>:envoi` (puis `:2`… après une simulation ou un blocage).

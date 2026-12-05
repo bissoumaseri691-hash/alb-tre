@@ -27,7 +27,7 @@ import {
 } from "@/lib/domain";
 import type { PricingConfig, StoredWindowGrid, TravelFees } from "@/lib/pricing";
 import type { SettingValue } from "@/lib/settings";
-import { saveDevisAction, saveTravelFeesAction, saveWindowGridAction } from "./actions";
+import { saveDevisAction, saveNumberingAction, saveTravelFeesAction, saveWindowGridAction } from "./actions";
 
 /** Centimes → « 12,50 » / « 12 » (valeur d'un champ). */
 function eurosValue(cents: number | null | undefined): string {
@@ -79,16 +79,28 @@ function Input({
   );
 }
 
+function currentYear(): number {
+  return new Date().getFullYear();
+}
+
+function nextNumberLabel(n: SettingValue<"numerotation">): string {
+  const year = currentYear();
+  const next = n.annee === year ? n.dernier + 1 : 1;
+  return `${n.prefixe}${year}-${String(next).padStart(4, "0")}`;
+}
+
 export function GridTab({
   offered,
   grids,
   devis,
+  numbering,
   travelFees,
   config,
 }: {
   offered: readonly string[];
   grids: Partial<Record<ServiceKey, StoredWindowGrid | null>>;
   devis: SettingValue<"devis">;
+  numbering: SettingValue<"numerotation">;
   travelFees: TravelFees;
   config: PricingConfig;
 }) {
@@ -132,6 +144,40 @@ export function GridTab({
               </span>
             </label>
             <Input name="sapNumeroDeclaration" label="Numéro de déclaration SAP" value={devis.sapNumeroDeclaration} idSuffix="devis" inputMode="text" />
+          </div>
+          <div className="mt-4">
+            <label htmlFor="grille-devis-conditionsPaiement" className="label">
+              Conditions de paiement (imprimées sur le devis)
+            </label>
+            <textarea
+              id="grille-devis-conditionsPaiement"
+              name="conditionsPaiement"
+              className="control"
+              rows={2}
+              maxLength={1000}
+              defaultValue={devis.conditionsPaiement}
+              placeholder="Ex. : paiement à la fin de l'intervention, par virement, chèque ou espèces. Pas d'acompte."
+            />
+            <p className="field-hint">À faire valider par votre comptable. Vide : le devis affiche « [à compléter] ». L&apos;assurance RC pro se règle dans l&apos;onglet Société.</p>
+          </div>
+        </ActionForm>
+      </Card>
+
+      <Card
+        title="Numérotation des devis"
+        description={`Chaque devis validé reçoit le numéro suivant, sans trou ni doublon. Prochain numéro : ${nextNumberLabel(numbering)}.`}
+      >
+        <ActionForm action={saveNumberingAction} submitLabel="Enregistrer">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Input name="prefixe" label="Préfixe" value={numbering.prefixe} idSuffix="numerotation" inputMode="text" hint="1 à 4 lettres (ex. D pour « D2026-0001 »)." />
+            <Input
+              name="dernier"
+              label="Dernier numéro déjà utilisé cette année"
+              value={String(numbering.annee === currentYear() ? numbering.dernier : 0)}
+              idSuffix="numerotation"
+              inputMode="numeric"
+              hint="Pour continuer votre numérotation actuelle. Impossible de revenir en arrière."
+            />
           </div>
         </ActionForm>
       </Card>

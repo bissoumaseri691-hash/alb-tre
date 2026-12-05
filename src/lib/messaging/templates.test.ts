@@ -4,7 +4,7 @@ import { templates } from "@/db/schema";
 import { SERVICES } from "@/lib/domain";
 import { ensureAiDisclosure } from "./disclosure";
 import { extractTemplateVariables, renderTemplate } from "./render";
-import { DEFAULT_TEMPLATES, seedDefaultTemplates, TEMPLATE_KEYS, TEMPLATE_VARIABLES } from "./templates";
+import { DEFAULT_TEMPLATES, EMAIL_ONLY_TEMPLATE_KEYS, seedDefaultTemplates, TEMPLATE_KEYS, TEMPLATE_VARIABLES } from "./templates";
 
 let t: TestDb;
 
@@ -29,14 +29,17 @@ const WORST_CASE = {
   lien_formulaire: `https://app.exemple-nettoyage.fr/completer/${"x".repeat(107)}`,
   telephone_societe: "01 64 00 00 00",
   lien_desinscription: "https://app.exemple-nettoyage.fr/desinscription?t=eyJwIjoiZGVzaW5zY3JpcHRpb24ifQ.abc.def",
+  numero_devis: "D2026-0001",
+  message_devis: "Nous vous remercions de votre demande et vous prions de trouver ci-joint notre devis.",
 };
 
 describe("modèles par défaut", () => {
-  it("chaque clé existe en email ET en SMS", () => {
+  it("chaque clé existe en email ET en SMS, sauf les modèles « email seulement » (pièce jointe)", () => {
     for (const key of TEMPLATE_KEYS) {
-      expect(DEFAULT_TEMPLATES.filter((x) => x.key === key).map((x) => x.channel).sort()).toEqual(["email", "sms"]);
+      const expected = EMAIL_ONLY_TEMPLATE_KEYS.includes(key) ? ["email"] : ["email", "sms"];
+      expect(DEFAULT_TEMPLATES.filter((x) => x.key === key).map((x) => x.channel).sort()).toEqual(expected);
     }
-    expect(DEFAULT_TEMPLATES).toHaveLength(TEMPLATE_KEYS.length * 2);
+    expect(DEFAULT_TEMPLATES).toHaveLength(TEMPLATE_KEYS.length * 2 - EMAIL_ONLY_TEMPLATE_KEYS.length);
   });
 
   it("commencent par « Assistant automatique de {{nom_societe}} »", () => {

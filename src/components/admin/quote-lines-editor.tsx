@@ -132,7 +132,7 @@ export function QuoteLinesEditor({
       </label>
       <label className="flex flex-col gap-1">
         <span className="font-semibold">Message au client</span>
-        <textarea name="message" className="control" rows={4} maxLength={3000} defaultValue={coverMessage ?? ""} />
+        <textarea name="message" className="control" rows={4} maxLength={2000} defaultValue={coverMessage ?? ""} />
       </label>
     </div>
   );

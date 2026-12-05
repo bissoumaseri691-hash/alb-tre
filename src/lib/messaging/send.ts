@@ -18,7 +18,7 @@ import { env } from "@/lib/env";
 import { getSetting, type SettingValue } from "@/lib/settings";
 import { ensureAiDisclosure } from "./disclosure";
 import { isAnyOptedOut } from "./opt-out";
-import type { EmailProvider, SmsProvider } from "./providers";
+import type { EmailAttachment, EmailProvider, SmsProvider } from "./providers";
 import { renderTemplate } from "./render";
 import { maskRecipient, sanitizeErrorMessage, sanitizeFirstName } from "./sanitize";
 import { SYSTEM_TEMPLATE_VARIABLES, TEMPLATE_LABELS, TEMPLATE_VARIABLES, type TemplateKey } from "./templates";
@@ -82,6 +82,11 @@ export type MessagingDeps = {
   now: () => Date;
   /** Optionnel : par défaut, `getAgentControl` (lib/agents) ou la simulation globale si pas d'agent. */
   sendMode?: SendModeResolver;
+  /**
+   * Optionnel : pièces jointes d'un email, recalculées à chaque essai à partir du message (ex. PDF
+   * du devis, retrouvé par la clé d'idempotence `devis:<id>:envoi`). Jamais stockées dans `messages`.
+   */
+  attachmentsFor?: (row: Message) => Promise<EmailAttachment[]>;
 };
 
 /** Motifs de blocage enregistrés dans `messages.status_detail`. */
@@ -408,12 +413,14 @@ async function callProvider(deps: MessagingDeps, row: Message, companyName: stri
   let providerId: string;
   try {
     if (row.channel === "email") {
+      const attachments = deps.attachmentsFor ? await deps.attachmentsFor(row) : [];
       const res = await deps.email.send({
         to: recipient,
         subject: row.subject ?? `Message de ${companyName}`,
         text: row.content,
         idempotencyKey,
         headers: emailHeaders(row, env().APP_URL),
+        ...(attachments.length > 0 ? { attachments } : {}),
       });
       providerId = res.providerId;
     } else if (row.channel === "sms") {

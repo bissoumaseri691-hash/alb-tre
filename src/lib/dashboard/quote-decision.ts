@@ -3,13 +3,14 @@ import "server-only";
  * Page de validation d'un devis (/devis/[id]) : chargement et lecture des formulaires.
  * Le droit `approvals:decide` est vérifié par la page et par chaque action avant tout appel.
  */
-import { eq } from "drizzle-orm";
-import { contacts, leads, quotes, users } from "@/db/schema";
+import { desc, eq, like } from "drizzle-orm";
+import { contacts, leads, messages, quotes, users } from "@/db/schema";
 import type { DbOrTx } from "@/db/types";
 import { isUuid } from "@/lib/crm/utils";
 import { LEAD_STATUS_LABELS, SERVICES, isServiceKey, type LeadStatus } from "@/lib/domain";
 import { parseSignedEurosToCents } from "@/lib/pricing/money";
-import type { QuoteLineInput } from "@/lib/quotes";
+import { maskRecipient } from "@/lib/messaging/sanitize";
+import { DEFAULT_COVER_MESSAGE, quotePdfFilename, readQuoteDocument, type QuoteLineInput } from "@/lib/quotes";
 import { toQuoteView, type QuoteView } from "./quote-view";
 
 export type EditableLine = { label: string; amountCents: number; code: string | null; quantity: number | null; unitPriceCents: number | null };
@@ -24,6 +25,13 @@ export type QuotePageData = {
   validatedAt: Date | null;
   modificationReason: string | null;
   lead: { id: string; firstName: string | null; service: string; city: string | null; status: LeadStatus; statusLabel: string };
+  /** Envoi au client : seulement pour un devis numéroté dont le contenu est figé. */
+  send: {
+    pdfFilename: string;
+    recipientMasked: string | null;
+    message: string;
+    last: { status: string; at: Date; detail: string | null } | null;
+  } | null;
 };
 
 const LineShape = (value: unknown): EditableLine | null => {
@@ -56,7 +64,25 @@ export async function loadQuotePage(db: DbOrTx, quoteId: string): Promise<QuoteP
   }
   const lines = (Array.isArray(row.quote.lines) ? row.quote.lines : []).map(LineShape).filter((l): l is EditableLine => l !== null);
   const service = row.lead.service;
+  const doc = readQuoteDocument(row.quote);
+  let send: QuotePageData["send"] = null;
+  if (doc) {
+    const [contact] = await db.select({ email: contacts.email }).from(contacts).where(eq(contacts.id, row.lead.contactId)).limit(1);
+    const [last] = await db
+      .select({ status: messages.status, at: messages.updatedAt, detail: messages.statusDetail })
+      .from(messages)
+      .where(like(messages.idempotencyKey, `devis:${row.quote.id}:envoi%`))
+      .orderBy(desc(messages.createdAt))
+      .limit(1);
+    send = {
+      pdfFilename: quotePdfFilename(doc),
+      recipientMasked: contact?.email ? maskRecipient("email", contact.email) : null,
+      message: row.quote.coverMessage?.trim() || DEFAULT_COVER_MESSAGE,
+      last: last ? { status: last.status, at: last.at, detail: last.detail } : null,
+    };
+  }
   return {
+    send,
     quote: toQuoteView(row.quote),
     number: row.quote.number,
     computedHtCents: row.quote.computedHtCents,

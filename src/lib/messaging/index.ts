@@ -11,6 +11,7 @@ export {
   ProviderConfigError,
   ProviderError,
   type BrevoProviderOptions,
+  type EmailAttachment,
   type EmailMessage,
   type EmailProvider,
   type FakeEmailProvider,

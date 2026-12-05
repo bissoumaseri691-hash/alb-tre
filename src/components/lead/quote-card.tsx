@@ -27,6 +27,11 @@ export function QuoteCard({ quote, count, canDecide = false }: { quote: QuoteVie
       actions={
         <div className="flex flex-wrap items-center gap-2">
           <Badge tone={quote.status === "a_valider" ? "warning" : quote.status === "valide" ? "success" : "neutral"}>{quote.statusLabel}</Badge>
+          {quote.number ? (
+            <a href={`/devis/${quote.id}/pdf`} className="text-sm font-semibold underline underline-offset-4" target="_blank" rel="noopener">
+              PDF
+            </a>
+          ) : null}
           {canDecide ? (
             <Link href={`/devis/${quote.id}`} className="text-sm font-semibold underline underline-offset-4">
               {quote.status === "a_valider" ? "Valider ou modifier" : "Ouvrir"}

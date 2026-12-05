@@ -14,7 +14,7 @@ import type { DbOrTx } from "@/db/types";
  * dans « Réglages », chaque envoi passe par la file de validation.
  */
 
-export const TEMPLATE_KEYS = ["accuse_reception", "complement_infos", "relance_complement", "refus_hors_zone"] as const;
+export const TEMPLATE_KEYS = ["accuse_reception", "complement_infos", "relance_complement", "refus_hors_zone", "devis_envoi"] as const;
 export type TemplateKey = (typeof TEMPLATE_KEYS)[number];
 
 /** Variables autorisées dans un modèle. `nom_societe`, `telephone_societe` et `lien_desinscription` sont fournies par le système. */
@@ -25,6 +25,9 @@ export const TEMPLATE_VARIABLES = [
   "lien_formulaire",
   "telephone_societe",
   "lien_desinscription",
+  /** Envoi du devis (phase 2d) : numéro et message d'accompagnement validé. */
+  "numero_devis",
+  "message_devis",
 ] as const;
 export type TemplateVariable = (typeof TEMPLATE_VARIABLES)[number];
 
@@ -36,7 +39,11 @@ export const TEMPLATE_LABELS: Record<TemplateKey, string> = {
   complement_infos: "Demande de compléments",
   relance_complement: "Relance du complément",
   refus_hors_zone: "Refus hors zone",
+  devis_envoi: "Envoi du devis",
 };
+
+/** Modèles sans version SMS (pièce jointe : email seulement). */
+export const EMAIL_ONLY_TEMPLATE_KEYS: readonly TemplateKey[] = ["devis_envoi"];
 
 export type DefaultTemplate = {
   key: TemplateKey;
@@ -166,6 +173,25 @@ export const DEFAULT_TEMPLATES: readonly DefaultTemplate[] = [
       "L'adresse indiquée est en dehors de notre zone d'intervention : nous ne pouvons malheureusement pas y donner suite.",
     variables: ALL,
     description: "Réponse polie à une demande hors zone (SMS).",
+  },
+  // --- Envoi du devis (phase 2d, email seulement : le PDF est en pièce jointe) ------
+  {
+    key: "devis_envoi",
+    channel: "email",
+    subject: "Votre devis {{numero_devis}} – {{nom_societe}}",
+    body: [
+      "Assistant automatique de {{nom_societe}} : bonjour {{prenom}},",
+      "",
+      "{{message_devis}}",
+      "",
+      "Vous trouverez notre devis n° {{numero_devis}} en pièce jointe (PDF).",
+      "Pour toute question, répondez simplement à cet email ou appelez-nous au {{telephone_societe}}.",
+      "",
+      "Bien cordialement,",
+      "L'équipe {{nom_societe}}",
+    ].join("\n"),
+    variables: ["prenom", "nom_societe", "telephone_societe", "lien_desinscription", "numero_devis", "message_devis"],
+    description: "Envoi du devis validé, avec le PDF en pièce jointe et le message d'accompagnement validé.",
   },
 ];
 

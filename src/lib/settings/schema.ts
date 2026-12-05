@@ -192,6 +192,8 @@ export const DevisSettingsSchema = z
     /** Crédit d'impôt de 50 % (services à la personne) : actif seulement avec un numéro de déclaration. */
     sapActif: z.boolean().default(false),
     sapNumeroDeclaration: z.string().trim().max(40).default(""),
+    /** Conditions de paiement imprimées sur le devis (à valider par le comptable). Vide : « [à compléter] ». */
+    conditionsPaiement: z.string().trim().max(1000).default(""),
   })
   .refine((v) => !v.sapActif || v.sapNumeroDeclaration.length > 0, {
     message: "Le crédit d'impôt demande le numéro de déclaration « services à la personne ».",
@@ -334,6 +336,7 @@ export const SETTINGS_DEFAULTS: { [K in SettingKey]: SettingValue<K> } = {
     seuilDeuxAgentsMinutes: 240,
     sapActif: false,
     sapNumeroDeclaration: "",
+    conditionsPaiement: "",
   },
   numerotation: { prefixe: "D", annee: null, dernier: 0 },
 };

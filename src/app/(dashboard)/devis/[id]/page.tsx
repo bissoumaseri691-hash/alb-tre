@@ -10,7 +10,9 @@ import { getDb } from "@/db";
 import { requirePermission } from "@/lib/dashboard/context";
 import { formatDateTime } from "@/lib/dashboard/format";
 import { loadQuotePage } from "@/lib/dashboard/quote-decision";
-import { modifyQuoteAction, refuseQuoteAction, validateQuoteAction } from "./actions";
+import { buttonClasses } from "@/components/ui/button";
+import { MESSAGE_STATUS_LABELS } from "@/lib/dashboard/format";
+import { modifyQuoteAction, refuseQuoteAction, sendQuoteAction, validateQuoteAction } from "./actions";
 
 export const metadata: Metadata = { title: "Devis" };
 
@@ -45,11 +47,46 @@ export default async function QuotePage({ params }: Props) {
         <Alert tone={quote.status === "valide" ? "success" : "info"} className="mb-4" title={`Devis ${quote.statusLabel.toLowerCase()}`}>
           {data.validatedAt ? `Le ${formatDateTime(data.validatedAt)}${data.validatedBy ? ` par ${data.validatedBy}` : ""}.` : null}
           {data.modificationReason ? ` Motif de la modification : ${data.modificationReason}` : null}
-          {quote.status === "valide" ? " Prochaine étape : appeler le client. L'envoi du devis en PDF arrive bientôt." : null}
+          {quote.status === "valide" ? " Prochaine étape : appeler le client, puis lui envoyer le devis (pendant ou après l'appel)." : null}
         </Alert>
       ) : null}
 
       <div className="flex flex-col gap-4">
+        {data.send && (quote.status === "valide" || quote.status === "envoye") ? (
+          <Card
+            title="Envoyer au client"
+            description="Par email, le PDF en pièce jointe. Rien ne part avant ce clic : il vaut validation de l'email."
+            actions={
+              <a href={`/devis/${quote.id}/pdf`} className={buttonClasses({ variant: "secondary", size: "sm" })} target="_blank" rel="noopener">
+                Télécharger le PDF
+              </a>
+            }
+          >
+            <dl className="mb-4 grid gap-1 text-sm sm:grid-cols-[9rem_1fr]">
+              <dt className="text-muted-foreground">À</dt>
+              <dd>{data.send.recipientMasked ?? "Pas d'email pour ce client"}</dd>
+              <dt className="text-muted-foreground">Pièce jointe</dt>
+              <dd>{data.send.pdfFilename}</dd>
+              <dt className="text-muted-foreground">Message</dt>
+              <dd className="whitespace-pre-wrap [overflow-wrap:anywhere]">{data.send.message}</dd>
+              {data.send.last ? (
+                <>
+                  <dt className="text-muted-foreground">Dernier envoi</dt>
+                  <dd>
+                    {MESSAGE_STATUS_LABELS[data.send.last.status as keyof typeof MESSAGE_STATUS_LABELS] ?? data.send.last.status} le {formatDateTime(data.send.last.at)}
+                    {data.send.last.detail ? ` (${data.send.last.detail})` : ""}
+                  </dd>
+                </>
+              ) : null}
+            </dl>
+            {data.send.recipientMasked ? (
+              <ActionForm action={sendQuoteAction} submitLabel={quote.status === "envoye" ? "Renvoyer au client" : "Envoyer au client"} submitVariant="primary">
+                <input type="hidden" name="quoteId" value={quote.id} />
+              </ActionForm>
+            ) : null}
+          </Card>
+        ) : null}
+
         <QuoteCard quote={quote} count={1} />
 
         {pending ? (

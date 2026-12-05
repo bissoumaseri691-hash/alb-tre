@@ -14,7 +14,7 @@ import {
   saveTemplate,
   saveZoneSettings,
 } from "@/lib/dashboard/settings";
-import { saveDevisSettings, saveTravelFees, saveWindowGridSettings } from "@/lib/dashboard/pricing-settings";
+import { saveDevisSettings, saveNumberingSettings, saveTravelFees, saveWindowGridSettings } from "@/lib/dashboard/pricing-settings";
 import { saveUser } from "@/lib/dashboard/users";
 import { createGeoplateformeGeocoder } from "@/lib/geo";
 
@@ -125,6 +125,15 @@ export async function saveDevisAction(_prev: ActionState, form: FormData): Promi
   const user = await requirePermission("settings:edit");
   return runAction("reglages.devis", async () => {
     const result = await saveDevisSettings(getDb(), user, form);
+    if (result.ok) revalidatePath("/reglages");
+    return result;
+  });
+}
+
+export async function saveNumberingAction(_prev: ActionState, form: FormData): Promise<ActionResult> {
+  const user = await requirePermission("settings:edit");
+  return runAction("reglages.numerotation", async () => {
+    const result = await saveNumberingSettings(getDb(), user, form);
     if (result.ok) revalidatePath("/reglages");
     return result;
   });

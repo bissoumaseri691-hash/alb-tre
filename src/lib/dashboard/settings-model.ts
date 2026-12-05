@@ -154,6 +154,8 @@ export function templatePreviewValues(company: { nom: string; telephone: string 
     nom_societe: company.nom,
     telephone_societe: company.telephone,
     lien_desinscription: `${base}/desinscription?t=${SAMPLE_TOKEN}`,
+    numero_devis: "D2026-0001",
+    message_devis: "Nous vous remercions de votre demande. Voici notre proposition pour le lavage de vos vitres.",
   };
 }
 

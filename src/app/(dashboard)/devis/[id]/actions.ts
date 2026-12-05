@@ -9,7 +9,8 @@ import { runAction } from "@/lib/dashboard/actions";
 import { actionError, actionOk, requirePermission, type ActionResult, type ActionState } from "@/lib/dashboard/context";
 import { loadQuotePage, readLinesFromForm } from "@/lib/dashboard/quote-decision";
 import { captureError } from "@/lib/observability";
-import { QuoteDecisionError, QuoteNotFoundError, modifyAndValidateQuote, refuseQuote, validateQuote } from "@/lib/quotes";
+import { MessageSendError } from "@/lib/messaging";
+import { QuoteDecisionError, QuoteNotFoundError, modifyAndValidateQuote, refuseQuote, sendQuoteToClient, validateQuote } from "@/lib/quotes";
 
 /**
  * Décisions sur un devis (propriétaire uniquement, `approvals:decide` revérifié ici). Rien ne
@@ -105,6 +106,45 @@ export async function refuseQuoteAction(_prev: ActionState, form: FormData): Pro
       refresh(quoteId, leadId);
       return actionOk(recalculate ? "Pré-devis refusé : un nouveau calcul est lancé avec la fiche à jour." : "Pré-devis refusé : la demande redevient « Qualifié ».");
     } catch (err) {
+      const known = decisionError(err);
+      if (known) return known;
+      throw err;
+    }
+  });
+}
+
+/** Motif de blocage (lib/messaging) → phrase pour la personne qui envoie. */
+const BLOCKED: Record<string, string> = {
+  opposition: "Le client s'est opposé aux messages : envoyez le devis vous-même (bouton « Télécharger le PDF »).",
+  consentement_absent:
+    "Pas de consentement enregistré pour écrire à ce client (demande saisie à la main ?) : téléchargez le PDF et envoyez-le vous-même.",
+  destinataire_absent: "Pas d'adresse email valide pour ce client : téléchargez le PDF et envoyez-le vous-même.",
+  validation_refusee: "L'envoi a été refusé dans la file « À valider ».",
+};
+
+/** Envoyer le devis validé au client par email, PDF joint. Propriétaire uniquement. */
+export async function sendQuoteAction(_prev: ActionState, form: FormData): Promise<ActionResult> {
+  const user = await requirePermission("approvals:decide");
+  return runAction("devis.envoyer", async () => {
+    const quoteId = quoteIdOf(form);
+    try {
+      const result = await sendQuoteToClient(createRuntimeDeps().messaging, { quoteId, userId: user.id });
+      refresh(quoteId);
+      switch (result.status) {
+        case "envoye":
+          return actionOk("Devis envoyé au client par email, PDF joint.");
+        case "simule":
+          return actionOk("Mode simulation : l'envoi est enregistré mais rien n'est parti. Coupez la simulation (écran Agents) pour envoyer pour de vrai.");
+        case "sans_email":
+          return actionError("Pas d'email pour ce client : téléchargez le PDF et envoyez-le vous-même.");
+        case "bloque":
+          return actionError(BLOCKED[result.detail] ?? `Envoi bloqué (${result.detail}).`);
+      }
+    } catch (err) {
+      if (err instanceof MessageSendError) {
+        refresh(quoteId);
+        return actionError("L'email n'est pas parti : service d'envoi indisponible ou pas encore configuré. Réessayez plus tard, ou envoyez le PDF vous-même.");
+      }
       const known = decisionError(err);
       if (known) return known;
       throw err;
