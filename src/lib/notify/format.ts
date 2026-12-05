@@ -1,0 +1,89 @@
+import { z } from "zod";
+import { isServiceKey, SERVICES } from "@/lib/domain";
+import { sanitizeFirstName } from "@/lib/messaging/sanitize";
+
+/**
+ * Notifications internes (Telegram). Règle SPEC : uniquement le prénom, le service, le montant
+ * et le lien — jamais le téléphone, l'email ni l'adresse.
+ *
+ * Le type n'a AUCUN champ pour une coordonnée ; à l'exécution, les champs inconnus sont ignorés
+ * et le prénom est filtré (un « prénom » contenant un numéro ou un email n'est pas affiché).
+ */
+
+export const NOTIFICATION_KINDS = [
+  "lead_qualifie",
+  "lead_a_completer",
+  "lead_rejete",
+  "validation_requise",
+  "erreur_agent",
+  "sortie_ia_invalide",
+  "lead_doublon",
+  "intervention_humaine",
+  "lead_non_traite",
+] as const;
+export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
+
+export type InternalNotification = {
+  kind: NotificationKind;
+  firstName?: string | null;
+  /** Clé du catalogue SERVICES ; une valeur inconnue n'est pas affichée telle quelle. */
+  service?: string | null;
+  amountCents?: number | null;
+  /** Chemin dans le tableau de bord, ex. `/leads/<id>` ou `/a-valider`. */
+  path: string;
+};
+
+export const NOTIFICATION_KIND_LABELS: Record<NotificationKind, string> = {
+  lead_qualifie: "Nouveau lead qualifié",
+  lead_a_completer: "Lead à compléter",
+  lead_rejete: "Lead rejeté",
+  validation_requise: "Validation requise",
+  erreur_agent: "Erreur d'un agent",
+  sortie_ia_invalide: "Sortie IA invalide",
+  lead_doublon: "Doublon possible",
+  intervention_humaine: "Demande à traiter par une personne",
+  lead_non_traite: "Lead non traité automatiquement",
+};
+
+const NotificationSchema = z.object({
+  kind: z.enum(NOTIFICATION_KINDS),
+  firstName: z.string().max(200).nullish(),
+  service: z.string().max(100).nullish(),
+  amountCents: z.number().int().min(0).max(1_000_000_000).nullish(),
+  path: z
+    .string()
+    .max(500)
+    .regex(/^\/(?!\/)[A-Za-z0-9\-._~/?=&%#]*$/, "Chemin relatif attendu (ex. /leads/…)"),
+});
+
+/** Montant en centimes => « 1 234,56 € » (calcul entier, sans flottant). */
+export function formatAmountEur(amountCents: number): string {
+  const euros = Math.trunc(amountCents / 100);
+  const cents = amountCents % 100;
+  const grouped = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 }).format(euros);
+  return `${grouped},${String(cents).padStart(2, "0")} €`;
+}
+
+function serviceLabel(service: string | null | undefined): string | null {
+  if (!service) return null;
+  return isServiceKey(service) ? SERVICES[service].label : "Autre service";
+}
+
+/** Texte brut de la notification (pas de parse_mode : aucun balisage interprété). */
+export function formatTelegramMessage(
+  n: InternalNotification,
+  appUrl: string,
+  opts: { simulation?: boolean } = {},
+): string {
+  const data = NotificationSchema.parse(n);
+  const base = z.url().parse(appUrl).replace(/\/+$/, "");
+
+  const lines = [`${opts.simulation ? "[SIMULATION] " : ""}${NOTIFICATION_KIND_LABELS[data.kind]}`];
+  const firstName = sanitizeFirstName(data.firstName);
+  if (firstName) lines.push(`Prénom : ${firstName}`);
+  const service = serviceLabel(data.service);
+  if (service) lines.push(`Service : ${service}`);
+  if (typeof data.amountCents === "number") lines.push(`Montant : ${formatAmountEur(data.amountCents)}`);
+  lines.push(`${base}${data.path}`);
+  return lines.join("\n");
+}

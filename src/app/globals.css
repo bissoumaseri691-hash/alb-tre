@@ -1,0 +1,889 @@
+@import "tailwindcss";
+
+/*
+ * Système de design neutre (Tailwind 4).
+ *
+ * Les couleurs sont des variables CSS, exposées à Tailwind via `@theme inline` :
+ * utiliser `bg-brand`, `text-brand-foreground`, `bg-card`, `border-border`,
+ * `text-muted-foreground`, `bg-danger`… plutôt que des couleurs en dur.
+ *
+ * `--brand` vaut par défaut la couleur neutre de l'application ; les pages publiques
+ * la remplacent par `societe.couleurPrincipale` (réglage en base) via un attribut
+ * `style` sur leur conteneur, et le tableau de bord pose en plus `--brand-foreground`,
+ * `--brand-ink` et `--ring` calculés pour rester lisibles quelle que soit la couleur
+ * (src/components/dashboard/brand.ts). Thème clair uniquement pour l'instant (lisibilité
+ * au soleil sur téléphone) ; un thème sombre pourra redéfinir ces variables.
+ *
+ * Couleur de marque, mode d'emploi :
+ * - fond plein : `bg-brand` + `text-brand-foreground` (bouton principal, pastille) ;
+ * - texte, icône ou filet de couleur sur fond clair : `text-brand-ink` (jamais `text-brand`
+ *   dans le tableau de bord : une couleur de société claire y serait illisible) ;
+ * - fond teinté discret : `bg-brand-soft` (élément actif de la navigation).
+ *
+ * Couleurs d'état : `*-soft` pour le fond, `*-strong` pour le texte posé dessus
+ * (contraste ≥ 6:1), la couleur nue pour un fond plein ou une icône.
+ *
+ * Police : pile système (aucun téléchargement de police au build ni à l'affichage).
+ *
+ * Composants du tableau de bord : src/components (documentation : src/components/README.md).
+ * Leur apparence est définie ici, dans `@layer components` : une classe utilitaire passée
+ * à un composant via `className` l'emporte donc toujours sur son style de base.
+ */
+
+:root {
+  color-scheme: light;
+
+  --brand: #0f766e;
+  --brand-foreground: #ffffff;
+  /* Couleur de marque utilisable en texte sur fond clair (assombrie si nécessaire). */
+  --brand-ink: #0f766e;
+
+  --background: #f8fafc;
+  --foreground: #0f172a;
+  --card: #ffffff;
+  --card-foreground: #0f172a;
+  --muted: #f1f5f9;
+  --muted-foreground: #475569;
+  --border: #e2e8f0;
+  --input: #cbd5e1;
+  /* Bordure des champs de saisie du tableau de bord : contraste 4,7:1 sur une carte. */
+  --control: #64748b;
+  --ring: #0f766e;
+
+  --success: #15803d;
+  --success-soft: #dcfce7;
+  --success-strong: #166534;
+  --warning: #b45309;
+  --warning-soft: #fef3c7;
+  --warning-strong: #92400e;
+  --danger: #b91c1c;
+  --danger-soft: #fee2e2;
+  --danger-strong: #991b1b;
+  --info: #1d4ed8;
+  --info-soft: #dbeafe;
+  --info-strong: #1e40af;
+
+  /* Voile derrière une fenêtre modale. */
+  --overlay: rgb(15 23 42 / 0.55);
+
+  --radius: 0.625rem;
+
+  /* Coquille du tableau de bord. */
+  --shell-sidebar: 16.5rem;
+  --shell-bottom-bar: 4rem;
+  /* Marge latérale du contenu ; `.shell-bleed` l'annule pour une zone bord à bord. */
+  --shell-gutter: 1rem;
+}
+
+@theme inline {
+  --color-brand: var(--brand);
+  --color-brand-foreground: var(--brand-foreground);
+  --color-brand-ink: var(--brand-ink);
+  --color-brand-soft: color-mix(in srgb, var(--brand) 12%, var(--card));
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-control: var(--control);
+  --color-ring: var(--ring);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-success-strong: var(--success-strong);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-warning-strong: var(--warning-strong);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-danger-strong: var(--danger-strong);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+  --color-info-strong: var(--info-strong);
+  --color-overlay: var(--overlay);
+
+  --radius-card: var(--radius);
+
+  --font-sans:
+    ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans",
+    sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+
+  /* Une fenêtre modale ouverte fige le défilement de la page. */
+  html:has(dialog.modal[open]) {
+    overflow: hidden;
+  }
+
+  body {
+    background: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+
+  a {
+    text-underline-offset: 2px;
+  }
+
+  /* Respect du réglage « réduire les animations » du système. */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      scroll-behavior: auto !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+/*
+ * Composants de base, partagés par les écrans. Préférer ces classes (ou les composants
+ * React de src/components/ui, qui les utilisent) aux styles recopiés.
+ * Boutons : combiner la base et une variante, ex. `className="btn btn-primary"`.
+ * (Tailwind 4 : `@apply` n'accepte que des utilitaires, d'où des variantes séparées.)
+ * Cible tactile : 44 px au minimum (`min-h-11`).
+ */
+@layer components {
+  /* ----- Carte ----------------------------------------------------------------- */
+
+  .card {
+    @apply rounded-card border border-border bg-card p-4 text-card-foreground shadow-sm;
+  }
+
+  .card-header {
+    @apply mb-4 flex flex-wrap items-start justify-between gap-x-4 gap-y-2;
+  }
+
+  .card-title {
+    @apply text-base leading-snug font-semibold text-foreground;
+  }
+
+  .card-description {
+    @apply mt-0.5 text-sm text-muted-foreground;
+  }
+
+  .card-footer {
+    @apply mt-4 flex flex-wrap items-center gap-2 border-t border-border pt-4;
+  }
+
+  /* ----- Boutons --------------------------------------------------------------- */
+
+  .btn {
+    @apply inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-card px-4 py-2 text-center text-sm font-medium no-underline transition-colors select-none disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  /* Lien présenté comme un bouton, désactivé. */
+  .btn[aria-disabled="true"] {
+    cursor: not-allowed;
+    opacity: 0.5;
+    pointer-events: none;
+  }
+
+  .btn-primary {
+    @apply bg-brand text-brand-foreground hover:opacity-90;
+  }
+
+  .btn-secondary {
+    @apply border border-border bg-card text-foreground hover:bg-muted;
+  }
+
+  .btn-ghost {
+    @apply text-foreground hover:bg-muted;
+  }
+
+  .btn-danger {
+    @apply bg-danger text-white hover:opacity-90;
+  }
+
+  /* Compact à la souris, 44 px au doigt. */
+  .btn-sm {
+    @apply px-3 pointer-fine:min-h-9 pointer-fine:py-1.5;
+  }
+
+  .btn-lg {
+    @apply min-h-12 px-5 text-base;
+  }
+
+  /* Bouton carré ne contenant qu'une icône (prévoir un `aria-label`). */
+  .btn-icon {
+    @apply min-w-11 px-0;
+  }
+
+  .btn-block {
+    @apply flex w-full;
+  }
+
+  /* ----- Formulaires ----------------------------------------------------------- */
+
+  .input {
+    @apply block w-full rounded-card border border-input bg-card px-3 py-2 text-base text-foreground placeholder:text-muted-foreground focus:border-ring focus:outline-none;
+  }
+
+  .label {
+    @apply mb-1 block text-sm font-medium text-foreground;
+  }
+
+  /* Champ du tableau de bord : bordure contrastée, 44 px, texte de 16 px (pas de zoom sur iOS). */
+  .control {
+    @apply block min-h-11 w-full rounded-card border border-control bg-card px-3 py-2 text-base text-foreground placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground;
+  }
+
+  .control:focus-visible {
+    border-color: var(--ring);
+  }
+
+  .control[aria-invalid="true"] {
+    border-color: var(--danger);
+    box-shadow: inset 0 0 0 1px var(--danger);
+  }
+
+  select.control {
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23475569' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+    background-position: right 0.625rem center;
+    background-repeat: no-repeat;
+    background-size: 1.25rem;
+    padding-right: 2.5rem;
+  }
+
+  textarea.control {
+    min-height: 6rem;
+    resize: vertical;
+  }
+
+  .field-required {
+    @apply ml-0.5 text-danger;
+  }
+
+  .field-optional {
+    @apply ml-1 font-normal text-muted-foreground;
+  }
+
+  .field-hint {
+    @apply mt-1 text-sm text-muted-foreground;
+  }
+
+  .field-error {
+    @apply mt-1 text-sm font-medium text-danger;
+  }
+
+  /* Case à cocher ou interrupteur avec son libellé : la ligne entière fait 44 px. */
+  .choice {
+    @apply flex min-h-11 items-start gap-3 py-2.5;
+  }
+
+  .choice-text {
+    @apply min-w-0 flex-1;
+  }
+
+  .choice-label {
+    @apply block cursor-pointer text-sm leading-5 font-medium text-foreground;
+  }
+
+  .checkbox {
+    @apply size-5 shrink-0 cursor-pointer rounded disabled:cursor-not-allowed disabled:opacity-50;
+    accent-color: var(--brand-ink);
+  }
+
+  .switch {
+    @apply relative h-6 w-11 shrink-0 cursor-pointer appearance-none rounded-full transition-colors disabled:cursor-not-allowed disabled:opacity-50;
+    background-color: var(--control);
+  }
+
+  .switch::after {
+    content: "";
+    position: absolute;
+    top: 0.125rem;
+    left: 0.125rem;
+    width: 1.25rem;
+    height: 1.25rem;
+    border-radius: 9999px;
+    background: #ffffff;
+    box-shadow: 0 1px 2px rgb(15 23 42 / 0.3);
+    transition: transform 150ms ease;
+  }
+
+  .switch:checked {
+    background-color: var(--brand-ink);
+  }
+
+  .switch:checked::after {
+    transform: translateX(1.25rem);
+  }
+
+  /* ----- Étiquettes ------------------------------------------------------------ */
+
+  .badge {
+    @apply inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-xs font-medium whitespace-nowrap text-muted-foreground;
+  }
+
+  .badge-info {
+    @apply bg-info-soft text-info-strong;
+  }
+
+  .badge-success {
+    @apply bg-success-soft text-success-strong;
+  }
+
+  .badge-warning {
+    @apply bg-warning-soft text-warning-strong;
+  }
+
+  .badge-danger {
+    @apply bg-danger-soft text-danger-strong;
+  }
+
+  .badge-brand {
+    @apply bg-brand text-brand-foreground;
+  }
+
+  .badge-dot {
+    @apply size-1.5 shrink-0 rounded-full bg-current;
+  }
+
+  /* ----- Messages -------------------------------------------------------------- */
+
+  .alert {
+    @apply flex items-start gap-3 rounded-card border px-4 py-3 text-sm;
+  }
+
+  .alert-info {
+    @apply bg-info-soft text-info-strong;
+    border-color: color-mix(in srgb, var(--info) 30%, transparent);
+  }
+
+  .alert-success {
+    @apply bg-success-soft text-success-strong;
+    border-color: color-mix(in srgb, var(--success) 30%, transparent);
+  }
+
+  .alert-warning {
+    @apply bg-warning-soft text-warning-strong;
+    border-color: color-mix(in srgb, var(--warning) 35%, transparent);
+  }
+
+  .alert-danger {
+    @apply bg-danger-soft text-danger-strong;
+    border-color: color-mix(in srgb, var(--danger) 30%, transparent);
+  }
+
+  .alert-title {
+    @apply font-semibold;
+  }
+
+  .inline-feedback {
+    @apply flex items-center gap-1.5 text-sm font-medium;
+  }
+
+  /* ----- Fenêtre modale (<dialog>) --------------------------------------------- */
+
+  /* Tailwind 4 remet à zéro les marges de <dialog> : `m-auto` la recentre. */
+  .modal {
+    @apply m-auto w-full max-w-lg rounded-card border border-border bg-card p-0 text-card-foreground shadow-xl;
+    width: calc(100% - 2rem);
+    max-height: calc(100dvh - 2rem);
+  }
+
+  .modal::backdrop {
+    background: var(--overlay);
+  }
+
+  /* Jamais de `display` hors de l'état ouvert : un <dialog> fermé doit rester masqué. */
+  .modal[open] {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .modal-sm {
+    @apply max-w-sm;
+  }
+
+  .modal-lg {
+    @apply max-w-2xl;
+  }
+
+  .modal-header {
+    @apply flex shrink-0 items-start justify-between gap-3 border-b border-border py-3 pr-2 pl-5;
+  }
+
+  .modal-title {
+    @apply py-2 text-lg leading-snug font-semibold text-foreground;
+  }
+
+  .modal-form {
+    @apply flex min-h-0 flex-1 flex-col;
+  }
+
+  .modal-body {
+    @apply min-h-0 flex-1 overflow-y-auto px-5 py-4;
+  }
+
+  .modal-description {
+    @apply text-sm text-muted-foreground;
+  }
+
+  .modal-footer {
+    @apply flex shrink-0 flex-col-reverse gap-2 border-t border-border px-5 py-4 sm:flex-row sm:justify-end;
+  }
+
+  /* ----- Onglets (liens) ------------------------------------------------------- */
+
+  .tabs {
+    @apply flex gap-1 overflow-x-auto border-b border-border;
+    scrollbar-width: none;
+  }
+
+  .tab {
+    @apply -mb-px inline-flex min-h-11 shrink-0 items-center gap-2 border-b-2 border-transparent px-3 text-sm font-medium whitespace-nowrap text-muted-foreground no-underline transition-colors hover:text-foreground;
+  }
+
+  /* Le contour de focus serait rogné par le défilement horizontal : il passe à l'intérieur. */
+  .tab:focus-visible {
+    outline-offset: -2px;
+  }
+
+  .tab[aria-current="page"] {
+    border-color: var(--brand-ink);
+    color: var(--brand-ink);
+    font-weight: 600;
+  }
+
+  /* ----- Tableau de données (cartes sur téléphone) ----------------------------- */
+
+  .data-table {
+    @apply w-full text-sm;
+    border-collapse: separate;
+    border-spacing: 0;
+  }
+
+  .data-table-caption {
+    @apply mb-2 text-left text-sm font-semibold text-foreground;
+  }
+
+  .data-table-label {
+    @apply shrink-0 text-left font-normal text-muted-foreground;
+  }
+
+  @media (width < 48rem) {
+    .data-table,
+    .data-table caption,
+    .data-table tbody,
+    .data-table tfoot,
+    .data-table tr,
+    .data-table td {
+      display: block;
+    }
+
+    /* Les en-têtes restent lus par les lecteurs d'écran ; chaque cellule affiche son libellé. */
+    .data-table thead {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+
+    .data-table tbody tr,
+    .data-table tfoot tr {
+      @apply mb-3 rounded-card border border-border bg-card px-4 py-3 shadow-sm;
+    }
+
+    .data-table tfoot tr {
+      @apply bg-muted font-semibold;
+    }
+
+    .data-table td {
+      @apply flex items-baseline justify-between gap-4 py-1.5 text-right;
+    }
+
+    .data-table td[data-primary="true"] {
+      @apply mb-1 block border-b border-border pb-2 text-left text-base font-semibold;
+    }
+
+    .data-table td[data-hide-mobile="true"],
+    .data-table td[data-empty="true"] {
+      display: none;
+    }
+  }
+
+  @media (width >= 48rem) {
+    .data-table-wrap {
+      @apply overflow-x-auto rounded-card border border-border bg-card shadow-sm;
+    }
+
+    .data-table-wrap:has(> .data-table > caption.data-table-caption) {
+      @apply pt-3;
+    }
+
+    .data-table-caption {
+      @apply px-4;
+    }
+
+    .data-table th {
+      @apply border-b border-border bg-muted px-4 py-3 text-left text-xs font-semibold tracking-wide whitespace-nowrap text-muted-foreground uppercase;
+    }
+
+    .data-table td {
+      @apply border-b border-border px-4 py-3 align-middle;
+    }
+
+    .data-table tbody tr:last-child td {
+      border-bottom-width: 0;
+    }
+
+    .data-table tfoot td {
+      @apply border-t border-b-0 border-border bg-muted font-semibold;
+    }
+
+    .data-table [data-align="right"] {
+      @apply text-right tabular-nums;
+    }
+
+    .data-table [data-align="center"] {
+      @apply text-center;
+    }
+
+    .data-table-label {
+      display: none;
+    }
+  }
+
+  /* ----- Jauge ----------------------------------------------------------------- */
+
+  /* La piste est un ton clair de la couleur du remplissage : l'état se lit sur toute la barre. */
+  .progress {
+    @apply h-2 w-full overflow-hidden rounded-full;
+    background: color-mix(in srgb, var(--progress-color, var(--brand-ink)) 16%, var(--card));
+  }
+
+  .progress-bar {
+    @apply h-full rounded-full transition-[width] duration-300;
+    background: var(--progress-color, var(--brand-ink));
+  }
+
+  .progress[data-tone="success"] {
+    --progress-color: var(--success);
+  }
+
+  .progress[data-tone="warning"] {
+    --progress-color: var(--warning);
+  }
+
+  .progress[data-tone="danger"] {
+    --progress-color: var(--danger);
+  }
+
+  .progress[data-size="sm"] {
+    @apply h-1.5;
+  }
+
+  /* ----- Chargement ------------------------------------------------------------ */
+
+  .skeleton {
+    @apply block rounded-md bg-border motion-safe:animate-pulse;
+  }
+
+  .spinner {
+    @apply size-4 shrink-0 motion-safe:animate-spin;
+  }
+
+  /* ----- État vide, en-tête de page, listes de valeurs, chiffres clés ------------ */
+
+  .empty-state {
+    @apply flex flex-col items-center gap-2 rounded-card border border-dashed border-input bg-card px-6 py-10 text-center;
+  }
+
+  .empty-state-icon {
+    @apply mb-1 flex size-12 items-center justify-center rounded-full bg-muted text-muted-foreground;
+  }
+
+  .empty-state-title {
+    @apply text-base font-semibold text-foreground;
+  }
+
+  .empty-state-description {
+    @apply max-w-md text-sm text-muted-foreground;
+  }
+
+  .page-container {
+    @apply mx-auto w-full max-w-6xl;
+  }
+
+  .page-container[data-size="narrow"] {
+    @apply max-w-3xl;
+  }
+
+  .page-container[data-size="full"] {
+    @apply max-w-none;
+  }
+
+  .page-header {
+    @apply mb-6 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between;
+  }
+
+  .page-back {
+    @apply mb-1 -ml-1 inline-flex min-h-11 items-center gap-1 rounded-md pr-2 text-sm font-medium text-muted-foreground no-underline hover:text-foreground pointer-fine:min-h-8;
+  }
+
+  .page-eyebrow {
+    @apply mb-1 text-xs font-semibold tracking-wide text-brand-ink uppercase;
+  }
+
+  .page-title {
+    @apply text-2xl leading-tight font-semibold tracking-tight text-foreground;
+  }
+
+  .page-description {
+    @apply mt-1 max-w-2xl text-sm text-muted-foreground;
+  }
+
+  .page-actions {
+    @apply flex shrink-0 flex-wrap items-center gap-2;
+  }
+
+  .description-list {
+    @apply grid gap-x-8 gap-y-3;
+  }
+
+  .description-list[data-columns="2"] {
+    @apply sm:grid-cols-2;
+  }
+
+  .description-list[data-columns="3"] {
+    @apply sm:grid-cols-2 xl:grid-cols-3;
+  }
+
+  .description-term {
+    @apply text-sm text-muted-foreground;
+  }
+
+  .description-value {
+    @apply mt-0.5 text-sm font-medium break-words text-foreground;
+  }
+
+  .stat {
+    @apply flex flex-col gap-1;
+  }
+
+  .stat-label {
+    @apply text-sm text-muted-foreground;
+  }
+
+  /* Chiffres proportionnels (pas de `tabular-nums` sur un grand nombre isolé). */
+  .stat-value {
+    @apply text-2xl leading-tight font-semibold tracking-tight text-foreground;
+  }
+
+  .stat-hint {
+    @apply text-sm text-muted-foreground;
+  }
+
+  .stat-delta {
+    @apply inline-flex items-center gap-1 text-sm font-medium text-muted-foreground;
+  }
+
+  .stat-delta[data-sentiment="good"] {
+    @apply text-success-strong;
+  }
+
+  .stat-delta[data-sentiment="bad"] {
+    @apply text-danger-strong;
+  }
+
+  /* ----- Coquille du tableau de bord -------------------------------------------- */
+
+  .shell {
+    @apply flex min-h-dvh flex-1 flex-col bg-background text-foreground;
+  }
+
+  .shell-sidebar {
+    display: none;
+  }
+
+  .shell-column {
+    @apply flex min-w-0 flex-1 flex-col;
+  }
+
+  .shell-topbar {
+    @apply flex items-center justify-between gap-3 border-b border-border bg-card py-2;
+    padding-inline: var(--shell-gutter);
+  }
+
+  .shell-brand {
+    @apply flex min-w-0 items-center gap-3;
+  }
+
+  .shell-brand-mark {
+    @apply flex size-9 shrink-0 items-center justify-center rounded-lg bg-brand text-sm font-bold text-brand-foreground;
+  }
+
+  .shell-brand-name {
+    @apply truncate text-sm font-semibold text-foreground;
+  }
+
+  .shell-main {
+    @apply w-full min-w-0 flex-1;
+    padding: 1.25rem var(--shell-gutter) calc(var(--shell-bottom-bar) + env(safe-area-inset-bottom, 0px) + 1.5rem);
+  }
+
+  /* Cible du lien d'évitement : le focus y est posé par le navigateur, sans contour. */
+  .shell-main:focus {
+    outline: none;
+  }
+
+  /* Zone bord à bord (défilement horizontal du pipeline, par exemple). */
+  .shell-bleed {
+    margin-inline: calc(var(--shell-gutter) * -1);
+    padding-inline: var(--shell-gutter);
+  }
+
+  .simulation-banner {
+    @apply flex items-center gap-3 border-b py-2.5 text-sm font-medium;
+    padding-inline: var(--shell-gutter);
+    border-color: color-mix(in srgb, var(--warning) 35%, transparent);
+    background: var(--warning-soft);
+    color: var(--warning-strong);
+  }
+
+  .simulation-banner a {
+    @apply shrink-0 rounded-md font-semibold whitespace-nowrap underline;
+    color: inherit;
+  }
+
+  .shell-bottom-nav {
+    @apply fixed inset-x-0 bottom-0 z-40 flex border-t border-border bg-card;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  .bottom-nav-item {
+    @apply relative flex min-w-0 flex-1 cursor-pointer flex-col items-center justify-center gap-1 px-1 text-[0.6875rem] leading-none font-medium text-muted-foreground no-underline select-none;
+    min-height: var(--shell-bottom-bar);
+  }
+
+  .bottom-nav-item:focus-visible {
+    outline-offset: -2px;
+  }
+
+  .bottom-nav-item[aria-current="page"],
+  .bottom-nav-item[data-active="true"] {
+    color: var(--brand-ink);
+    font-weight: 600;
+  }
+
+  /* Repère de l'onglet actif qui ne dépend pas de la couleur seule. */
+  .bottom-nav-item[aria-current="page"]::before,
+  .bottom-nav-item[data-active="true"]::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 25%;
+    right: 25%;
+    height: 3px;
+    border-radius: 0 0 3px 3px;
+    background: var(--brand-ink);
+  }
+
+  .bottom-nav-label {
+    @apply max-w-full truncate;
+  }
+
+  .bottom-nav-icon {
+    @apply relative;
+  }
+
+  .nav-badge {
+    @apply inline-flex min-w-5 items-center justify-center rounded-full bg-brand px-1.5 py-0.5 text-[0.6875rem] leading-none font-bold text-brand-foreground tabular-nums;
+  }
+
+  .bottom-nav-icon .nav-badge {
+    @apply absolute -top-1.5 left-3.5;
+    box-shadow: 0 0 0 2px var(--card);
+  }
+
+  /* Menus dépliants de la coquille (<details>) : pas de triangle natif. */
+  .shell-menu > summary {
+    list-style: none;
+  }
+
+  .shell-menu > summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .shell-menu-panel {
+    @apply rounded-card border border-border bg-card p-2 shadow-lg;
+  }
+
+  .bottom-nav-more-panel {
+    @apply absolute inset-x-2 bottom-full mb-2;
+  }
+
+  .account-menu {
+    @apply relative;
+  }
+
+  .account-menu-panel {
+    @apply absolute top-full right-0 z-40 mt-2 w-64;
+  }
+
+  .avatar {
+    @apply flex size-9 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold text-foreground;
+  }
+
+  .account-trigger {
+    @apply flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-full;
+  }
+
+  .side-nav-item {
+    @apply flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm font-medium text-muted-foreground no-underline transition-colors hover:bg-muted hover:text-foreground;
+  }
+
+  .side-nav-item[aria-current="page"] {
+    background: color-mix(in srgb, var(--brand) 12%, var(--card));
+    color: var(--brand-ink);
+    font-weight: 600;
+  }
+
+  @media (width >= 40rem) {
+    .shell {
+      --shell-gutter: 1.5rem;
+    }
+  }
+
+  @media (width >= 64rem) {
+    .shell {
+      --shell-gutter: 2rem;
+      flex-direction: row;
+    }
+
+    .shell-sidebar {
+      @apply sticky top-0 flex h-dvh shrink-0 flex-col gap-5 overflow-y-auto border-r border-border bg-card px-3 py-5;
+      width: var(--shell-sidebar);
+    }
+
+    .shell-topbar,
+    .shell-bottom-nav {
+      display: none;
+    }
+
+    .shell-main {
+      padding-block: 2rem 3rem;
+    }
+  }
+}

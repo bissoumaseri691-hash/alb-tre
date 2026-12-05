@@ -1,0 +1,114 @@
+import { z } from "zod";
+
+/**
+ * Variables d'environnement. Seul endroit où l'on lit process.env.
+ * Les secrets ne sont jamais journalisés : ne jamais logger le résultat de env().
+ *
+ * Toutes les variables sont optionnelles au chargement (tests, scripts) ;
+ * `requireEnv()` lève une erreur explicite au moment où une valeur manque réellement.
+ */
+const EnvSchema = z.object({
+  APP_ENV: z.enum(["development", "test", "staging", "production"]).default("development"),
+  APP_URL: z.url().default("http://localhost:3000"),
+
+  // Base de données (Supabase Postgres, région UE). Pooler en mode transaction => prepare: false.
+  DATABASE_URL: z.string().optional(),
+  /** Taille du pool de connexions (défaut 5). Mettre 1 avec la base locale de démonstration (PGlite). */
+  DATABASE_POOL_MAX: z.coerce.number().int().min(1).max(50).optional(),
+
+  // Supabase
+  NEXT_PUBLIC_SUPABASE_URL: z.url().optional(),
+  NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: z.string().optional(),
+  SUPABASE_SECRET_KEY: z.string().optional(),
+  SUPABASE_PHOTOS_BUCKET: z.string().default("photos"),
+
+  // IA
+  ANTHROPIC_API_KEY: z.string().optional(),
+
+  // Meta (Lead Ads)
+  META_APP_SECRET: z.string().optional(),
+  META_WEBHOOK_VERIFY_TOKEN: z.string().optional(),
+  META_PAGE_ACCESS_TOKEN: z.string().optional(),
+  META_GRAPH_VERSION: z.string().optional(),
+
+  // Emails / SMS
+  RESEND_API_KEY: z.string().optional(),
+  EMAIL_FROM: z.string().optional(),
+  /** En staging : tout email sortant est redirigé vers cette boîte de test. */
+  EMAIL_REDIRECT_TO: z.string().optional(),
+  BREVO_API_KEY: z.string().optional(),
+  SMS_SENDER: z.string().optional(),
+  /** En staging : tout SMS sortant est redirigé vers ce numéro de test. */
+  SMS_REDIRECT_TO: z.string().optional(),
+
+  // Notifications internes
+  TELEGRAM_BOT_TOKEN: z.string().optional(),
+
+  // Inngest
+  INNGEST_EVENT_KEY: z.string().optional(),
+  INNGEST_SIGNING_KEY: z.string().optional(),
+
+  // Sentry
+  SENTRY_DSN: z.string().optional(),
+  NEXT_PUBLIC_SENTRY_DSN: z.string().optional(),
+  /**
+   * Environnement affiché par Sentry dans le navigateur (même valeur que APP_ENV).
+   * Lu littéralement par src/lib/observability/public-env.ts (Next n'injecte une variable
+   * NEXT_PUBLIC_* côté client que si elle est écrite en toutes lettres) ; déclarée ici pour
+   * être validée côté serveur et documentée avec les autres.
+   */
+  NEXT_PUBLIC_APP_ENV: z.enum(["development", "test", "staging", "production"]).optional(),
+
+  /**
+   * TESTS DE BOUT EN BOUT ET DÉMONSTRATION LOCALE UNIQUEMENT : identifiant d'un utilisateur de la
+   * table `users` considéré comme connecté, sans Supabase. Ignoré sauf si APP_ENV=test ET que
+   * l'application ne tourne pas en build de production (NODE_ENV !== "production").
+   * Ne jamais définir en staging ni en production.
+   */
+  E2E_AUTH_USER_ID: z.uuid().optional(),
+
+  // Secrets applicatifs
+  /** Signature HMAC des liens (mini-formulaire de complément, désinscription). >= 32 caractères. */
+  TOKEN_SIGNING_SECRET: z.string().min(32).optional(),
+  /** Poivre pour hacher emails/téléphones de la liste d'opposition. Ne jamais changer en production. */
+  OPT_OUT_PEPPER: z.string().min(16).optional(),
+});
+
+export type Env = z.infer<typeof EnvSchema>;
+
+let cached: Env | undefined;
+
+export function env(): Env {
+  if (!cached) {
+    const parsed = EnvSchema.safeParse(process.env);
+    if (!parsed.success) {
+      // On ne logge que les noms des variables fautives, jamais leurs valeurs.
+      const names = parsed.error.issues.map((i) => i.path.join(".")).join(", ");
+      throw new Error(`Variables d'environnement invalides : ${names}`);
+    }
+    cached = parsed.data;
+  }
+  return cached;
+}
+
+type OptionalKeys = {
+  [K in keyof Env]-?: undefined extends Env[K] ? K : never;
+}[keyof Env];
+
+/** Renvoie une variable obligatoire pour l'opération en cours, ou lève une erreur claire. */
+export function requireEnv<K extends OptionalKeys>(name: K): NonNullable<Env[K]> {
+  const value = env()[name];
+  if (value === undefined || value === null || value === "") {
+    throw new Error(`Variable d'environnement manquante : ${name}`);
+  }
+  return value as NonNullable<Env[K]>;
+}
+
+export function isProduction(): boolean {
+  return env().APP_ENV === "production";
+}
+
+/** Réinitialise le cache (tests uniquement). */
+export function __resetEnvForTests(): void {
+  cached = undefined;
+}

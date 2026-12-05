@@ -1,0 +1,72 @@
+# Intégration continue : lint, typage, tests et build à chaque push et pull request.
+# Aucun secret nécessaire : les tests utilisent PGlite (Postgres en mémoire) et des
+# faux clients ; le build n'appelle aucun service externe. Les valeurs ci-dessous
+# sont FICTIVES et non secrètes.
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verifier:
+    name: Lint, typage, tests, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      CI: "true"
+      NEXT_TELEMETRY_DISABLED: "1"
+      APP_ENV: test
+      NEXT_PUBLIC_APP_ENV: test
+      APP_URL: http://localhost:3000
+      # Valeurs factices : rien ne se connecte à ces adresses pendant le build.
+      DATABASE_URL: postgresql://ci:ci@127.0.0.1:5432/ci
+      NEXT_PUBLIC_SUPABASE_URL: https://ci-factice.supabase.co
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_ci_factice
+      TOKEN_SIGNING_SECRET: ci-valeur-factice-non-secrete-32-caracteres-minimum
+      OPT_OUT_PEPPER: ci-poivre-factice-non-secret
+      # Pas de DSN ni de jeton Sentry : suivi d'erreurs et envoi des source maps désactivés.
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v7
+
+      # Version de pnpm lue dans le champ "packageManager" de package.json.
+      - name: Installer pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Installer Node.js 24
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Installer les dépendances
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Typage
+        run: pnpm typecheck
+
+      - name: Tests
+        run: pnpm test
+
+      - name: Cache du build Next.js
+        uses: actions/cache@v6
+        with:
+          path: .next/cache
+          key: next-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ hashFiles('src/**', 'next.config.ts') }}
+          restore-keys: |
+            next-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-
+
+      - name: Build
+        run: pnpm build

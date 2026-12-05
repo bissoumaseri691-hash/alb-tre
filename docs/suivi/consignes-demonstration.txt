@@ -1,0 +1,52 @@
+export const meta = {
+  name: 'phase1-demo-harness-early',
+  description: 'Build the local demo launcher (PGlite socket + fictional data + next dev) early, so a preview is possible as soon as the dashboard pages exist',
+  phases: [
+    { title: 'Demo harness', detail: 'scripts/demo.ts + demo data, tested against the routes that already exist' },
+  ],
+}
+
+const OUT = {
+  type: 'object',
+  properties: {
+    summary: { type: 'string' },
+    howToRun: { type: 'string' },
+    filesCreated: { type: 'array', items: { type: 'string' } },
+    verified: { type: 'string' },
+    openQuestions: { type: 'array', items: { type: 'string' } },
+  },
+  required: ['summary', 'howToRun', 'filesCreated', 'verified', 'openQuestions'],
+}
+
+phase('Demo harness')
+const result = await agent(`
+You are a senior TypeScript engineer working in /Users/bissoumaseri/Desktop/albatre: an AI ecosystem for a French cleaning company. SPEC.md is the functional source of truth; CLAUDE.md (in your context) holds the rules. Read docs/architecture.md, src/db/schema.ts, src/lib/auth/e2e.ts, src/lib/settings, scripts/seed.ts and scripts/migrate.ts first.
+
+CONTEXT: several engineers are RIGHT NOW building the rest of phase 1 in this same directory (agent 1 in src/agents/collecte, public forms in src/app/(public)/demande and /completer + src/lib/forms + src/lib/approvals, the dashboard in src/app/(dashboard) + src/components + src/lib/dashboard). The dashboard pages (/pipeline, /leads/[id], /a-valider, /agents, /reglages, /indicateurs) do not exist yet; they will appear during the next two hours. A later engineer will write the full smoke test (scripts/smoke.ts) on top of what you deliver and will extend your files. Your job is ONLY the local demo launcher, done now so the owner can get a preview as early as possible.
+
+OWNED PATHS (touch nothing else): scripts/demo.ts, scripts/demo-data.ts, scripts/lib/** (shared helpers the later smoke test will reuse: start the database server, apply migrations, seed, start/stop next dev, wait for readiness), docs/demo-locale.md, .gitignore (add .demo/ only). Do NOT edit README.md, package.json (it already has: "demo": "tsx --conditions=react-server scripts/demo.ts"), src/**, tests/**. Do NOT write scripts/smoke.ts.
+
+DELIVER — pnpm demo:
+1. Starts a PGlite database served over the Postgres wire protocol with @electric-sql/pglite-socket (installed devDependency: read its README and types in node_modules, and verify how many simultaneous connections it supports; set DATABASE_POOL_MAX accordingly — the app uses postgres-js with prepare: false, see src/db/index.ts), bound to 127.0.0.1 on a free port, with a persistent data directory under .demo/.
+2. Applies the migrations of drizzle/, seeds the defaults exactly like scripts/seed.ts (settings, service area, message templates — reuse the same seed functions), then inserts clearly FICTIONAL demo data from scripts/demo-data.ts, idempotently (re-running never duplicates; use fixed UUIDs):
+   - users: a demo owner (role proprietaire) and a demo employee (role employe), both active;
+   - about 16 leads covering EVERY lead status (nouveau, a_completer, qualifie, devis_a_valider, devis_valide, contacte, visite_prevue, signe, perdu with a loss reason, rejete with each kind of rejection reason: hors_zone, candidature, doublon, hors_service) and several sources (meta_lead_ads, site, partenaire), services and segments from src/lib/domain, particuliers and professionnels; fictional French names; phone numbers ONLY in the fiction ranges 01 99 00 xx xx and 06 39 98 xx xx; emails @example.fr; real towns around Melun (77) with plausible coordinates and distances, plus out-of-zone towns for the hors_zone leads; consent recorded for inbound leads; some leads assigned to the employee; missingFields on the a_completer leads; an 'extracted' object with a short French 'resume' on processed leads; received dates spread over the last 5 months so monthly indicators have content, with firstResponseAt a few minutes after receivedAt on most;
+   - coherent lead_events per lead (recu, geocode, extraction, statut_change, complement_demande, note_appel… — use the event types of src/lib/crm/events.ts);
+   - messages: accusés de réception, demandes de complément, refus hors zone with status 'simule' or 'envoye', each starting with 'Assistant automatique de', never containing a price;
+   - 2 pending approvals of type 'message' (with their message rows in 'en_attente_validation') and 2 decided ones;
+   - agent_runs for agent 'collecte' (extraction steps with model claude-haiku-5-5, tokens, small costs in micro-euros, durations) including one 'erreur' and one 'sortie_invalide'.
+   Go through the existing library functions when practical (ingestIncomingLead, changeLeadStatus, recordLeadEvent…), or insert rows directly with Drizzle when you need fixed ids and past dates — but the result must satisfy every constraint and look like what the real pipeline produces.
+3. Spawns 'next dev' bound to 127.0.0.1 (pass -H 127.0.0.1: the test sign-in must never be reachable from the network) on --port (default 3000, fall back to a free port) with the env: APP_ENV=test, NEXT_PUBLIC_APP_ENV=test, APP_URL=http://127.0.0.1:<port>, E2E_AUTH_USER_ID=<demo owner id, or the employee id with --as employe>, DATABASE_URL=<socket url>, DATABASE_POOL_MAX, TOKEN_SIGNING_SECRET and OPT_OUT_PEPPER generated once and stored in .demo/ so links stay valid across restarts, INNGEST_DEV=1, and NO provider/API keys. Global simulation stays ON.
+4. Prints in French: the URL to open, who is signed in, what works and what does not in demo mode (no real message is sent; the AI extraction needs ANTHROPIC_API_KEY plus the Inngest dev server — say how to add them), how to stop (Ctrl+C) and reset (--reset wipes .demo/). Clean shutdown of the dev server and the database on Ctrl+C / SIGTERM, no orphan process.
+5. Options: --port <n>, --reset, --as employe, --no-server (prepare the database and print the env without starting next dev — the smoke test will reuse this), and export from scripts/lib a programmatic API (startDemoDatabase, seedDemo, startNextDev, stopAll) with JSDoc in French.
+6. docs/demo-locale.md (French): how to run it, what is simulated, the security guard of the sign-in hook (never active in a production build; server bound to localhost), how to reset.
+
+VERIFY (important — other engineers are working, so be careful):
+- Next 16 allows only ONE 'next dev' per project at a time (lockfile). Nobody else should be running one right now, but keep your own test runs SHORT (start, check, stop within a couple of minutes) and always stop them. Never run 'pnpm build' and never run the full 'pnpm check'.
+- Check with your launcher that the app answers: GET /connexion, /confidentialite, /desinscription, /manifest.webmanifest => 200; GET /interventions (exists only if the dashboard shell engineer has already created src/app/(dashboard)/layout.tsx — test it only if the file exists) => 200 as the signed-in demo owner. Type errors or missing modules coming from files other engineers are still writing are NOT your problem: if next dev fails to compile a route because of someone else's half-written file, note it in openQuestions and verify your own part with --no-server plus direct SQL checks (row counts per table, every status present, idempotent second run).
+- Typecheck and lint only your files: pnpm exec tsc --noEmit 2>&1 | grep -E 'scripts/' ; pnpm exec eslint scripts.
+- No git commands that change state.
+Report: how to run it, what you verified with exact results, and anything the later smoke-test engineer must know.
+`, { label: 'demo-harness', phase: 'Demo harness', schema: OUT })
+
+return result

@@ -1,0 +1,77 @@
+import { sql } from "drizzle-orm";
+import { leadEvents } from "@/db/schema";
+import type { DbOrTx } from "@/db/types";
+import type { ActorType } from "@/lib/domain";
+
+/**
+ * Historique horodaté d'une demande (`lead_events`).
+ * La base est la source de vérité : on écrit l'événement, puis on émet l'événement Inngest.
+ */
+
+/** Types d'événements connus (la colonne reste un texte libre pour les agents à venir). */
+export const LEAD_EVENT_TYPES = {
+  recu: "recu",
+  statutChange: "statut_change",
+  ficheModifiee: "fiche_modifiee",
+  noteAppel: "note_appel",
+  geocode: "geocode",
+  extrait: "extrait",
+  complementDemande: "complement_demande",
+  complementRelance: "complement_relance",
+  complementRecu: "complement_recu",
+} as const;
+
+/** Libellés français pour l'historique de la fiche lead. */
+export const LEAD_EVENT_LABELS: Record<string, string> = {
+  recu: "Demande reçue",
+  statut_change: "Changement de statut",
+  fiche_modifiee: "Fiche modifiée",
+  note_appel: "Note d'appel",
+  geocode: "Adresse localisée",
+  extrait: "Informations extraites",
+  complement_demande: "Complément demandé",
+  complement_relance: "Relance du complément",
+  complement_recu: "Complément reçu",
+  // Agent 1 (src/agents/collecte/journal.ts)
+  intervention_humaine_requise: "À traiter par une personne",
+  demande_en_double: "Nouvelle demande du même client",
+  complement_impossible: "Complément impossible à demander",
+  complement_incomplet: "Complément reçu mais incomplet",
+  message_bloque: "Message non envoyé",
+  envoi_differe: "Envoi reporté",
+  sortie_ia_invalide: "Sortie IA invalide",
+  agent_bloque: "Agent arrêté ou plafond IA atteint",
+  geocodage_introuvable: "Adresse introuvable",
+  erreur_traitement: "Erreur de traitement",
+  alerte_non_traite: "Alerte : demande non traitée",
+  retraitement: "Renvoyée dans le circuit automatique",
+  notification_equipe: "Équipe prévenue",
+};
+
+export type RecordLeadEventInput = {
+  leadId: string;
+  type: string;
+  data?: Record<string, unknown>;
+  actorType: ActorType;
+  /** Clé d'agent (`collecte`…) ou id utilisateur. */
+  actorId?: string | null;
+};
+
+export async function recordLeadEvent(db: DbOrTx, e: RecordLeadEventInput): Promise<void> {
+  const type = e.type.trim();
+  if (!type) throw new Error("Type d'événement manquant.");
+  await db.insert(leadEvents).values({
+    leadId: e.leadId,
+    type,
+    data: e.data ?? {},
+    actorType: e.actorType,
+    actorId: e.actorId ?? null,
+    // Horodatage strictement croissant par demande : clock_timestamp() (et non now(), figé pour
+    // toute la transaction), et au moins 1 µs après le dernier événement de la demande. Plusieurs
+    // événements écrits dans la même transaction gardent ainsi leur ordre dans l'historique.
+    createdAt: sql`greatest(
+      clock_timestamp(),
+      (select max(le.created_at) from lead_events le where le.lead_id = ${e.leadId}::uuid) + interval '1 microsecond'
+    )`,
+  });
+}

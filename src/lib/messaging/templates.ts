@@ -1,0 +1,189 @@
+import { templates } from "@/db/schema";
+import type { DbOrTx } from "@/db/types";
+
+/**
+ * Modèles de messages par défaut (agent 1).
+ *
+ * Règles de rédaction : français, poli, court ; SMS < 300 caractères une fois rendus (avec un lien
+ * de mini-formulaire d'environ 150 caractères : les SMS contenant un lien ne citent pas le service).
+ * Jamais de prix, de délai ferme ni de disponibilité. Chaque texte commence par
+ * « Assistant automatique de {{nom_societe}} » (AI Act art. 50 ; `ensureAiDisclosure`
+ * le garantit de toute façon à l'envoi).
+ *
+ * Ils sont insérés avec `approved_at` NULL : tant que le propriétaire ne les a pas approuvés
+ * dans « Réglages », chaque envoi passe par la file de validation.
+ */
+
+export const TEMPLATE_KEYS = ["accuse_reception", "complement_infos", "relance_complement", "refus_hors_zone"] as const;
+export type TemplateKey = (typeof TEMPLATE_KEYS)[number];
+
+/** Variables autorisées dans un modèle. `nom_societe`, `telephone_societe` et `lien_desinscription` sont fournies par le système. */
+export const TEMPLATE_VARIABLES = [
+  "prenom",
+  "nom_societe",
+  "service",
+  "lien_formulaire",
+  "telephone_societe",
+  "lien_desinscription",
+] as const;
+export type TemplateVariable = (typeof TEMPLATE_VARIABLES)[number];
+
+/** Variables calculées par lib/messaging (l'appelant ne peut pas les imposer). */
+export const SYSTEM_TEMPLATE_VARIABLES = ["nom_societe", "telephone_societe", "lien_desinscription"] as const;
+
+export const TEMPLATE_LABELS: Record<TemplateKey, string> = {
+  accuse_reception: "Accusé de réception",
+  complement_infos: "Demande de compléments",
+  relance_complement: "Relance du complément",
+  refus_hors_zone: "Refus hors zone",
+};
+
+export type DefaultTemplate = {
+  key: TemplateKey;
+  channel: "email" | "sms";
+  subject: string | null;
+  body: string;
+  variables: TemplateVariable[];
+  description: string;
+};
+
+const ALL: TemplateVariable[] = [...TEMPLATE_VARIABLES];
+
+export const DEFAULT_TEMPLATES: readonly DefaultTemplate[] = [
+  // --- Accusé de réception -------------------------------------------------
+  {
+    key: "accuse_reception",
+    channel: "email",
+    subject: "Votre demande a bien été reçue – {{nom_societe}}",
+    body: [
+      "Assistant automatique de {{nom_societe}} : bonjour {{prenom}},",
+      "",
+      "Nous avons bien reçu votre demande ({{service}}). Un membre de notre équipe l'étudie et reviendra vers vous.",
+      "",
+      "Vous pouvez répondre directement à cet email si vous souhaitez ajouter une précision.",
+      "",
+      "Bien cordialement,",
+      "L'équipe {{nom_societe}}",
+    ].join("\n"),
+    variables: ALL,
+    description: "Première réponse automatique à une demande entrante.",
+  },
+  {
+    key: "accuse_reception",
+    channel: "sms",
+    subject: null,
+    body:
+      "Assistant automatique de {{nom_societe}} : bonjour {{prenom}}, nous avons bien reçu votre demande ({{service}}). " +
+      "Un membre de l'équipe l'étudie et reviendra vers vous.",
+    variables: ALL,
+    description: "Première réponse automatique à une demande entrante (SMS).",
+  },
+
+  // --- Demande de compléments ----------------------------------------------
+  {
+    key: "complement_infos",
+    channel: "email",
+    subject: "Quelques précisions pour votre demande – {{nom_societe}}",
+    body: [
+      "Assistant automatique de {{nom_societe}} : bonjour {{prenom}},",
+      "",
+      "Merci pour votre demande ({{service}}). Pour la préparer, il nous manque quelques informations.",
+      "Vous pouvez les compléter ici :",
+      "{{lien_formulaire}}",
+      "",
+      "Merci, et bien cordialement,",
+      "L'équipe {{nom_societe}}",
+    ].join("\n"),
+    variables: ALL,
+    description: "Message unique de complément, avec le lien vers le mini-formulaire prérempli.",
+  },
+  {
+    key: "complement_infos",
+    channel: "sms",
+    subject: null,
+    body:
+      "Assistant automatique de {{nom_societe}} : bonjour {{prenom}}, pour préparer votre demande, " +
+      "merci de compléter ces informations : {{lien_formulaire}}",
+    variables: ALL,
+    description: "Message unique de complément (SMS), avec le lien vers le mini-formulaire.",
+  },
+
+  // --- Relance du complément (une seule, à J+1) ----------------------------
+  {
+    key: "relance_complement",
+    channel: "email",
+    subject: "Rappel : votre demande – {{nom_societe}}",
+    body: [
+      "Assistant automatique de {{nom_societe}} : bonjour {{prenom}},",
+      "",
+      "Petit rappel : pour préparer votre demande ({{service}}), il nous manque encore quelques informations.",
+      "Vous pouvez les compléter ici :",
+      "{{lien_formulaire}}",
+      "",
+      "Sans réponse de votre part, nous ne vous relancerons pas.",
+      "",
+      "Bien cordialement,",
+      "L'équipe {{nom_societe}}",
+    ].join("\n"),
+    variables: ALL,
+    description: "Relance unique du complément (J+1 au maximum).",
+  },
+  {
+    key: "relance_complement",
+    channel: "sms",
+    subject: null,
+    body:
+      "Assistant automatique de {{nom_societe}} : petit rappel, pour préparer votre demande, " +
+      "merci de compléter ces informations : {{lien_formulaire}}",
+    variables: ALL,
+    description: "Relance unique du complément (SMS).",
+  },
+
+  // --- Refus hors zone ------------------------------------------------------
+  {
+    key: "refus_hors_zone",
+    channel: "email",
+    subject: "Votre demande – {{nom_societe}}",
+    body: [
+      "Assistant automatique de {{nom_societe}} : bonjour {{prenom}},",
+      "",
+      "Merci pour votre demande ({{service}}). Malheureusement, l'adresse indiquée se trouve en dehors de notre zone d'intervention : nous ne pouvons pas y donner suite.",
+      "",
+      "Nous vous remercions de votre compréhension et vous souhaitons de trouver un prestataire près de chez vous.",
+      "",
+      "Bien cordialement,",
+      "L'équipe {{nom_societe}}",
+    ].join("\n"),
+    variables: ALL,
+    description: "Réponse polie à une demande hors de la zone desservie.",
+  },
+  {
+    key: "refus_hors_zone",
+    channel: "sms",
+    subject: null,
+    body:
+      "Assistant automatique de {{nom_societe}} : bonjour {{prenom}}, merci pour votre demande. " +
+      "L'adresse indiquée est en dehors de notre zone d'intervention : nous ne pouvons malheureusement pas y donner suite.",
+    variables: ALL,
+    description: "Réponse polie à une demande hors zone (SMS).",
+  },
+];
+
+/** Insère les modèles manquants (n'écrase jamais un modèle existant, ni son approbation). */
+export async function seedDefaultTemplates(db: DbOrTx): Promise<void> {
+  for (const t of DEFAULT_TEMPLATES) {
+    await db
+      .insert(templates)
+      .values({
+        key: t.key,
+        channel: t.channel,
+        subject: t.subject,
+        body: t.body,
+        variables: t.variables,
+        description: t.description,
+        approvedAt: null,
+        approvedBy: null,
+      })
+      .onConflictDoNothing({ target: [templates.key, templates.channel] });
+  }
+}

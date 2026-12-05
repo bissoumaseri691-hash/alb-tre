@@ -1,0 +1,131 @@
+# Déploiement : Vercel + Inngest Cloud + Supabase (UE)
+
+Ce document décrit la mise en ligne des environnements **staging** et **production**, les régions à choisir, les variables par environnement, et la procédure de sauvegarde et de restauration de la base.
+
+> Vérifié en novembre 2026 dans les documentations officielles : Vercel (« Configuring regions for Vercel Functions »), Supabase (« Connecting to Postgres », « API keys », « Backups », « TOTP MFA »), Sentry (« Data Storage Location »), Resend (« Regions »), Inngest (« Environment variables »). Les offres et les régions évoluent : revérifier avant chaque changement d'hébergement.
+
+## 1. Vue d'ensemble
+
+| Brique | Rôle | Région à choisir |
+| --- | --- | --- |
+| Vercel | Application Next.js (pages, routes, webhooks, `/api/inngest`) | Fonctions à **Paris (`cdg1`)** — par défaut Vercel exécute les fonctions à Washington (`iad1`) : à changer |
+| Supabase | Postgres, authentification, stockage des photos | **UE** (Paris `eu-west-3` ou Francfort `eu-central-1`), même zone que Vercel |
+| Inngest Cloud | Orchestration des workflows (relances, attentes, reprises) | Pas de région UE confirmée : n'y faire transiter que des identifiants (voir architecture.md) |
+| Sentry | Erreurs | Organisation créée en **région UE** (Francfort) — non modifiable ensuite |
+| Resend | Emails | Domaine d'envoi créé en **`eu-west-1` (Irlande)** — les données du compte restent aux États-Unis |
+| Brevo | SMS | Société française (UE) |
+
+## 2. Deux environnements séparés
+
+| | Staging | Production |
+| --- | --- | --- |
+| Projet Supabase | `albatre-staging` (UE) | `albatre-production` (UE) |
+| Vercel | Environnement *Preview* rattaché à la branche `staging` (domaine dédié, ex. `staging.exemple.fr`) | Environnement *Production*, branche `main` |
+| Inngest | Environnement *Branch* ou environnement dédié « staging » | Environnement *Production* |
+| Meta | Page et formulaires de **test**, leads créés avec l'outil de test des leads | Page réelle |
+| Emails / SMS | Redirigés : `EMAIL_REDIRECT_TO` et `SMS_REDIRECT_TO` renseignés | Variables de redirection **vides** |
+| Données | **Jamais de vraies données clients** | Données réelles |
+
+Règles :
+
+- **Jamais de copie de la production vers le staging.** Pour tester avec du volume, générer des données fictives.
+- Le staging garde le **mode simulation global activé** sauf pendant un test d'envoi précis (vers la boîte et le numéro de test).
+- Les clés (Supabase, Meta, Resend, Brevo, Telegram, Inngest, `TOKEN_SIGNING_SECRET`, `OPT_OUT_PEPPER`) sont **différentes** dans chaque environnement.
+- Un bot Telegram distinct pour le staging évite de confondre les notifications.
+
+## 3. Mise en place Vercel
+
+1. Importer le dépôt dans Vercel (framework détecté : Next.js ; commande de build `pnpm build` ; pnpm est lu dans `packageManager`).
+2. *Settings* > *Functions* > *Function Regions* : choisir **Paris (`cdg1`)**. (Équivalent : `"regions": ["cdg1"]` dans un `vercel.json`, non fourni pour garder le réglage dans le tableau de bord.)
+3. *Settings* > *Environment Variables* : renseigner chaque variable de [`.env.example`](../.env.example) **séparément pour Production et pour Preview (staging)** :
+
+| Variable | Staging | Production | Remarque |
+| --- | --- | --- | --- |
+| `APP_ENV` / `NEXT_PUBLIC_APP_ENV` | `staging` | `production` | |
+| `APP_URL` | URL du staging | URL de production | Liens des messages et notifications |
+| `DATABASE_URL` | pooler transaction du projet staging | pooler transaction du projet production | Port 6543 |
+| `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY` | projet staging | projet production | |
+| `SUPABASE_PHOTOS_BUCKET` | `photos` | `photos` | Bucket privé dans chaque projet |
+| `ANTHROPIC_API_KEY` | clé « staging » | clé « production » | Deux clés pour suivre les coûts séparément |
+| `META_*` | app/page de test | app/page réelle | Voir meta-lead-ads.md |
+| `RESEND_API_KEY`, `EMAIL_FROM` | | | Domaine authentifié (SPF, DKIM, DMARC) |
+| `EMAIL_REDIRECT_TO` | boîte de test | **vide** | |
+| `BREVO_API_KEY`, `SMS_SENDER` | | | |
+| `SMS_REDIRECT_TO` | numéro de test | **vide** | |
+| `TELEGRAM_BOT_TOKEN` | bot de staging | bot de production | |
+| `INNGEST_EVENT_KEY`, `INNGEST_SIGNING_KEY` | env. Inngest staging | env. Inngest production | Pas de `INNGEST_DEV` |
+| `SENTRY_DSN`, `NEXT_PUBLIC_SENTRY_DSN` | même projet Sentry | même projet Sentry | Distingués par `environment` |
+| `SENTRY_ORG`, `SENTRY_PROJECT`, `SENTRY_AUTH_TOKEN` | build | build | Envoi des source maps, jamais lus au runtime |
+| `TOKEN_SIGNING_SECRET`, `OPT_OUT_PEPPER` | aléatoires | aléatoires, **définitifs** | Changer le poivre invalide la liste d'opposition |
+
+4. `NEXT_PUBLIC_*` est figé **au moment du build** : après modification, relancer un déploiement.
+5. Après le premier déploiement de chaque environnement : `pnpm db:migrate` et `pnpm db:seed` avec la `DATABASE_URL` de cet environnement (depuis un poste de confiance, ou une étape de déploiement dédiée), puis `pnpm user:create-owner`.
+
+## 4. Inngest Cloud
+
+1. Créer l'application dans Inngest Cloud, puis l'intégration Vercel (ou synchroniser manuellement l'URL `https://<domaine>/api/inngest`).
+2. Récupérer *Event Key* et *Signing Key* de chaque environnement Inngest et les placer dans les variables Vercel correspondantes.
+3. Vérifier dans Inngest que les fonctions apparaissent après chaque déploiement (synchronisation).
+4. Les événements ne transportent que des identifiants (UUID de lead, identifiant Meta du lead) : aucune coordonnée ne transite par Inngest.
+
+## 5. Supabase en production
+
+- Région UE, **mot de passe de base fort** (gestionnaire de mots de passe), accès au tableau de bord limité au dirigeant avec double facteur sur le compte Supabase lui-même.
+- TOTP : activé par défaut ; ne pas le désactiver.
+- Bucket `photos` **privé**.
+- Plan gratuit : le projet est mis en pause après une période d'inactivité et **aucune sauvegarde automatique n'est fournie** (voir §6). Le plan Pro est recommandé dès les premiers clients réels.
+
+## 6. Sauvegardes quotidiennes
+
+Selon la documentation Supabase « Database Backups » : les projets **Pro, Team et Enterprise** sont sauvegardés automatiquement chaque jour (7 jours de rétention en Pro, 14 en Team) ; la restauration à un instant précis (PITR) est une option payante. Les projets **gratuits** ne sont pas sauvegardés : Supabase recommande d'exporter régulièrement les données avec `supabase db dump` et de garder des copies hors site.
+
+**Attention : les sauvegardes de la base ne contiennent pas les fichiers du Storage (photos).** Ils se sauvegardent à part.
+
+### Option A — plan Pro (recommandée en production)
+
+- Sauvegardes quotidiennes automatiques (7 jours).
+- En complément, un export logique hebdomadaire hors de Supabase (option B, à fréquence hebdomadaire) pour ne pas dépendre d'un seul fournisseur.
+
+### Option B — export quotidien automatisé (obligatoire en plan gratuit)
+
+Chaque nuit, depuis une machine de confiance ou une tâche planifiée :
+
+```bash
+# Connexion DIRECTE ou pooler en mode session (port 5432) : pas le pooler transaction.
+supabase db dump --db-url "$BACKUP_DATABASE_URL" -f schema.sql
+supabase db dump --db-url "$BACKUP_DATABASE_URL" --data-only -f data.sql
+# Chiffrer AVANT de stocker hors de Supabase (clé gardée hors du stockage) :
+tar czf - schema.sql data.sql | gpg --symmetric --cipher-algo AES256 -o "albatre-$(date +%F).tar.gz.gpg"
+```
+
+- Stockage : un espace situé dans l'UE, distinct du compte Supabase, avec rétention de 30 jours.
+- Photos : copie quotidienne du bucket `photos` (API Storage compatible S3, ex. `rclone sync`), chiffrée de la même façon.
+- Une tâche GitHub Actions planifiée peut exécuter ces commandes ; elle exigerait des secrets (`BACKUP_DATABASE_URL`, phrase de chiffrement) et produirait des fichiers de données clients : à mettre en place seulement après décision explicite du dirigeant sur le lieu de stockage. Elle n'est volontairement **pas** incluse dans le dépôt.
+- Ne jamais déposer un export non chiffré sur un poste ou un service tiers.
+
+## 7. Test de restauration trimestriel
+
+Une sauvegarde non testée n'est pas une sauvegarde. Chaque trimestre (janvier, avril, juillet, octobre) :
+
+1. Créer un projet Supabase **temporaire** dans l'UE (ou une base Postgres locale), jamais le staging.
+2. Restaurer la dernière sauvegarde :
+   - option A : *Database* > *Backups* > restaurer dans le projet temporaire (ou télécharger l'export si disponible) ;
+   - option B : déchiffrer l'export puis `psql "$RESTORE_URL" -f schema.sql && psql "$RESTORE_URL" -f data.sql`.
+3. Vérifier :
+   - `pnpm db:migrate` avec `DATABASE_URL` pointant sur la base restaurée : aucune migration à appliquer (le schéma est à jour) ;
+   - nombre de lignes de `leads`, `contacts`, `quotes`, `messages` cohérent avec la production à la date de la sauvegarde ;
+   - date du lead le plus récent = veille de la sauvegarde ;
+   - une photo restaurée s'ouvre.
+4. Noter dans un journal (date, sauvegarde utilisée, durée de restauration, écarts constatés, personne).
+5. **Supprimer** le projet temporaire et les fichiers déchiffrés.
+
+Objectif : restauration complète en moins d'une heure, perte de données maximale d'une journée.
+
+## 8. Vérifications après déploiement
+
+- `/connexion` : connexion du propriétaire avec TOTP.
+- `/confidentialite` : identité de la société correcte (réglage `societe`).
+- Webhook Meta : vérification `hub.challenge` réussie, puis un lead de test apparaît (voir meta-lead-ads.md).
+- Sentry : une erreur volontaire en staging apparaît dans l'environnement `staging`, sans email ni téléphone en clair.
+- Dans le projet Sentry : *Settings* > *Security & Privacy* : activer le « Data Scrubber » et « Prevent Storing of IP Addresses » (seconde ligne de défense, en plus du masquage du code).
+- Telegram : une notification de test ne contient que prénom, service, montant et lien.
