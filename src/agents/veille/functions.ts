@@ -72,12 +72,6 @@ export function createVeilleFunction(getDeps: () => RuntimeDeps = createRuntimeD
         captureError(error, { source: VEILLE_FUNCTION_ID });
       },
     },
-    async ({ step }) => {
-      const d = getDeps();
-      return handleDailyVeille({
-        step: toStepTools(step),
-        deps: { db: d.db, llm: d.llm, geocoder: d.geocoder, fetch: (url, init) => fetch(url, init), telegram: d.telegram, appUrl: d.appUrl, now: d.now, reportError: d.reportError },
-      });
-    },
+    async ({ step }) => handleDailyVeille({ step: toStepTools(step), deps: veilleDeps(getDeps()) }),
   );
 }

@@ -244,6 +244,25 @@ export const PubliciteSettingsSchema = z.object({
   ecritureMeta: z.boolean().default(false),
 });
 
+const NafEntrySchema = z.object({
+  /** Code NAF rév. 2 ou son début : « 47 », « 47.7 », « 47.73Z ». */
+  code: z
+    .string()
+    .trim()
+    .regex(/^\d{2}(\.?\d{1,2}[A-Za-z]?)?$/, "Code NAF : au moins 2 chiffres (ex. 47, 47.7, 47.73Z)"),
+  libelle: z.string().trim().min(1).max(80),
+});
+
+/** Agent 5 (veille B2B) : filtres par le code après lecture de l'annuaire des entreprises. */
+export const VeilleSettingsSchema = z.object({
+  /** Activités recherchées (préfixes NAF) : la note du code monte. */
+  nafCibles: z.array(NafEntrySchema).max(80),
+  /** Activités écartées d'office (concurrents, holdings, location immobilière…) ; l'emportent sur les cibles. */
+  nafExclus: z.array(NafEntrySchema).max(80),
+  /** Écarter les sociétés sans salarié. Non par défaut : une boutique sans salarié a aussi une vitrine. */
+  ecarterSansSalarie: z.boolean(),
+});
+
 export const SETTINGS_SCHEMAS = {
   societe: CompanySettingsSchema,
   agents: AgentsSettingsSchema,
@@ -256,6 +275,7 @@ export const SETTINGS_SCHEMAS = {
   numerotation: NumerotationSettingsSchema,
   interventions: InterventionsSettingsSchema,
   publicite: PubliciteSettingsSchema,
+  veille: VeilleSettingsSchema,
 } as const;
 
 export type SettingKey = keyof typeof SETTINGS_SCHEMAS;
@@ -392,5 +412,42 @@ export const SETTINGS_DEFAULTS: { [K in SettingKey]: SettingValue<K> } = {
     heureRapport: 7,
     pixelId: "",
     ecritureMeta: false,
+  },
+  // Points de départ pour le lavage de vitres (NAF rév. 2) ; à adapter dans Réglages > Veille.
+  veille: {
+    nafCibles: [
+      { code: "10.71", libelle: "Boulangeries et pâtisseries" },
+      { code: "47", libelle: "Commerce de détail (vitrines)" },
+      { code: "45.1", libelle: "Commerce automobile (showrooms)" },
+      { code: "55", libelle: "Hébergement" },
+      { code: "56", libelle: "Restauration" },
+      { code: "64.1", libelle: "Banques" },
+      { code: "66.22", libelle: "Agents et courtiers d'assurances" },
+      { code: "68.31", libelle: "Agences immobilières" },
+      { code: "68.32", libelle: "Syndics et administration de biens" },
+      { code: "69", libelle: "Avocats, notaires, comptables" },
+      { code: "71.1", libelle: "Architectes et bureaux d'études" },
+      { code: "75", libelle: "Vétérinaires" },
+      { code: "79", libelle: "Agences de voyages" },
+      { code: "85.53", libelle: "Auto-écoles" },
+      { code: "86.2", libelle: "Cabinets médicaux et dentaires" },
+      { code: "86.9", libelle: "Paramédical et laboratoires" },
+      { code: "87", libelle: "Établissements médico-sociaux" },
+      { code: "88.91", libelle: "Crèches" },
+      { code: "93.1", libelle: "Salles de sport" },
+      { code: "96.02", libelle: "Coiffure et instituts de beauté" },
+    ],
+    nafExclus: [
+      { code: "81.2", libelle: "Entreprises de nettoyage (concurrents)" },
+      { code: "47.8", libelle: "Commerce sur les marchés" },
+      { code: "47.9", libelle: "Vente à distance et hors magasin" },
+      { code: "64.2", libelle: "Holdings" },
+      { code: "70.1", libelle: "Sièges sociaux" },
+      { code: "68.2", libelle: "Location de biens immobiliers (SCI)" },
+      { code: "43", libelle: "Artisans du bâtiment" },
+      { code: "49", libelle: "Transport terrestre" },
+      { code: "62", libelle: "Informatique" },
+    ],
+    ecarterSansSalarie: false,
   },
 };

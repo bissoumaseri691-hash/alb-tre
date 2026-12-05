@@ -18,7 +18,10 @@ export const BODACC_RECORDS_URL = "https://bodacc-datadila.opendatasoft.com/api/
 export const BOAMP_RECORDS_URL = "https://boamp-datadila.opendatasoft.com/api/explore/v2.1/catalog/datasets/boamp/records";
 export const SOURCE_TIMEOUT_MS = 15_000;
 
-export type FetchLike = (url: string, init?: { signal?: AbortSignal; headers?: Record<string, string> }) => Promise<{ ok: boolean; status: number; json(): Promise<unknown> }>;
+export type FetchLike = (
+  url: string,
+  init?: { signal?: AbortSignal; headers?: Record<string, string> },
+) => Promise<{ ok: boolean; status: number; json(): Promise<unknown>; headers?: { get(name: string): string | null } }>;
 
 export class VeilleSourceError extends Error {
   constructor(source: string, message: string) {

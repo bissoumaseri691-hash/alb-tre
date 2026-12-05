@@ -1,0 +1,42 @@
+import { ActionForm } from "@/components/ui/action-form";
+import { Card } from "@/components/ui/page";
+import type { SettingValue } from "@/lib/settings";
+import { saveVeilleAction } from "./actions";
+
+const lines = (entries: ReadonlyArray<{ code: string; libelle: string }>) => entries.map((e) => `${e.code} ${e.libelle}`).join("\n");
+
+/** Réglages > « Veille B2B » : filtres de l'agent 5 après lecture de l'annuaire des entreprises. */
+export function VeilleTab({ veille }: { veille: SettingValue<"veille"> }) {
+  return (
+    <div className="flex flex-col gap-6">
+      <Card
+        title="Activités des sociétés"
+        description="L'agent 5 lit l'activité de chaque société (code NAF) dans l'annuaire des entreprises. Une activité recherchée monte dans la note ; une activité exclue n'est jamais proposée. Un code peut être le début d'un code : « 47 » couvre tout le commerce de détail, « 47.73Z » seulement les pharmacies."
+      >
+        <ActionForm action={saveVeilleAction} submitLabel="Enregistrer">
+          <div className="grid gap-4 md:grid-cols-2">
+            <label className="flex flex-col gap-1 text-sm">
+              <span>Activités recherchées (une par ligne : code puis libellé)</span>
+              <textarea name="nafCibles" className="control font-mono" rows={14} defaultValue={lines(veille.nafCibles)} placeholder="47 Commerce de détail" />
+            </label>
+            <label className="flex flex-col gap-1 text-sm">
+              <span>Activités exclues (l&apos;emportent sur les recherchées)</span>
+              <textarea name="nafExclus" className="control font-mono" rows={14} defaultValue={lines(veille.nafExclus)} placeholder="81.2 Entreprises de nettoyage" />
+            </label>
+          </div>
+          <label className="mt-4 flex items-start gap-2 text-sm">
+            <input type="checkbox" name="ecarterSansSalarie" defaultChecked={veille.ecarterSansSalarie} className="mt-1" />
+            <span>Écarter les sociétés sans salarié (une boutique tenue seule a pourtant une vitrine : laissez décoché en cas de doute).</span>
+          </label>
+          <p className="field-hint mt-3">
+            Toujours écartées, quels que soient ces réglages : les sociétés qui se sont opposées à la prospection commerciale (registre national des entreprises), les sociétés cessées et les entrepreneurs individuels. Liste des codes :{" "}
+            <a href="https://www.insee.fr/fr/information/2406147" target="_blank" rel="noopener noreferrer" className="underline underline-offset-4">
+              nomenclature NAF de l&apos;INSEE
+            </a>
+            .
+          </p>
+        </ActionForm>
+      </Card>
+    </div>
+  );
+}

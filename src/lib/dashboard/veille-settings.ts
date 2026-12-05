@@ -1,0 +1,57 @@
+import "server-only";
+/**
+ * Réglages > « Veille B2B » (agent 5) : activités recherchées et exclues (codes NAF), sociétés
+ * sans salarié écartées ou non. Propriétaire uniquement (`settings:edit`), revérifié ici.
+ */
+import type { Db } from "@/db/types";
+import { can } from "@/lib/auth/roles";
+import { updateSetting, type SettingValue } from "@/lib/settings";
+import { actionError, actionOk, type ActionResult } from "./context";
+import { FORBIDDEN, formObject, type Actor } from "./settings";
+
+type NafEntry = SettingValue<"veille">["nafCibles"][number];
+
+/** Une ligne : « 47.73Z Pharmacies », « 47 — Commerce », « 4773Z : Pharmacies ». */
+const LINE_RE = /^(\d{2}(?:\.?\d{1,2}[A-Za-z]?)?)\s*(?:[—–:-]\s*)?(\S.*)$/;
+export const MAX_NAF_LINES = 80;
+
+/** Lignes lisibles (code en majuscules, libellé coupé à 80 caractères) et lignes refusées. */
+export function parseNafLines(text: string): { entries: NafEntry[]; invalid: string[] } {
+  const entries: NafEntry[] = [];
+  const invalid: string[] = [];
+  const seen = new Set<string>();
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line) continue;
+    const m = LINE_RE.exec(line);
+    if (!m) {
+      invalid.push(line.slice(0, 40));
+      continue;
+    }
+    const code = m[1].toUpperCase();
+    if (seen.has(code.replace(".", ""))) continue;
+    seen.add(code.replace(".", ""));
+    entries.push({ code, libelle: m[2].trim().slice(0, 80) });
+  }
+  return { entries, invalid };
+}
+
+export async function saveVeilleSettings(db: Db, actor: Actor, form: FormData): Promise<ActionResult> {
+  if (!can(actor, "settings:edit")) return actionError(FORBIDDEN);
+  const values = formObject(form);
+  const cibles = parseNafLines(String(values.nafCibles ?? ""));
+  const exclus = parseNafLines(String(values.nafExclus ?? ""));
+  if (cibles.invalid.length > 0) {
+    return actionError(`Ligne illisible dans les activités recherchées : « ${cibles.invalid[0]} ». Écrivez le code puis le libellé, ex. « 47.73Z Pharmacies ».`, { nafCibles: "Code NAF puis libellé." });
+  }
+  if (exclus.invalid.length > 0) {
+    return actionError(`Ligne illisible dans les activités exclues : « ${exclus.invalid[0]} ». Écrivez le code puis le libellé, ex. « 81.2 Nettoyage ».`, { nafExclus: "Code NAF puis libellé." });
+  }
+  if (cibles.entries.length > MAX_NAF_LINES || exclus.entries.length > MAX_NAF_LINES) return actionError(`${MAX_NAF_LINES} lignes au plus par liste.`);
+  await updateSetting(db, "veille", actor.id, () => ({
+    nafCibles: cibles.entries,
+    nafExclus: exclus.entries,
+    ecarterSansSalarie: values.ecarterSansSalarie === "on",
+  }));
+  return actionOk("Réglages de la veille enregistrés : ils s'appliquent dès la prochaine collecte.");
+}

@@ -54,6 +54,7 @@ import { loadPricingConfig, loadTravelFees, loadWindowGrid } from "@/lib/pricing
 import { GridTab } from "./grid-tab";
 import { SiteTab } from "./site-tab";
 import { AdsTab } from "./ads-tab";
+import { VeilleTab } from "./veille-tab";
 import { isMetaAdsConfigured } from "@/lib/meta/ads";
 import { isMetaCapiConfigured } from "@/lib/meta/capi";
 
@@ -133,6 +134,8 @@ export default async function ReglagesPage({ searchParams }: Props) {
     content = <SiteTab offered={collecte.prestationsProposees} site={site} checklist={interventions.checklist} />;
   } else if (tab === "publicite") {
     content = <AdsTab pub={await loadSettingsValue(db, "publicite")} tokenConfigured={isMetaAdsConfigured()} capiConfigured={isMetaCapiConfigured()} />;
+  } else if (tab === "veille") {
+    content = <VeilleTab veille={await loadSettingsValue(db, "veille")} />;
   } else {
     content = <EmptyState icon={<IconSliders />} title="Bientôt disponible" description={COMING[tab]} />;
   }

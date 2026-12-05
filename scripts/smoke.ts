@@ -177,6 +177,7 @@ async function ownerChecks(base: string, seeded: DemoSeedResult, remote: Db) {
   await check(base, "propriétaire", "/indicateurs/ecarts?mois=2099-01", { status: 200, contains: ["Écarts de prix"] });
   await check(base, "propriétaire", "/publicite", { status: 200, contains: ["Publicité Meta", "Agent 4 pas encore en service", "Par pub", "Alertes et rapports", "Étapes renvoyées à Meta (30 jours)", "Décisions et suite chez Meta"] });
   await check(base, "propriétaire", "/reglages?onglet=publicite", { status: 200, contains: ["Compte publicitaire", "Plafond de budget par jour", "Pixel pour les étapes du CRM", "Appliquer mes décisions chez Meta"] });
+  await check(base, "propriétaire", "/reglages?onglet=veille", { status: 200, contains: ["Activités recherchées", "81.2 Entreprises de nettoyage (concurrents)", "opposées à la prospection commerciale"] });
   await check(base, "propriétaire", "/agents", { status: 200, absent: ["pas encore construit"] });
   await check(base, "propriétaire", "/interventions", { status: 200, contains: ["Interventions", "Planning, check-list et photos"] });
   await check(base, "propriétaire", "/contacts", {

@@ -7,7 +7,7 @@ import { getDb } from "@/db";
 import { requirePermission } from "@/lib/dashboard/context";
 import { formatDateTime } from "@/lib/dashboard/format";
 import { listProspects } from "@/lib/dashboard/veille";
-import { callProspectAction, dismissProspectAction } from "./actions";
+import { callProspectAction, dismissProspectAction, enrichProspectAction } from "./actions";
 
 export const metadata: Metadata = { title: "Veille B2B" };
 
@@ -25,7 +25,7 @@ export default async function VeillePage() {
     <div className="page-container" data-size="narrow">
       <PageHeader
         title="Veille B2B"
-        description="Chaque matin, l'agent 5 lit le BOAMP (marchés publics de nettoyage) et le BODACC (sociétés créées dans la zone) ; chaque mois, le registre des copropriétés (syndics professionnels de la zone). Il les note et vous les présente, sans jamais contacter personne : à vous de décider."
+        description="Chaque matin, l'agent 5 lit le BOAMP (marchés publics de nettoyage) et le BODACC (sociétés créées dans la zone) ; chaque mois, le registre des copropriétés (syndics professionnels de la zone). Il complète les sociétés par l'annuaire des entreprises (activité, effectif), écarte celles qui refusent la prospection, les note et vous les présente, sans jamais contacter personne : à vous de décider."
       />
       {prospects.length === 0 ? (
         <EmptyState icon={<IconSearch />} title="Aucun prospect en attente" description="Les prochains arriveront demain matin, si l'agent 5 est allumé (écran Agents)." />
@@ -43,6 +43,12 @@ export default async function VeillePage() {
                 <div className="flex flex-col gap-2 text-sm">
                   {p.summary ? <p className="[overflow-wrap:anywhere]">{p.summary}</p> : null}
                   {p.reason ? <p className="text-muted-foreground">Avis de l&apos;IA : {p.reason}</p> : null}
+                  {p.company ? (
+                    <p className="flex flex-wrap items-center gap-2 text-muted-foreground">
+                      {p.company.cible ? <Badge tone="success">Activité ciblée</Badge> : null}
+                      <span>{[p.company.nafLibelle ? `${p.company.nafLibelle} (${p.company.naf})` : p.company.naf ? `Code NAF ${p.company.naf}` : null, p.company.effectif, p.company.categorie].filter(Boolean).join(" · ")}</span>
+                    </p>
+                  ) : null}
                   <p className="flex flex-wrap gap-3 text-muted-foreground">
                     {p.windows ? <Badge tone="info">Vitres mentionnées</Badge> : null}
                     {p.deadline ? <span>Réponse avant le {formatDateTime(new Date(p.deadline))}</span> : null}
@@ -51,7 +57,18 @@ export default async function VeillePage() {
                         Voir l&apos;annonce officielle
                       </a>
                     ) : null}
+                    {p.annuaireUrl ? (
+                      <a href={p.annuaireUrl} target="_blank" rel="noopener noreferrer" className="underline underline-offset-4">
+                        Fiche dans l&apos;annuaire des entreprises
+                      </a>
+                    ) : null}
                   </p>
+                  {p.siren && !p.company ? (
+                    <ActionForm action={enrichProspectAction} submitLabel="Vérifier dans l'annuaire" submitVariant="secondary">
+                      <input type="hidden" name="leadId" value={p.id} />
+                      <p className="text-xs text-muted-foreground">Activité et effectif ; écarté d&apos;office s&apos;il s&apos;est opposé à la prospection commerciale.</p>
+                    </ActionForm>
+                  ) : null}
                   <div className="mt-2 grid gap-3 sm:grid-cols-[auto_1fr]">
                     <ActionForm action={callProspectAction} submitLabel="À appeler" submitVariant="primary">
                       <input type="hidden" name="leadId" value={p.id} />

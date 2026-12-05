@@ -17,6 +17,7 @@ import {
 import { saveDevisSettings, saveNumberingSettings, saveTravelFees, saveWindowGridSettings } from "@/lib/dashboard/pricing-settings";
 import { saveChecklistSettings, saveOfferedServices, saveSiteSettings } from "@/lib/dashboard/site-settings";
 import { saveAdsSettings } from "@/lib/dashboard/ads-settings";
+import { saveVeilleSettings } from "@/lib/dashboard/veille-settings";
 import { saveUser } from "@/lib/dashboard/users";
 import { createGeoplateformeGeocoder } from "@/lib/geo";
 
@@ -179,6 +180,18 @@ export async function saveChecklistAction(_prev: ActionState, form: FormData): P
   return runAction("reglages.checklist", async () => {
     const result = await saveChecklistSettings(getDb(), user, form);
     if (result.ok) revalidatePath("/reglages");
+    return result;
+  });
+}
+
+export async function saveVeilleAction(_prev: ActionState, form: FormData): Promise<ActionResult> {
+  const user = await requirePermission("settings:edit");
+  return runAction("reglages.veille", async () => {
+    const result = await saveVeilleSettings(getDb(), user, form);
+    if (result.ok) {
+      revalidatePath("/reglages");
+      revalidatePath("/veille");
+    }
     return result;
   });
 }

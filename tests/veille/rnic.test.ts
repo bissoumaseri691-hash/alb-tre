@@ -41,7 +41,17 @@ const ROWS_BY_COMMUNE: Record<string, RnicRow[]> = {
   "77285": [row({ commune: "77285", nom_d_usage_de_la_copropriete: "SDC DU PARC", nombre_total_de_lots: 24 })],
 };
 
+/** Annuaire des entreprises simulé : Montesquieu lisible, 4C Immobilier opposé à la prospection. */
+const ANNUAIRE: Record<string, Record<string, unknown>> = {
+  "788739191": { siren: "788739191", activite_principale: "68.32A", tranche_effectif_salarie: "11", categorie_entreprise: "PME", etat_administratif: "A", nature_juridique: "5499", opposition_diffusion_commerciale: false },
+  "492973599": { siren: "492973599", activite_principale: "68.32A", etat_administratif: "A", nature_juridique: "5710", opposition_diffusion_commerciale: true },
+};
+
 const fakeFetch: FetchLike = async (url) => {
+  if (url.startsWith("https://recherche-entreprises.api.gouv.fr/")) {
+    const fiche = ANNUAIRE[new URL(url).searchParams.get("q") ?? ""];
+    return { ok: true, status: 200, json: async () => ({ results: fiche ? [fiche] : [] }) };
+  }
   if (url.startsWith("https://www.data.gouv.fr/api/1/datasets/")) {
     return { ok: true, status: 200, json: async () => ({ resources: [{ id: RESOURCE, title: "Registre T3 2025 - nouveau format", format: "csv", last_modified: "2026-01-05" }] }) };
   }
@@ -61,6 +71,7 @@ function deps(): VeilleDeps {
     telegram: createFakeTelegramClient(),
     appUrl: "https://app.exemple.fr",
     now: () => new Date("2026-12-01T06:00:00Z"),
+    sleep: async () => {},
   };
 }
 
@@ -88,16 +99,18 @@ describe("syndics de copropriétés", () => {
     expect(syndics[0].buildings[0]).toEqual({ name: "SDC LES LYS", address: "30 r de dammarie 77000 Melun" });
   });
 
-  it("collecte : un prospect par syndic (segment copropriété), sans doublon au rejeu, puis noté", async () => {
+  it("collecte : un prospect par syndic (segment copropriété), sauf opposé à la prospection, sans doublon au rejeu, puis noté", async () => {
     expect(await zoneCitycodes(t.db)).toEqual(["77285", "77288"]);
     const first = await collectSyndics(deps());
-    expect(first).toMatchObject({ status: "ok", sources: { rnic: 2 } });
+    expect(first).toMatchObject({ status: "ok", sources: { rnic: 1, annuaire: { enrichies: 1, ecartees: 1, inconnues: 0, panne: null } } });
     const stored = await t.db.select({ lead: leads, contact: contacts }).from(leads).innerJoin(contacts, eq(contacts.id, leads.contactId)).where(eq(leads.source, "veille_rnic"));
-    expect(stored).toHaveLength(2);
+    // 4C Immobilier s'est opposé à la prospection commerciale : jamais retenu.
+    expect(stored.map((s) => s.contact.companyName)).toEqual(["CABINET MONTESQUIEU ASSET MANAGEMENT"]);
     const montesquieu = stored.find((s) => s.contact.companyName === "CABINET MONTESQUIEU ASSET MANAGEMENT")!;
     expect(montesquieu.lead).toMatchObject({ status: "nouveau", segment: "copropriete", service: "vitres_copropriete", score: 50, sourceRef: "rnic:788739191" });
     expect(montesquieu.lead.customerMessage).toContain("Syndic de 3 copropriété(s) dans votre zone (80 lots)");
     expect(montesquieu.contact).toMatchObject({ type: "pro", siret: "788739191", firstName: null, email: null });
+    expect((montesquieu.lead.rawPayload as { veille: { entreprise: unknown } }).veille.entreprise).toMatchObject({ naf: "68.32A", nafLibelle: "Syndics et administration de biens", effectifLibelle: "10 à 19 salariés" });
     expect((await collectSyndics(deps())).newLeadIds).toEqual([]);
 
     expect(await scoreProspect(deps(), montesquieu.lead.id)).toEqual({ status: "ok" });

@@ -16,6 +16,7 @@ export const SETTINGS_TABS = [
   { key: "grille", label: "Grille tarifaire" },
   { key: "site", label: "Site et prestations" },
   { key: "publicite", label: "Publicité" },
+  { key: "veille", label: "Veille B2B" },
 ] as const;
 
 export type SettingsTab = (typeof SETTINGS_TABS)[number]["key"];
