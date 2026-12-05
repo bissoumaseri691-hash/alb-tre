@@ -1226,6 +1226,26 @@
     text-decoration: underline;
   }
 
+  /* Bandeau de consentement (pixel Meta) : en bas, non bloquant, Refuser aussi visible qu'Accepter. */
+  .site-consent {
+    position: fixed;
+    inset: auto 0 0 0;
+    z-index: 50;
+    padding: 1rem 0;
+    background: #ffffff;
+    color: #1c2b3a;
+    border-top: 1px solid #e5ded2;
+    box-shadow: 0 -6px 24px rgb(28 43 58 / 0.12);
+  }
+
+  button.site-footer-link {
+    cursor: pointer;
+    background: none;
+    border: 0;
+    padding: 0;
+    font: inherit;
+  }
+
   /* Formulaire de devis en étapes : progression, tuiles de lieu, choix en pastilles, compteurs. */
   .site-progress {
     display: grid;

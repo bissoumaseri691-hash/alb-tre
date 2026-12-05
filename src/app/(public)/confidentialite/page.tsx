@@ -223,11 +223,17 @@ export default async function ConfidentialitePage() {
 
       <Section id="cookies" title="9. Cookies et traceurs">
         <p>
-          Ce site n&apos;utilise que des cookies strictement nécessaires à son fonctionnement (par exemple la
-          session de connexion de l&apos;équipe), qui ne requièrent pas de consentement. Aucun traceur
-          publicitaire (pixel Meta ou autre) n&apos;est déposé avant votre accord explicite. Si nous en ajoutons,
-          un bandeau vous permettra d&apos;accepter ou de refuser aussi simplement, et de changer d&apos;avis à
-          tout moment.
+          Ce site utilise des cookies strictement nécessaires à son fonctionnement (par exemple la session de
+          connexion de l&apos;équipe, ou le cookie qui mémorise votre choix ci-dessous), qui ne requièrent pas de
+          consentement.
+        </p>
+        <p>
+          Mesure de nos publicités : si nous utilisons le pixel de Meta (Facebook, Instagram), un bandeau vous le
+          demande d&apos;abord. Tant que vous n&apos;avez pas accepté, le pixel n&apos;est pas chargé du tout ; le refus
+          est aussi simple que l&apos;accord. Si vous acceptez, Meta reçoit les pages vues et l&apos;envoi d&apos;une demande
+          de devis, et dépose ses propres cookies (durée fixée par Meta, voir sa politique). Votre choix est gardé
+          6 mois, puis redemandé. Le lien « Cookies » en bas de chaque page permet de changer d&apos;avis : retirer
+          votre accord efface les cookies de Meta de ce site.
         </p>
       </Section>
 

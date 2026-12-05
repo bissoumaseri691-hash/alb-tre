@@ -107,7 +107,7 @@ describe("rendu des pages publiques", () => {
     expect(html).toContain("« Assistant automatique de Nettoyage Test »");
     expect(html).toContain("3 ans à compter du dernier contact");
     expect(html).toContain("CNIL");
-    expect(html).toContain("Aucun traceur");
+    expect(html).toContain("Tant que vous n&#x27;avez pas accepté, le pixel n&#x27;est pas chargé du tout");
     for (const s of SUBPROCESSORS) expect(html).toContain(s.name);
     expect(html).not.toContain("Informations encore à renseigner");
   });

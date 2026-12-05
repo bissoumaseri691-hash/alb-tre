@@ -7,6 +7,7 @@ import { getActiveServiceArea } from "@/lib/geo";
 import { captureError } from "@/lib/observability";
 import { getSetting, SETTINGS_DEFAULTS, type SettingValue } from "@/lib/settings";
 import type { ServiceKey } from "@/lib/domain";
+import { validPixelId } from "./consent";
 import { buildSiteIdentity, type SiteIdentity, type SiteZone } from "./identity";
 
 export type SiteContext = {
@@ -19,6 +20,8 @@ export type SiteContext = {
   indexable: boolean;
   /** Présentation de la zone (réglage `site`) : secteurs et communes mises en avant. */
   site: SettingValue<"site">;
+  /** Pixel Meta (Réglages > Publicité) ; null : aucun traceur, aucun bandeau. */
+  pixelId: string | null;
 };
 
 /** Adresse publique du site, sans barre finale. */
@@ -48,9 +51,9 @@ export const loadSiteContext = cache(async (): Promise<SiteContext> => {
     captureError(err, { source: "site", etape: "connexion-base" });
     const site = structuredClone(SETTINGS_DEFAULTS.site);
     const identity = buildSiteIdentity(structuredClone(SETTINGS_DEFAULTS.societe), null, site);
-    return { identity, offered: [...SETTINGS_DEFAULTS.collecte.prestationsProposees], siteUrl: siteUrl(), indexable: false, site };
+    return { identity, offered: [...SETTINGS_DEFAULTS.collecte.prestationsProposees], siteUrl: siteUrl(), indexable: false, site, pixelId: null };
   }
-  const [societe, zone, offered, site] = await Promise.all([
+  const [societe, zone, offered, site, pixelId] = await Promise.all([
     getSetting(db, "societe").catch((err: unknown) => {
       captureError(err, { source: "site", etape: "lecture-societe" });
       return structuredClone(SETTINGS_DEFAULTS.societe);
@@ -78,7 +81,13 @@ export const loadSiteContext = cache(async (): Promise<SiteContext> => {
       captureError(err, { source: "site", etape: "lecture-secteurs" });
       return structuredClone(SETTINGS_DEFAULTS.site);
     }),
+    getSetting(db, "publicite")
+      .then((p) => validPixelId(p.pixelId))
+      .catch((err: unknown) => {
+        captureError(err, { source: "site", etape: "lecture-pixel" });
+        return null;
+      }),
   ]);
   const identity = buildSiteIdentity(societe, zone, site);
-  return { identity, offered, siteUrl: siteUrl(), indexable: isIndexableEnvironment() && !identity.placeholderName, site };
+  return { identity, offered, siteUrl: siteUrl(), indexable: isIndexableEnvironment() && !identity.placeholderName, site, pixelId };
 });

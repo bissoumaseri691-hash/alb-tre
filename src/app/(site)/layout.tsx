@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import { AdConsent } from "@/components/site/ad-consent";
 import { SiteFooter, SiteHeader } from "@/components/site/chrome";
 import { siteFontClasses } from "@/components/site/fonts";
 import { LandingMemo } from "@/components/site/origin-fields";
@@ -18,7 +19,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function SiteLayout({ children }: { children: ReactNode }) {
-  const { identity, offered, site } = await loadSiteContext();
+  const { identity, offered, site, pixelId } = await loadSiteContext();
   // Pages de communes : seulement tant qu'une prestation de vitres est proposée.
   const communes = offeredWindowPlaces(offered).length > 0 ? publishedCommunes(site) : [];
   return (
@@ -31,7 +32,8 @@ export default async function SiteLayout({ children }: { children: ReactNode }) 
       <main id="contenu" className="flex-1">
         {children}
       </main>
-      <SiteFooter identity={identity} offered={offered} servicePages={offeredServicePages(offered)} communes={communes} />
+      <SiteFooter identity={identity} offered={offered} servicePages={offeredServicePages(offered)} communes={communes} cookieSettings={pixelId !== null} />
+      {pixelId ? <AdConsent pixelId={pixelId} /> : null}
     </div>
   );
 }

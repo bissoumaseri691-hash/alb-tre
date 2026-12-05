@@ -8,6 +8,7 @@ import type { ServicePage } from "@/content/services";
 import { SITE_TAGLINE, THEME_COPY, siteTheme, visibleGroups } from "@/content/site";
 import { ZONE_PATH, communePath } from "@/lib/site/communes";
 import type { SiteIdentity } from "@/lib/site/identity";
+import { CookieSettingsLink } from "./ad-consent";
 import { Logo } from "./logo";
 
 function PhoneIcon({ className }: { className?: string }) {
@@ -63,7 +64,10 @@ export function SiteFooter({
   offered,
   servicePages,
   communes,
+  cookieSettings = false,
 }: {
+  /** Lien « Cookies » (rouvre le bandeau) : seulement quand un pixel est réglé. */
+  cookieSettings?: boolean;
   identity: SiteIdentity;
   offered: readonly string[];
   /** Pages de prestations publiées (liens directs), sinon les groupes de l'accueil. */
@@ -177,6 +181,11 @@ export function SiteFooter({
                   Confidentialité
                 </Link>
               </li>
+              {cookieSettings ? (
+                <li>
+                  <CookieSettingsLink />
+                </li>
+              ) : null}
               <li>
                 <Link href="/connexion" className="site-footer-link" rel="nofollow">
                   Espace équipe

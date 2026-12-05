@@ -62,7 +62,12 @@ aucun pourcentage, aucune promesse invérifiable : contrôlé par le code). Vali
 c'est vous qui appliquez dans le Gestionnaire de publicités. Visuels : seulement de vraies photos avant/après
 d'interventions dont le client a donné son accord.
 
+## Pixel du site et bandeau cookies (4e)
+
+Dès qu'un identifiant de pixel est saisi dans Réglages > Publicité, le site affiche un bandeau de consentement.
+Sans accord, le script de Meta n'est pas chargé ; avec accord : « PageView » sur chaque page et « Lead » après
+l'envoi d'une demande. Le visiteur peut changer d'avis par le lien « Cookies » en bas de page.
+
 ## Pas encore fait (suite de la phase 4)
 
 - 4d : création des pubs en pause après validation, activation par un clic.
-- 4e : bandeau cookies et pixel Meta chargé seulement après accord.
