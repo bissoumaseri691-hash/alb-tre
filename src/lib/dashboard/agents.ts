@@ -36,8 +36,11 @@ export const AGENT_PHASES: Record<AgentKey, number> = {
   veille: 5,
 };
 
-/** Phase en cours de construction. */
-export const CURRENT_PHASE = 1;
+/**
+ * Dernière phase dont l'agent est construit : les cinq agents existent (5 décembre 2026 ; agent 4
+ * en lecture seule pour l'instant : résultats, rapport et alertes).
+ */
+export const CURRENT_PHASE = 5;
 
 // ---------------------------------------------------------------------------
 // Lecture

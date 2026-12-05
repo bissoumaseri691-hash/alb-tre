@@ -164,7 +164,7 @@ async function ownerChecks(base: string, seeded: DemoSeedResult, remote: Db) {
   await check(base, "propriétaire", "/leads/pas-un-identifiant", { status: 404 });
   await check(base, "propriétaire", "/agents", {
     status: 200,
-    contains: ["Mode simulation global", "Coût IA du mois", "Agent 1 — Collecte et qualification", "Phase 5 : pas encore construit", "Géoplateforme indisponible", 'data-tone="danger"'],
+    contains: ["Mode simulation global", "Coût IA du mois", "Agent 1 — Collecte et qualification", "Géoplateforme indisponible", 'data-tone="danger"'],
   });
   await check(base, "propriétaire", "/indicateurs", {
     status: 200,
@@ -175,6 +175,9 @@ async function ownerChecks(base: string, seeded: DemoSeedResult, remote: Db) {
   await check(base, "propriétaire", "/indicateurs", { status: 200, contains: ["Avec un devis validé", "Chiffre d&#x27;affaires signé (HT)", "Écarts de prix et motifs de perte du mois"] });
   await check(base, "propriétaire", "/indicateurs/ecarts", { status: 200, contains: ["Écarts de prix", "Propositions pour la grille", "Devis validés", "Motifs de perte"] });
   await check(base, "propriétaire", "/indicateurs/ecarts?mois=2099-01", { status: 200, contains: ["Écarts de prix"] });
+  await check(base, "propriétaire", "/publicite", { status: 200, contains: ["Publicité Meta", "Agent 4 pas encore en service", "Par pub", "Alertes et rapports"] });
+  await check(base, "propriétaire", "/reglages?onglet=publicite", { status: 200, contains: ["Compte publicitaire", "Plafond de budget par jour"] });
+  await check(base, "propriétaire", "/agents", { status: 200, absent: ["pas encore construit"] });
   await check(base, "propriétaire", "/interventions", { status: 200, contains: ["Interventions", "Planning, check-list et photos"] });
   await check(base, "propriétaire", "/contacts", {
     status: 200,
@@ -319,7 +322,7 @@ async function employeeChecks(base: string, seeded: DemoSeedResult) {
   await check(base, "employé", `/leads/${L.lea}`, { status: 200, contains: ["Léa Garnier"], absent: ["Données personnelles", "Supprimer le contact"] });
   await check(base, "employé", `/leads/${L.lea}/export`, { status: 307, location: "/pipeline" });
   await check(base, "employé", `/leads/${L.hugo}`, { status: 404 });
-  for (const page of ["/a-valider", "/agents", "/reglages", "/reglages/recapitulatif", "/indicateurs", "/indicateurs/ecarts"]) {
+  for (const page of ["/a-valider", "/agents", "/reglages", "/reglages/recapitulatif", "/indicateurs", "/indicateurs/ecarts", "/publicite"]) {
     await check(base, "employé", page, { status: 307, location: "/pipeline" });
   }
   await check(base, "employé", "/interventions", { status: 200 });

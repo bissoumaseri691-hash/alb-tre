@@ -1,5 +1,6 @@
 import { createCollecteFunctions } from "@/agents/collecte/functions";
 import { createDevisFunctions } from "@/agents/devis/functions";
+import { createPubMonitorFunction } from "@/agents/pub/functions";
 import { createRelancesFunction, createReviewsFunction } from "@/agents/relances/functions";
 import { createCoprosFunction, createVeilleFunction } from "@/agents/veille/functions";
 import { createCallbackFunction } from "./callback";
@@ -24,4 +25,5 @@ export const functions = [
   createCallbackFunction(),
   createRgpdPurgeFunction(),
   createPriceGapsFunction(),
+  createPubMonitorFunction(),
 ];

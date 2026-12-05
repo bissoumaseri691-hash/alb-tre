@@ -95,7 +95,7 @@ describe("valeurs de départ (scripts/seed.ts)", () => {
   it("insère réglages, zone et modèles, et reste idempotent", async () => {
     await seedAll(db);
     const first = await countRows(db);
-    expect(first).toEqual({ settings: 10, zones: 1, templates: 19 });
+    expect(first).toEqual({ settings: 11, zones: 1, templates: 19 });
 
     await seedAll(db);
     expect(await countRows(db)).toEqual(first);

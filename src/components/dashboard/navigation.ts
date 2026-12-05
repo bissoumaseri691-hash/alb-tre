@@ -4,7 +4,7 @@
  */
 import type { Permission } from "@/lib/auth/roles";
 
-export type NavIcon = "inbox" | "columns" | "calendar" | "users" | "chart" | "cpu" | "sliders" | "search";
+export type NavIcon = "inbox" | "columns" | "calendar" | "users" | "chart" | "cpu" | "sliders" | "search" | "megaphone";
 
 export type NavItem = {
   href: string;
@@ -27,6 +27,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { href: "/interventions", label: "Interventions", icon: "calendar" },
   { href: "/contacts", label: "Contacts", icon: "users" },
   { href: "/veille", label: "Veille B2B", icon: "search", permission: "leads:view_all" },
+  { href: "/publicite", label: "Publicité", icon: "megaphone", permission: "ads:decide" },
   { href: "/indicateurs", label: "Indicateurs", icon: "chart", permission: "leads:view_all" },
   { href: "/agents", label: "Agents", icon: "cpu", permission: "agents:toggle" },
   { href: "/reglages", label: "Réglages", icon: "sliders", permission: "settings:edit" },

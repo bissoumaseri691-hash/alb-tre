@@ -36,6 +36,8 @@ const EnvSchema = z.object({
   META_WEBHOOK_VERIFY_TOKEN: z.string().optional(),
   META_PAGE_ACCESS_TOKEN: z.string().optional(),
   META_GRAPH_VERSION: z.string().optional(),
+  /** Jeton d'utilisateur système Meta (permission ads_read) : lecture des résultats publicitaires (agent 4). */
+  META_ADS_ACCESS_TOKEN: z.string().optional(),
 
   // Emails / SMS
   RESEND_API_KEY: z.string().optional(),

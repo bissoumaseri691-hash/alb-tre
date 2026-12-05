@@ -1,6 +1,6 @@
 import "server-only";
 import { and, gte, lt, sql, type SQL } from "drizzle-orm";
-import { leads } from "@/db/schema";
+import { adSnapshots, leads } from "@/db/schema";
 import type { DbOrTx } from "@/db/types";
 import { wallClockInTimeZone, zonedMidnightToUtc } from "@/lib/ai/month";
 import { LEAD_SOURCES, REJECTION_REASONS, type LeadSource, type RejectionReason } from "@/lib/domain";
@@ -284,4 +284,26 @@ export function formatMonthKey(month: string): string {
   const match = /^(\d{4})-(\d{2})$/.exec(month);
   if (!match) return month;
   return MONTH_FORMAT.format(new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, 15)));
+}
+
+/**
+ * Dépense publicitaire Meta par mois (« AAAA-MM »), d'après `ad_snapshots` (dates déjà locales).
+ * Le coût par signé d'un mois = dépense du mois / demandes Meta de ce mois signées.
+ */
+export async function loadAdSpendByMonth(db: DbOrTx, months: readonly string[]): Promise<Record<string, number>> {
+  if (months.length === 0) return {};
+  const sorted = [...months].sort();
+  const rows = await db
+    .select({ month: sql<string>`substr(${adSnapshots.date}::text, 1, 7)`, spend: sql<number>`sum(${adSnapshots.spendCents})` })
+    .from(adSnapshots)
+    .where(and(gte(adSnapshots.date, `${sorted[0]}-01`), lt(adSnapshots.date, nextMonthStart(sorted[sorted.length - 1]))))
+    .groupBy(sql`1`);
+  const out: Record<string, number> = Object.fromEntries(months.map((m) => [m, 0]));
+  for (const r of rows) if (r.month in out) out[r.month] = num(r.spend);
+  return out;
+}
+
+function nextMonthStart(month: string): string {
+  const [y, m] = month.split("-").map(Number);
+  return m === 12 ? `${y + 1}-01-01` : `${y}-${pad2(m + 1)}-01`;
 }

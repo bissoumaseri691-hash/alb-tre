@@ -8,6 +8,7 @@ import { getDashboardContext, requirePermission } from "@/lib/dashboard/context"
 import { EMPTY_VALUE, LEAD_SOURCE_LABELS, formatDuration, formatEuros, formatNumber, formatPercent } from "@/lib/dashboard/format";
 import {
   formatMonthKey,
+  loadAdSpendByMonth,
   loadKpiReport,
   monthRow,
   parseKpiSource,
@@ -30,6 +31,7 @@ export default async function IndicateursPage({ searchParams }: Props) {
   const [{ simulationGlobale }, report, params] = await Promise.all([getDashboardContext(), loadKpiReport(getDb()), searchParams]);
   const source = parseKpiSource(params.source);
   const currentMonth = report.months[0];
+  const adSpend = await loadAdSpendByMonth(getDb(), report.months);
   const current = monthRow(report, currentMonth, source);
   const sourceLabel = source ? LEAD_SOURCE_LABELS[source] : "toutes sources";
 
@@ -125,12 +127,50 @@ export default async function IndicateursPage({ searchParams }: Props) {
         <RejectionTable report={report} source={source} />
       </Section>
 
-      <Card title="Publicité" description="Ces colonnes se rempliront avec l'agent 4 (phase 4 : dépense publicitaire, coût par signé).">
-        <dl className="grid grid-cols-2 gap-3">
-          {["Dépense pub", "Coût par signé"].map((label) => (
-            <Tile key={label} label={label} value={EMPTY_VALUE} />
-          ))}
-        </dl>
+      <Card
+        title="Publicité Meta"
+        description="Dépense lue par l'agent 4 ; coût par signé = dépense du mois ÷ demandes Meta de ce mois signées (même tardivement)."
+      >
+        <div className="data-table-wrap">
+          <table className="data-table" data-density="compact">
+            <thead>
+              <tr>
+                <th>Mois</th>
+                <th data-align="right">Dépense pub</th>
+                <th data-align="right">Demandes Meta</th>
+                <th data-align="right">Signées</th>
+                <th data-align="right">Coût par signé</th>
+              </tr>
+            </thead>
+            <tbody>
+              {report.months.map((month) => {
+                const meta = monthRow(report, month, "meta_lead_ads");
+                const spend = adSpend[month] ?? 0;
+                return (
+                  <tr key={month}>
+                    <td data-primary="true">{capitalize(formatMonthKey(month))}</td>
+                    <td data-align="right">
+                      <span className="data-table-label">Dépense pub</span>
+                      {formatEuros(spend)}
+                    </td>
+                    <td data-align="right">
+                      <span className="data-table-label">Demandes Meta</span>
+                      {formatNumber(meta.received)}
+                    </td>
+                    <td data-align="right">
+                      <span className="data-table-label">Signées</span>
+                      {formatNumber(meta.signed)}
+                    </td>
+                    <td data-align="right">
+                      <span className="data-table-label">Coût par signé</span>
+                      {meta.signed > 0 ? formatEuros(Math.round(spend / meta.signed)) : EMPTY_VALUE}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       </Card>
     </div>
   );

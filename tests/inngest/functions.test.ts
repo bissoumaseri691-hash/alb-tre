@@ -38,6 +38,7 @@ import { COPROS_CRON, COPROS_FUNCTION_ID, VEILLE_CRON, VEILLE_FUNCTION_ID } from
 import { CALLBACK_FUNCTION_ID } from "@/inngest/callback";
 import { RECAP_CRON, RECAP_FUNCTION_ID } from "@/inngest/recap";
 import { PRICE_GAPS_CRON, PRICE_GAPS_FUNCTION_ID } from "@/inngest/price-gaps";
+import { PUB_MONITOR_CRON, PUB_MONITOR_FUNCTION_ID } from "@/agents/pub/functions";
 import { RGPD_PURGE_CRON, RGPD_PURGE_FUNCTION_ID } from "@/inngest/rgpd";
 import { MAX_DEFERRALS, failFastOn, followDeferrals, type OutgoingEvent, type StepTools } from "@/inngest/steps";
 import { VALIDATION_FUNCTION_ID, handleApprovalDecided, handleApprovalFailure } from "@/inngest/validation";
@@ -173,7 +174,7 @@ describe("configuration des fonctions", () => {
   };
   const byId = new Map(functions.map((fn) => [(fn.opts as FnOpts).id, fn.opts as FnOpts]));
 
-  it("expose les seize fonctions, chacune avec son déclencheur, ses essais et son onFailure", () => {
+  it("expose les dix-sept fonctions, chacune avec son déclencheur, ses essais et son onFailure", () => {
     expect([...byId.keys()].sort()).toEqual(
       [
         ...Object.values(COLLECTE_FUNCTION_IDS),
@@ -187,11 +188,13 @@ describe("configuration des fonctions", () => {
         CALLBACK_FUNCTION_ID,
         RGPD_PURGE_FUNCTION_ID,
         PRICE_GAPS_FUNCTION_ID,
+        PUB_MONITOR_FUNCTION_ID,
       ].sort(),
     );
     // Purge RGPD : le 1er du mois.
     expect(byId.get(RGPD_PURGE_FUNCTION_ID)?.triggers).toEqual([{ cron: RGPD_PURGE_CRON }]);
     expect(byId.get(PRICE_GAPS_FUNCTION_ID)?.triggers).toEqual([{ cron: PRICE_GAPS_CRON }]);
+    expect(byId.get(PUB_MONITOR_FUNCTION_ID)?.triggers).toEqual([{ cron: PUB_MONITOR_CRON }]);
     // Agent 3 : vérification horaire des devis envoyés.
     expect(byId.get(RELANCES_FUNCTION_ID)?.triggers).toEqual([{ cron: RELANCES_CRON }]);
     expect(byId.get(REVIEWS_FUNCTION_ID)?.triggers).toEqual([{ cron: REVIEWS_CRON }]);
@@ -235,7 +238,7 @@ describe("configuration des fonctions", () => {
     vi.stubEnv("ANTHROPIC_API_KEY", "");
     __resetEnvForTests();
     const mod = await import("@/inngest/functions");
-    expect(mod.functions).toHaveLength(16);
+    expect(mod.functions).toHaveLength(17);
   });
 });
 

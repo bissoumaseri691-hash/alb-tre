@@ -1,0 +1,164 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import type { ReactNode } from "react";
+import { getDb } from "@/db";
+import { Alert } from "@/components/ui/feedback";
+import { Card, EmptyState, PageHeader } from "@/components/ui/page";
+import { costPer, loadAdsOverview, type AdLine } from "@/lib/dashboard/ads";
+import { requirePermission } from "@/lib/dashboard/context";
+import { EMPTY_VALUE, formatDate, formatDateTime, formatEuros, formatNumber } from "@/lib/dashboard/format";
+import { isMetaAdsConfigured } from "@/lib/meta/ads";
+import { NOTIFICATION_KIND_LABELS, type NotificationKind } from "@/lib/notify";
+
+export const metadata: Metadata = { title: "Publicité" };
+
+/**
+ * Agent 4 (propriétaire) : résultats Meta des 30 derniers jours, croisés avec le CRM. Lecture
+ * seule : l'agent ne crée, n'active et ne dépense rien.
+ */
+export default async function PublicitePage() {
+  await requirePermission("ads:decide");
+  const o = await loadAdsOverview(getDb(), { now: new Date(), tokenConfigured: isMetaAdsConfigured() });
+  const t = o.totals;
+  const ready = o.configured.account && o.configured.token && o.agent.enabled;
+
+  return (
+    <div className="page-container">
+      <PageHeader
+        title="Publicité Meta"
+        description={`Du ${formatDate(o.from)} au ${formatDate(o.to)}. L'agent lit les résultats chaque heure ; il ne crée, n'active et ne dépense rien.`}
+      />
+
+      {!ready ? (
+        <Alert tone="info" className="mb-6" title="Agent 4 pas encore en service">
+          <ul className="list-disc pl-5">
+            {!o.configured.account ? (
+              <li>
+                Renseignez l&apos;identifiant du compte publicitaire dans{" "}
+                <Link href="/reglages?onglet=publicite" className="underline">
+                  Réglages &gt; Publicité
+                </Link>
+                .
+              </li>
+            ) : null}
+            {!o.configured.token ? <li>Ajoutez le jeton d&apos;utilisateur système Meta (permission ads_read) dans Vercel : META_ADS_ACCESS_TOKEN.</li> : null}
+            {!o.agent.enabled ? (
+              <li>
+                Allumez l&apos;agent 4 dans{" "}
+                <Link href="/agents" className="underline">
+                  Agents
+                </Link>
+                .
+              </li>
+            ) : null}
+          </ul>
+        </Alert>
+      ) : null}
+      {o.lastError ? (
+        <Alert tone="danger" className="mb-6" title={`Dernière erreur de lecture : ${formatDateTime(o.lastError.at)}`}>
+          {o.lastError.message ?? "Erreur sans détail."}
+        </Alert>
+      ) : null}
+
+      <dl className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Tile label="Dépense" value={formatEuros(t.spendCents)} />
+        <Tile label="Leads (Meta)" value={formatNumber(t.metaLeads)} detail={`${formatNumber(t.crmLeads)} reçus dans le CRM`} />
+        <Tile label="Coût par lead qualifié" value={money(costPer(t.spendCents, t.qualified))} detail={`${formatNumber(t.qualified)} qualifié(s)`} />
+        <Tile label="Coût par devis signé" value={money(costPer(t.spendCents, t.signed))} detail={`${formatNumber(t.signed)} signé(s), ${formatNumber(t.quoted)} devis`} />
+      </dl>
+
+      <section aria-labelledby="par-pub" className="mb-8">
+        <h2 id="par-pub" className="mb-3 text-lg font-semibold">
+          Par pub
+        </h2>
+        {o.lines.length === 0 ? (
+          <EmptyState title="Aucun résultat sur la période" description="Les résultats apparaissent dès la première lecture de l'agent." />
+        ) : (
+          <div className="data-table-wrap">
+            <table className="data-table" data-density="compact">
+              <thead>
+                <tr>
+                  <th>Pub</th>
+                  <th data-align="right">Dépense</th>
+                  <th data-align="right">Leads Meta</th>
+                  <th data-align="right">Reçus</th>
+                  <th data-align="right">Qualifiés</th>
+                  <th data-align="right">Devis</th>
+                  <th data-align="right">Signés</th>
+                  <th data-align="right">Coût / devis</th>
+                  <th data-align="right">Coût / signé</th>
+                </tr>
+              </thead>
+              <tbody>
+                {o.lines.map((l) => (
+                  <AdRow key={l.adId} line={l} />
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
+      <Card title="Alertes et rapports" description="Rapport chaque matin sur Telegram ; alertes immédiates, une seule fois chacune.">
+        <p className="mb-2 text-sm">Dernier rapport : {o.lastReportAt ? formatDateTime(o.lastReportAt) : "aucun pour l'instant"}.</p>
+        {o.recentAlerts.length === 0 ? (
+          <p className="text-sm text-muted-foreground">Aucune alerte.</p>
+        ) : (
+          <ul className="flex flex-col gap-1 text-sm">
+            {o.recentAlerts.map((a, i) => (
+              <li key={i}>
+                {formatDateTime(a.at)} : {kindLabel(a.kind)}
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
+    </div>
+  );
+}
+
+function kindLabel(kind: string): string {
+  return kind in NOTIFICATION_KIND_LABELS ? NOTIFICATION_KIND_LABELS[kind as NotificationKind] : "Alerte";
+}
+
+function money(cents: number | null): string {
+  return cents === null ? EMPTY_VALUE : formatEuros(cents);
+}
+
+function AdRow({ line: l }: { line: AdLine }) {
+  return (
+    <tr>
+      <td data-primary="true">
+        {l.adName ?? `Pub ${l.adId}`}
+        {l.campaignName ? <span className="block text-xs text-muted-foreground">{l.campaignName}</span> : null}
+      </td>
+      <Cell label="Dépense">{formatEuros(l.spendCents)}</Cell>
+      <Cell label="Leads Meta">{formatNumber(l.metaLeads)}</Cell>
+      <Cell label="Reçus">{formatNumber(l.crmLeads)}</Cell>
+      <Cell label="Qualifiés">{formatNumber(l.qualified)}</Cell>
+      <Cell label="Devis">{formatNumber(l.quoted)}</Cell>
+      <Cell label="Signés">{formatNumber(l.signed)}</Cell>
+      <Cell label="Coût / devis">{money(costPer(l.spendCents, l.quoted))}</Cell>
+      <Cell label="Coût / signé">{money(costPer(l.spendCents, l.signed))}</Cell>
+    </tr>
+  );
+}
+
+function Cell({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <td data-align="right">
+      <span className="data-table-label">{label}</span>
+      {children}
+    </td>
+  );
+}
+
+function Tile({ label, value, detail }: { label: string; value: string; detail?: string }) {
+  return (
+    <div className="rounded-card border border-border bg-card p-3">
+      <dt className="text-xs text-muted-foreground">{label}</dt>
+      <dd className="mt-1 text-xl font-semibold tabular-nums">{value}</dd>
+      {detail ? <dd className="text-xs text-muted-foreground">{detail}</dd> : null}
+    </div>
+  );
+}

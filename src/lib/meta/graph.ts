@@ -32,7 +32,7 @@ import { computeAppSecretProof } from "./signature";
 /** Version stable de l'API Graph vérifiée en novembre 2026 (repli si META_GRAPH_VERSION est absent). */
 export const DEFAULT_META_GRAPH_VERSION = "v27.0";
 
-const GRAPH_HOST = "https://graph.facebook.com";
+export const GRAPH_HOST = "https://graph.facebook.com";
 
 /** Champs demandés pour un lead. */
 export const META_LEAD_FIELDS = [
@@ -108,7 +108,7 @@ export class MetaGraphError extends Error {
   }
 }
 
-const GraphErrorSchema = z.object({
+export const GraphErrorSchema = z.object({
   error: z.object({
     message: z.string().optional(),
     type: z.string().optional(),
@@ -186,13 +186,13 @@ function isPermissionCode(code: number): boolean {
   return PERMISSION_CODES.has(code) || (code >= 200 && code <= 299);
 }
 
-const VERSION_RE = /^v\d{1,3}\.\d{1,3}$/;
+export const VERSION_RE = /^v\d{1,3}\.\d{1,3}$/;
 const LEADGEN_ID_RE = /^\d{1,25}$/;
 const DEFAULT_TIMEOUT_MS = 10_000;
 const MAX_ERROR_MESSAGE_LENGTH = 300;
 
 /** Retire toute occurrence d'un secret d'un texte destiné aux journaux. */
-function redact(text: string, secrets: Array<string | null | undefined>): string {
+export function redact(text: string, secrets: Array<string | null | undefined>): string {
   let out = text;
   for (const s of secrets) {
     if (s && s.length >= 4) out = out.split(s).join("[masqué]");
@@ -200,10 +200,12 @@ function redact(text: string, secrets: Array<string | null | undefined>): string
   return out.length > MAX_ERROR_MESSAGE_LENGTH ? `${out.slice(0, MAX_ERROR_MESSAGE_LENGTH)}…` : out;
 }
 
-function classifyGraphError(
+export function classifyGraphError(
   httpStatus: number,
   err: GraphErrorBody | null,
   secrets: Array<string | null | undefined>,
+  permissionMessage = "Accès au lead refusé par l'API Graph de Meta",
+  permissionHint = "Vérifier le jeton de Page et les permissions (leads_retrieval, accès CRM dans le gestionnaire d'accès aux leads).",
 ): MetaPermissionError | MetaGraphError {
   const details: GraphErrorDetails = {
     httpStatus,
@@ -235,7 +237,7 @@ function classifyGraphError(
     (code === null && (httpStatus === 401 || httpStatus === 403));
   if (permission) {
     return new MetaPermissionError(
-      `Accès au lead refusé par l'API Graph de Meta (${ref})${metaMessage}. Vérifier le jeton de Page et les permissions (leads_retrieval, accès CRM dans le gestionnaire d'accès aux leads).`,
+      `${permissionMessage} (${ref})${metaMessage}. ${permissionHint}`,
       details,
     );
   }

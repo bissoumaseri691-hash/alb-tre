@@ -53,6 +53,8 @@ import { WINDOW_SERVICES } from "@/lib/domain";
 import { loadPricingConfig, loadTravelFees, loadWindowGrid } from "@/lib/pricing";
 import { GridTab } from "./grid-tab";
 import { SiteTab } from "./site-tab";
+import { AdsTab } from "./ads-tab";
+import { isMetaAdsConfigured } from "@/lib/meta/ads";
 
 export const metadata: Metadata = { title: "Réglages" };
 
@@ -128,6 +130,8 @@ export default async function ReglagesPage({ searchParams }: Props) {
       loadSettingsValue(db, "interventions"),
     ]);
     content = <SiteTab offered={collecte.prestationsProposees} site={site} checklist={interventions.checklist} />;
+  } else if (tab === "publicite") {
+    content = <AdsTab pub={await loadSettingsValue(db, "publicite")} tokenConfigured={isMetaAdsConfigured()} />;
   } else {
     content = <EmptyState icon={<IconSliders />} title="Bientôt disponible" description={COMING[tab]} />;
   }

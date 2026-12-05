@@ -153,6 +153,13 @@ export const IconSearch = createIcon(
     <line x1="21" y1="21" x2="16.65" y2="16.65" />
   </>,
 );
+export const IconMegaphone = createIcon(
+  "IconMegaphone",
+  <>
+    <path d="m3 11 18-5v12L3 14v-3z" />
+    <path d="M11.6 16.8a3 3 0 1 1-5.8-1.6" />
+  </>,
+);
 export const IconFilter = createIcon("IconFilter", <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3" />);
 export const IconEdit = createIcon("IconEdit", <path d="M17 3a2.83 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z" />);
 export const IconTrash = createIcon(

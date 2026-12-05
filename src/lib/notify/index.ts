@@ -18,6 +18,7 @@ export {
   NOTIFICATION_KIND_LABELS,
   NOTIFICATION_KINDS,
   type InternalNotification,
+  type PubStats,
   type NotificationKind,
 } from "./format";
 export { notifyOwners, type NotifyDeps } from "./owners";

@@ -9,6 +9,7 @@ import {
   IconColumns,
   IconCpu,
   IconInbox,
+  IconMegaphone,
   IconMoreHorizontal,
   IconSearch,
   IconSliders,
@@ -25,6 +26,7 @@ const ICONS: Record<NavIcon, typeof IconInbox> = {
   cpu: IconCpu,
   sliders: IconSliders,
   search: IconSearch,
+  megaphone: IconMegaphone,
 };
 
 type NavProps = { permissions: Permission[]; pendingApprovals: number };

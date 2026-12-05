@@ -39,6 +39,14 @@ export const NOTIFICATION_KINDS = [
   "purge_rgpd",
   /** Rapport mensuel des écarts de prix (nombre de devis validés le mois précédent). */
   "rapport_ecarts",
+  /** Agent 4 : rapport quotidien de la publicité Meta (5 lignes de chiffres). */
+  "pub_rapport",
+  /** Agent 4 : dépense du jour au-dessus du seuil. */
+  "pub_depense",
+  /** Agent 4 : coût par lead du jour au moins deux fois la moyenne des 7 jours. */
+  "pub_cout_lead",
+  /** Agent 4 : pub refusée ou en difficulté chez Meta. */
+  "pub_refusee",
 ] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 
@@ -59,6 +67,17 @@ export type InternalNotification = {
   minutes?: number | null;
   /** Nombre d'éléments (digest de la veille). */
   count?: number | null;
+  /** Rapport publicitaire : des chiffres seulement (aucun texte libre). */
+  pub?: PubStats | null;
+};
+
+export type PubStats = {
+  depenseCents: number;
+  leads: number;
+  qualifies: number;
+  signes: number;
+  /** Coût par signé sur 30 jours ; null sans signature. */
+  coutParSigneCents: number | null;
 };
 
 export const NOTIFICATION_KIND_LABELS: Record<NotificationKind, string> = {
@@ -80,6 +99,10 @@ export const NOTIFICATION_KIND_LABELS: Record<NotificationKind, string> = {
   veille_digest: "Veille B2B : prospects du jour",
   purge_rgpd: "Purge RGPD du mois : contacts anciens supprimés ou anonymisés",
   rapport_ecarts: "Rapport du mois : écarts de prix et motifs de perte",
+  pub_rapport: "Publicité Meta : résultats d'hier",
+  pub_depense: "Publicité : dépense du jour au-dessus du seuil",
+  pub_cout_lead: "Publicité : coût par lead du jour au moins deux fois la moyenne",
+  pub_refusee: "Publicité : pub refusée ou en difficulté chez Meta",
 };
 
 /** Alertes qui concernent une vraie personne à rappeler : jamais préfixées « [SIMULATION] ». */
@@ -99,6 +122,15 @@ const NotificationSchema = z.object({
   city: z.string().max(200).nullish(),
   minutes: z.number().int().min(0).max(100_000).nullish(),
   count: z.number().int().min(0).max(10_000).nullish(),
+  pub: z
+    .object({
+      depenseCents: z.number().int().min(0).max(1_000_000_000),
+      leads: z.number().int().min(0).max(1_000_000),
+      qualifies: z.number().int().min(0).max(1_000_000),
+      signes: z.number().int().min(0).max(1_000_000),
+      coutParSigneCents: z.number().int().min(0).max(1_000_000_000).nullable(),
+    })
+    .nullish(),
   path: z
     .string()
     .max(500)
@@ -138,6 +170,13 @@ export function formatTelegramMessage(
   if (typeof data.minutes === "number") lines.push(`Reçue il y a ${data.minutes} min`);
   if (typeof data.amountCents === "number") lines.push(`Montant : ${formatAmountEur(data.amountCents)}`);
   if (typeof data.count === "number") lines.push(`Nombre : ${data.count}`);
+  if (data.pub) {
+    lines.push(`Dépense : ${formatAmountEur(data.pub.depenseCents)}`);
+    lines.push(`Leads : ${data.pub.leads}`);
+    lines.push(`Qualifiés : ${data.pub.qualifies}`);
+    lines.push(`Signés : ${data.pub.signes}`);
+    lines.push(`Coût par signé (30 jours) : ${data.pub.coutParSigneCents === null ? "pas encore de signature" : formatAmountEur(data.pub.coutParSigneCents)}`);
+  }
   lines.push(`${base}${data.path}`);
   return lines.join("\n");
 }

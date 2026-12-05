@@ -218,6 +218,25 @@ export const InterventionsSettingsSchema = z.object({
   checklist: z.array(z.string().trim().min(1).max(120)).max(20),
 });
 
+/**
+ * Publicité Meta (agent 4, phase 4). Lecture des résultats, rapport quotidien, alertes et
+ * propositions ; l'agent ne dépense rien et n'active rien sans un clic humain.
+ */
+export const PubliciteSettingsSchema = z.object({
+  /** Compte publicitaire Meta (chiffres, sans « act_ »). Vide : l'agent 4 ne lit rien. */
+  compteId: z.string().trim().regex(/^\d{0,25}$/, "Identifiant du compte : chiffres seulement, sans « act_ »"),
+  /** Plafond de budget quotidien (SPEC `ad_daily_cap`) : aucune proposition au-delà. Centimes. */
+  plafondJourCents: z.number().int().min(0).max(10_000_000),
+  /** Alerte quand la dépense du jour dépasse ce seuil (centimes). */
+  seuilDepenseJourCents: z.number().int().min(0).max(10_000_000),
+  /** Proposer de couper une pub dont le coût par devis validé dépasse ce seuil (centimes)… */
+  seuilCoutParDevisCents: z.number().int().min(0).max(10_000_000),
+  /** … une fois qu'elle a reçu au moins ce nombre de leads. */
+  minLeadsAvantCoupure: z.number().int().min(1).max(1000),
+  /** Heure locale du rapport quotidien (SPEC : 7 h). */
+  heureRapport: z.number().int().min(0).max(23),
+});
+
 export const SETTINGS_SCHEMAS = {
   societe: CompanySettingsSchema,
   agents: AgentsSettingsSchema,
@@ -229,6 +248,7 @@ export const SETTINGS_SCHEMAS = {
   devis: DevisSettingsSchema,
   numerotation: NumerotationSettingsSchema,
   interventions: InterventionsSettingsSchema,
+  publicite: PubliciteSettingsSchema,
 } as const;
 
 export type SettingKey = keyof typeof SETTINGS_SCHEMAS;
@@ -354,5 +374,14 @@ export const SETTINGS_DEFAULTS: { [K in SettingKey]: SettingValue<K> } = {
       "Cadres, rebords et joints",
       "Tour de contrôle avec le client",
     ],
+  },
+  // Points de départ prudents, à régler par le dirigeant (Réglages > Publicité).
+  publicite: {
+    compteId: "",
+    plafondJourCents: 3_000,
+    seuilDepenseJourCents: 4_000,
+    seuilCoutParDevisCents: 8_000,
+    minLeadsAvantCoupure: 10,
+    heureRapport: 7,
   },
 };

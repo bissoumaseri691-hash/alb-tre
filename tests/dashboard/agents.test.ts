@@ -83,7 +83,7 @@ describe("lecture de l'écran", () => {
     const page = await loadAgentsPage(t.db, NOW);
     expect(page.simulationGlobale).toBe(true);
     expect(page.agents.map((a) => a.key)).toEqual(["collecte", "devis", "relances", "pub", "veille"]);
-    expect(page.agents.filter((a) => a.available).map((a) => a.key)).toEqual(["collecte"]);
+    expect(page.agents.filter((a) => a.available).map((a) => a.key)).toEqual(["collecte", "devis", "relances", "pub", "veille"]);
     const collecte = page.agents[0];
     expect(collecte).toMatchObject({ actif: true, simulation: false, simulationEffective: true, critique: true, canRun: true, reason: null });
     const relances = page.agents.find((a) => a.key === "relances");
