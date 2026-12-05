@@ -39,7 +39,32 @@ export type SiteIdentity = {
   zoneName: string | null;
   /** Villes principales des secteurs (réglage `site.secteurs`), dans l'ordre : « Melun », « Fontainebleau ». */
   mainCities: string[];
+  /** Fiches de la société ailleurs (Google, PagesJaunes, réseaux) : adresses web valides seulement. */
+  profiles: Array<{ kind: ProfileKind; label: string; url: string }>;
+  /** Lien direct pour laisser un avis Google (réglage `lienAvisGoogle`), sinon null. */
+  reviewUrl: string | null;
 };
+
+export type ProfileKind = "google" | "pagesjaunes" | "facebook" | "instagram";
+
+const PROFILE_FIELDS: ReadonlyArray<{ kind: ProfileKind; label: string; field: "lienFicheGoogle" | "lienPagesJaunes" | "lienFacebook" | "lienInstagram" }> = [
+  { kind: "google", label: "Google", field: "lienFicheGoogle" },
+  { kind: "pagesjaunes", label: "PagesJaunes", field: "lienPagesJaunes" },
+  { kind: "facebook", label: "Facebook", field: "lienFacebook" },
+  { kind: "instagram", label: "Instagram", field: "lienInstagram" },
+];
+
+/** Adresse web publiable (http ou https), sinon null. */
+export function publicUrl(value: string | null | undefined): string | null {
+  const v = filled(value);
+  if (!v) return null;
+  try {
+    const url = new URL(v);
+    return url.protocol === "https:" || url.protocol === "http:" ? url.toString() : null;
+  } catch {
+    return null;
+  }
+}
 
 export type ParsedAddress = { street: string | null; postcode: string | null; city: string | null; raw: string };
 
@@ -134,6 +159,11 @@ export function buildSiteIdentity(
     areaCenter: zone ? { lat: round(zone.depotLat), lng: round(zone.depotLng) } : null,
     zoneName: filled(site?.nomZone),
     mainCities,
+    profiles: PROFILE_FIELDS.flatMap((p) => {
+      const url = publicUrl(societe[p.field]);
+      return url ? [{ kind: p.kind, label: p.label, url }] : [];
+    }),
+    reviewUrl: publicUrl(societe.lienAvisGoogle),
   };
 }
 
@@ -180,6 +210,8 @@ export function localBusinessJsonLd(
     image: `${base}/icon/512`,
   };
   if (identity.legalName) data.legalName = identity.legalName;
+  // Fiches de la même entreprise ailleurs : aide Google et les assistants à relier les sources.
+  if (identity.profiles.length > 0) data.sameAs = identity.profiles.map((p) => p.url);
   if (identity.phone) data.telephone = identity.phone;
   if (identity.email) data.email = identity.email;
   if (identity.address) {
@@ -215,6 +247,24 @@ export function localBusinessJsonLd(
     };
   }
   return data;
+}
+
+/**
+ * Questions fréquentes d'une page (schema.org FAQPage). Google n'en fait plus de résultat enrichi
+ * pour la plupart des sites, mais le balisage reste lu par les moteurs et les assistants : il
+ * doit reprendre EXACTEMENT les questions affichées sur la page.
+ */
+export function faqJsonLd(items: ReadonlyArray<{ question: string; answer: string }>): JsonLd | null {
+  if (items.length === 0) return null;
+  return {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: items.map((item) => ({
+      "@type": "Question",
+      name: item.question,
+      acceptedAnswer: { "@type": "Answer", text: item.answer },
+    })),
+  };
 }
 
 /** La même fiche sans `@context`, à imbriquer (prestataire d'un service, par exemple). */

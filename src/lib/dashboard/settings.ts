@@ -91,6 +91,10 @@ export const CompanyFormSchema = z.object({
   rcs: text(100),
   directeurPublication: text(100),
   hebergeur: text(300),
+  lienFicheGoogle: webUrl("Fiche Google"),
+  lienPagesJaunes: webUrl("Fiche PagesJaunes"),
+  lienFacebook: webUrl("Page Facebook"),
+  lienInstagram: webUrl("Compte Instagram"),
 });
 
 /** Nom de départ, à remplacer par le vrai nom : l'écran le signale. */

@@ -32,6 +32,7 @@ import {
 } from "@/inngest/client";
 import { createLazyLlmClient, emitCollecteEvent, toInngestEvent } from "@/inngest/deps";
 import { functions } from "@/inngest/functions";
+import { DEVIS_FUNCTION_IDS, QUOTE_SURVEILLANCE_CRON } from "@/agents/devis/functions";
 import { CALLBACK_FUNCTION_ID } from "@/inngest/callback";
 import { RECAP_CRON, RECAP_FUNCTION_ID } from "@/inngest/recap";
 import { MAX_DEFERRALS, failFastOn, followDeferrals, type OutgoingEvent, type StepTools } from "@/inngest/steps";
@@ -168,10 +169,14 @@ describe("configuration des fonctions", () => {
   };
   const byId = new Map(functions.map((fn) => [(fn.opts as FnOpts).id, fn.opts as FnOpts]));
 
-  it("expose les huit fonctions, chacune avec son déclencheur, ses essais et son onFailure", () => {
+  it("expose les dix fonctions, chacune avec son déclencheur, ses essais et son onFailure", () => {
     expect([...byId.keys()].sort()).toEqual(
-      [...Object.values(COLLECTE_FUNCTION_IDS), VALIDATION_FUNCTION_ID, RECAP_FUNCTION_ID, CALLBACK_FUNCTION_ID].sort(),
+      [...Object.values(COLLECTE_FUNCTION_IDS), ...Object.values(DEVIS_FUNCTION_IDS), VALIDATION_FUNCTION_ID, RECAP_FUNCTION_ID, CALLBACK_FUNCTION_ID].sort(),
     );
+    // Agent 2 : sur chaque demande qualifiée, une exécution à la fois par demande ; filet toutes les 10 min.
+    expect(byId.get(DEVIS_FUNCTION_IDS.preparer)?.triggers).toEqual([leadQualified]);
+    expect(byId.get(DEVIS_FUNCTION_IDS.preparer)?.concurrency).toEqual({ limit: 1, key: "event.data.leadId" });
+    expect(byId.get(DEVIS_FUNCTION_IDS.surveillance)?.triggers).toEqual([{ cron: QUOTE_SURVEILLANCE_CRON }]);
     expect(byId.get(COLLECTE_FUNCTION_IDS.metaLeadgen)?.triggers).toEqual([metaLeadgenReceived]);
     expect(byId.get(COLLECTE_FUNCTION_IDS.traiterLead)?.triggers).toEqual([leadReceived]);
     expect(byId.get(COLLECTE_FUNCTION_IDS.relanceComplement)?.triggers).toEqual([complementRequested]);
@@ -206,7 +211,7 @@ describe("configuration des fonctions", () => {
     vi.stubEnv("ANTHROPIC_API_KEY", "");
     __resetEnvForTests();
     const mod = await import("@/inngest/functions");
-    expect(mod.functions).toHaveLength(8);
+    expect(mod.functions).toHaveLength(10);
   });
 });
 

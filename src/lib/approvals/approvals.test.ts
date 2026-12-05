@@ -94,17 +94,20 @@ async function pendingMessage(channel: "email" | "sms" = "email") {
   return { contact, lead, messageId: out.messageId, approvalId: out.approvalId as string };
 }
 
-/** Demande de validation d'un autre type (phases suivantes), insérée directement. */
+/**
+ * Demande de validation d'un autre type (phases suivantes), insérée directement. Par défaut une
+ * réponse à un avis : un devis, lui, ne passe jamais par la décision générique (test dédié).
+ */
 async function otherApproval(values: Partial<typeof approvals.$inferInsert> = {}) {
   const [row] = await t.db
     .insert(approvals)
     .values({
-      type: "devis",
-      objectType: "quote",
-      objectId: `devis-${(keyCounter += 1)}`,
-      summary: "Pré-devis à valider",
-      preview: { content: "Descriptif proposé" },
-      proposedBy: "devis",
+      type: "reponse_avis",
+      objectType: "review",
+      objectId: `avis-${(keyCounter += 1)}`,
+      summary: "Réponse à un avis à valider",
+      preview: { content: "Réponse proposée" },
+      proposedBy: "relances",
       ...values,
     })
     .returning();
@@ -309,7 +312,7 @@ describe("decideApproval — modifier", () => {
     });
     expect(decided.status).toBe("modifie");
     expect(decided.preview).toEqual({
-      content: "Descriptif proposé",
+      content: "Réponse proposée",
       editedContent: "Descriptif corrigé",
       editedSubject: "Titre corrigé",
     });
@@ -435,7 +438,7 @@ describe("listApprovals / countPendingApprovals", () => {
       decidedAt: null,
       comment: null,
     });
-    expect(items[1]).toMatchObject({ type: "devis", leadId: paulLead.id, leadFirstName: "Paul", leadService: "canape", proposedBy: "devis" });
+    expect(items[1]).toMatchObject({ type: "reponse_avis", leadId: paulLead.id, leadFirstName: "Paul", leadService: "canape", proposedBy: "relances" });
     expect(items[2]).toMatchObject({
       type: "message",
       leadId: marie.lead.id,
@@ -482,7 +485,7 @@ describe("listApprovals / countPendingApprovals", () => {
 
     expect((await listApprovals(t.db, { type: "message" })).map((i) => i.id)).toEqual([marie.approvalId]);
     expect(await listApprovals(t.db, { type: "budget" })).toEqual([]);
-    expect(await listApprovals(t.db, { status: "en_attente", type: "devis" })).toEqual([]);
+    expect(await listApprovals(t.db, { status: "en_attente", type: "reponse_avis" })).toEqual([]);
     expect((await listApprovals(t.db, { limit: 2 })).map((i) => i.id)).toEqual([ad.id, quote.id]);
   });
 
@@ -669,11 +672,22 @@ describe("processApprovalDecision — messages", () => {
   });
 });
 
+describe("decideApproval — devis", () => {
+  it("un devis ne se valide jamais par la décision générique (ni valider, ni modifier, ni refuser)", async () => {
+    const approval = await otherApproval({ type: "devis", objectType: "quote", proposedBy: "devis" });
+    for (const decision of ["valide", "modifie", "refuse"] as const) {
+      await expect(
+        decideApproval(t.db, { approvalId: approval.id, decision, comment: "motif", editedContent: "texte", userId: ownerId }),
+      ).rejects.toThrow("page de validation");
+    }
+    expect(await approvalRow(approval.id)).toMatchObject({ status: "en_attente", decidedBy: null });
+  });
+});
+
 describe("processApprovalDecision — autres types (phases suivantes)", () => {
   it("ignore les validations qui ne sont pas des messages, quelle que soit la décision", async () => {
     const deps = { db: t.db, messaging: messaging() };
     for (const [type, objectType] of [
-      ["devis", "quote"],
       ["pub", "ad"],
       ["budget", "budget"],
       ["email_prospection", "prospect"],

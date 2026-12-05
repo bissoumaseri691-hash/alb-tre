@@ -3,10 +3,12 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { QuoteCard } from "@/components/site/quote-card";
 import { Breadcrumbs, CallToAction, CheckList, FaqSection, breadcrumbJsonLd, type Crumb } from "@/components/site/sections";
+import { FEATURE_SIZES, PhotoFrame } from "@/components/site/site-photo";
+import { photoForService } from "@/content/photos";
 import { offeredServicePages, servicePageBySlug, type ServicePage } from "@/content/services";
 import { HOW_IT_WORKS } from "@/content/site";
 import { ZONE_PATH, communePath, publishedCommunes } from "@/lib/site/communes";
-import { businessEntityJsonLd, mainCitiesLabel, serializeJsonLd } from "@/lib/site/identity";
+import { businessEntityJsonLd, faqJsonLd, mainCitiesLabel, serializeJsonLd } from "@/lib/site/identity";
 import { prepareDemandeForm } from "@/lib/site/form";
 import { loadSiteContext } from "@/lib/site/load";
 
@@ -46,13 +48,14 @@ export default async function ServicePageView({ params }: Props) {
   const form = await prepareDemandeForm("site-prestation");
   const communes = publishedCommunes(site);
   const others = offeredServicePages(offered).filter((p) => p.slug !== page.slug);
+  const photo = photoForService(page.service);
   const where = mainCitiesLabel(identity);
   const crumbs: Crumb[] = [
     { name: "Accueil", path: "/" },
     { name: page.shortName, path: servicePath(page) },
   ];
   const provider = businessEntityJsonLd(identity, siteUrl);
-  const jsonLd = [
+  const jsonLd: Array<Record<string, unknown>> = [
     {
       "@context": "https://schema.org",
       "@type": "Service",
@@ -65,6 +68,8 @@ export default async function ServicePageView({ params }: Props) {
     },
     breadcrumbJsonLd(crumbs, siteUrl),
   ];
+  const faqLd = faqJsonLd(page.faq);
+  if (faqLd) jsonLd.push(faqLd);
 
   return (
     <>
@@ -115,22 +120,47 @@ export default async function ServicePageView({ params }: Props) {
       </section>
 
       <section className="site-section site-band" aria-labelledby="titre-fonctionnement">
-        <div className="site-container">
-          <h2 id="titre-fonctionnement" className="site-h2 max-w-2xl">
-            Comment ça se passe
-          </h2>
-          <ol className="mt-10 grid gap-8 md:grid-cols-3">
-            {HOW_IT_WORKS.map((step, i) => (
-              <li key={step.title} className="space-y-3">
-                <span className="site-step" aria-hidden="true">
-                  {String(i + 1).padStart(2, "0")}
-                </span>
-                <h3 className="font-display text-lg font-semibold">{step.title}</h3>
-                <p className="leading-relaxed text-[#3C4956]">{step.text}</p>
-              </li>
-            ))}
-          </ol>
-        </div>
+        {photo ? (
+          // Photo de la prestation à gauche, étapes empilées à droite (photo au-dessus sur mobile).
+          <div className="site-container grid items-center gap-10 lg:grid-cols-2 lg:gap-16">
+            <PhotoFrame photo={photo} className="site-photo-feature aspect-[4/3]" sizes={FEATURE_SIZES} />
+            <div>
+              <h2 id="titre-fonctionnement" className="site-h2">
+                Comment ça se passe
+              </h2>
+              <ol className="mt-8 space-y-7">
+                {HOW_IT_WORKS.map((step, i) => (
+                  <li key={step.title} className="grid grid-cols-[3rem_1fr] gap-x-5">
+                    <span className="site-step self-start pt-1" aria-hidden="true">
+                      {String(i + 1).padStart(2, "0")}
+                    </span>
+                    <div className="space-y-2">
+                      <h3 className="font-display text-lg font-semibold">{step.title}</h3>
+                      <p className="leading-relaxed text-[#3C4956]">{step.text}</p>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          </div>
+        ) : (
+          <div className="site-container">
+            <h2 id="titre-fonctionnement" className="site-h2 max-w-2xl">
+              Comment ça se passe
+            </h2>
+            <ol className="mt-10 grid gap-8 md:grid-cols-3">
+              {HOW_IT_WORKS.map((step, i) => (
+                <li key={step.title} className="space-y-3">
+                  <span className="site-step" aria-hidden="true">
+                    {String(i + 1).padStart(2, "0")}
+                  </span>
+                  <h3 className="font-display text-lg font-semibold">{step.title}</h3>
+                  <p className="leading-relaxed text-[#3C4956]">{step.text}</p>
+                </li>
+              ))}
+            </ol>
+          </div>
+        )}
       </section>
 
       {communes.length > 0 ? (

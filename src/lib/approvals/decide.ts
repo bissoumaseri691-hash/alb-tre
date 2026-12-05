@@ -163,6 +163,11 @@ export async function decideApproval(
     const [current] = await tx.select().from(approvals).where(eq(approvals.id, data.approvalId)).limit(1).for("update");
     if (!current) throw new ApprovalNotFoundError(data.approvalId);
     if (current.status !== "en_attente") throw new ApprovalAlreadyDecidedError(current.id, current.status);
+    // Un devis se valide sur sa propre page (lignes, écart, numérotation) : jamais par la décision
+    // générique, qui laisserait le devis et la demande dans leur état.
+    if (current.type === "devis") {
+      throw new ApprovalValidationError("Un devis se valide depuis sa page de validation, pas depuis la file : ouvrez la fiche de la demande.");
+    }
 
     // `decided_by` référence `users` : on préfère une erreur lisible à une violation de clé étrangère.
     const [decider] = await tx.select({ id: users.id }).from(users).where(eq(users.id, data.userId)).limit(1);

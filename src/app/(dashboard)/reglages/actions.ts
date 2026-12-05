@@ -14,6 +14,7 @@ import {
   saveTemplate,
   saveZoneSettings,
 } from "@/lib/dashboard/settings";
+import { saveDevisSettings, saveTravelFees, saveWindowGridSettings } from "@/lib/dashboard/pricing-settings";
 import { saveUser } from "@/lib/dashboard/users";
 import { createGeoplateformeGeocoder } from "@/lib/geo";
 
@@ -103,6 +104,37 @@ export async function saveUserAction(_prev: ActionState, form: FormData): Promis
     const result = await saveUser(getDb(), user, form);
     // Noms et comptes actifs apparaissent dans le pipeline et les fiches (assignation).
     if (result.ok) revalidatePath("/", "layout");
+    return result;
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Grille tarifaire (phase 2)
+// ---------------------------------------------------------------------------
+
+export async function saveWindowGridAction(_prev: ActionState, form: FormData): Promise<ActionResult> {
+  const user = await requirePermission("settings:edit");
+  return runAction("reglages.grille", async () => {
+    const result = await saveWindowGridSettings(getDb(), user, form);
+    if (result.ok) revalidatePath("/reglages");
+    return result;
+  });
+}
+
+export async function saveDevisAction(_prev: ActionState, form: FormData): Promise<ActionResult> {
+  const user = await requirePermission("settings:edit");
+  return runAction("reglages.devis", async () => {
+    const result = await saveDevisSettings(getDb(), user, form);
+    if (result.ok) revalidatePath("/reglages");
+    return result;
+  });
+}
+
+export async function saveTravelFeesAction(_prev: ActionState, form: FormData): Promise<ActionResult> {
+  const user = await requirePermission("settings:edit");
+  return runAction("reglages.deplacement", async () => {
+    const result = await saveTravelFees(getDb(), user, form);
+    if (result.ok) revalidatePath("/reglages");
     return result;
   });
 }

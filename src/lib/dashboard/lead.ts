@@ -10,6 +10,7 @@ import { summarizeContactData, type ContactDataSummary } from "@/lib/rgpd";
 import { callPolicy, describeEvent, stillMissing, RELAUNCHABLE_STATUSES, type CallPolicy, type EventView } from "./lead-model";
 import { findAccessibleLead } from "./context";
 import { loadOtherLeads, type OtherLeadView } from "./contacts";
+import { toQuoteView, type QuoteView } from "./quote-view";
 
 export type MessageView = {
   id: string;
@@ -35,6 +36,8 @@ export type LeadView = {
   messages: MessageView[];
   events: EventView[];
   quotesCount: number;
+  /** Devis le plus récent (versions précédentes comptées dans `quotesCount`). */
+  latestQuote: QuoteView | null;
   canEdit: boolean;
   canAssign: boolean;
   canRelaunch: boolean;
@@ -100,6 +103,7 @@ export async function loadLeadView(
     })),
     events: detail.events.map((e) => describeEvent(e, names)),
     quotesCount: detail.quotes.length,
+    latestQuote: detail.quotes[0] ? toQuoteView(detail.quotes[0]) : null,
     canEdit,
     canAssign: can(user, "leads:assign"),
     // L'agent 1 ne traite que les demandes des formulaires : rien à relancer pour une saisie manuelle.

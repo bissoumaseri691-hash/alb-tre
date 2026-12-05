@@ -142,6 +142,20 @@ export function SiteFooter({
                 Demander un devis gratuit
               </Link>
             </li>
+            {identity.profiles.map((p) => (
+              <li key={p.kind}>
+                <a href={p.url} className="site-footer-link" rel="noopener noreferrer me">
+                  {p.kind === "google" ? "Notre fiche Google" : p.kind === "pagesjaunes" ? "Notre fiche PagesJaunes" : p.label}
+                </a>
+              </li>
+            ))}
+            {identity.reviewUrl ? (
+              <li>
+                <a href={identity.reviewUrl} className="site-footer-link" rel="noopener noreferrer">
+                  Laisser un avis Google
+                </a>
+              </li>
+            ) : null}
           </ul>
         </div>
       </div>

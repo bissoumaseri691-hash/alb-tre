@@ -53,6 +53,8 @@ const PUBLIC_EXACT: ReadonlySet<string> = new Set([
   "/manifest.webmanifest",
   "/robots.txt",
   "/sitemap.xml",
+  // Résumé du site pour les assistants IA.
+  "/llms.txt",
 ]);
 
 /** Icônes générées par Next (`/icon.png`, `/icon1.png`, `/apple-icon.png`, `/icon/…`) et icônes iOS. */

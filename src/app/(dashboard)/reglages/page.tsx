@@ -49,14 +49,16 @@ import {
   saveZoneAction,
 } from "./actions";
 
+import { WINDOW_SERVICES } from "@/lib/domain";
+import { loadPricingConfig, loadTravelFees, loadWindowGrid } from "@/lib/pricing";
+import { GridTab } from "./grid-tab";
+
 export const metadata: Metadata = { title: "Réglages" };
 
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
-/** Onglets à venir (la grille tarifaire arrive avec le moteur de prix, phase 2). */
-const COMING: Partial<Record<SettingsTab, string>> = {
-  grille: "La grille tarifaire arrive avec la phase 2 (moteur de prix).",
-};
+/** Onglets à venir. */
+const COMING: Partial<Record<SettingsTab, string>> = {};
 
 export default async function ReglagesPage({ searchParams }: Props) {
   const user = await requirePermission("settings:edit");
@@ -105,6 +107,18 @@ export default async function ReglagesPage({ searchParams }: Props) {
     content = <AiTab ia={await loadSettingsValue(db, "ia")} />;
   } else if (tab === "utilisateurs") {
     content = <UsersTab items={await loadUsers(db)} currentUserId={user.id} />;
+  } else if (tab === "grille") {
+    const [collecte, devis, travelFees, config, ...stored] = await Promise.all([
+      loadSettingsValue(db, "collecte"),
+      loadSettingsValue(db, "devis"),
+      loadTravelFees(db),
+      loadPricingConfig(db),
+      ...WINDOW_SERVICES.map((service) => loadWindowGrid(db, service)),
+    ]);
+    const grids = Object.fromEntries(
+      WINDOW_SERVICES.map((service, i) => [service, stored[i] ? { grid: stored[i].grid, minimumCents: stored[i].minimumCents } : null]),
+    );
+    content = <GridTab offered={collecte.prestationsProposees} grids={grids} devis={devis} travelFees={travelFees} config={config} />;
   } else {
     content = <EmptyState icon={<IconSliders />} title="Bientôt disponible" description={COMING[tab]} />;
   }
@@ -225,6 +239,16 @@ function CompanyTab({ company }: { company: SettingValue<"societe"> }) {
           <TextField name="rcs" label="Immatriculation" value={company.rcs} hint="Par exemple : RCS Melun 123 456 789." />
           <TextField name="directeurPublication" label="Directeur de la publication" value={company.directeurPublication} hint="Prénom et nom du responsable du site." />
           <TextField name="hebergeur" label="Hébergeur du site" value={company.hebergeur} hint="Nom, adresse et téléphone de l'hébergeur (Vercel, une fois le site en ligne)." />
+        </div>
+        <h3 className="mt-6 text-sm font-semibold">Présence en ligne (référencement local)</h3>
+        <p className="field-hint mb-3">
+          Adresses de tes fiches : le site les déclare à Google comme étant la même entreprise et les affiche en pied de page. Garde exactement le même nom, le même téléphone et la même zone partout.
+        </p>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <TextField name="lienFicheGoogle" label="Fiche Google (Maps)" value={company.lienFicheGoogle} inputMode="url" hint="Lien « Partager » de ta fiche Google Business Profile." />
+          <TextField name="lienPagesJaunes" label="Fiche PagesJaunes" value={company.lienPagesJaunes} inputMode="url" />
+          <TextField name="lienFacebook" label="Page Facebook" value={company.lienFacebook} inputMode="url" />
+          <TextField name="lienInstagram" label="Compte Instagram" value={company.lienInstagram} inputMode="url" />
         </div>
       </ActionForm>
     </Card>

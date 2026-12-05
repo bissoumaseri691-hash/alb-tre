@@ -1,0 +1,63 @@
+/**
+ * `/llms.txt` : résumé du site en Markdown pour les assistants IA (convention llmstxt.org).
+ * Google a indiqué ne pas s'en servir ; d'autres assistants le lisent. Rien d'autre que ce qui
+ * est déjà public sur le site. Fonction PURE (testée).
+ */
+import { communePath, sectorsWithPages } from "./communes";
+import { mainCitiesLabel, type SiteIdentity } from "./identity";
+import { offeredServicePages } from "@/content/services";
+import { THEME_COPY, faqFor, siteTheme } from "@/content/site";
+import type { SettingValue } from "@/lib/settings";
+
+export function buildLlmsTxt(p: { identity: SiteIdentity; siteUrl: string; offered: readonly string[]; site: SettingValue<"site"> }): string {
+  const { identity, siteUrl } = p;
+  const theme = siteTheme(p.offered);
+  const copy = THEME_COPY[theme];
+  const where = mainCitiesLabel(identity);
+  const out: string[] = [];
+
+  out.push(`# ${identity.name} — ${copy.headline}${where ? ` à ${where}` : ""}`, "");
+  const zone = [
+    identity.zoneName,
+    identity.radiusKm && where ? `environ ${identity.radiusKm} km autour de ${where}` : null,
+  ]
+    .filter(Boolean)
+    .join(", ");
+  out.push(`> ${copy.lead}${zone ? ` Zone d'intervention : ${zone}.` : ""} Devis gratuit en ligne.`, "");
+
+  out.push("## Contact", "");
+  if (identity.phone) out.push(`- Téléphone : ${identity.phone}`);
+  if (identity.email) out.push(`- Email : ${identity.email}`);
+  out.push(`- [Demander un devis gratuit](${siteUrl}/demande)`);
+  for (const profile of identity.profiles) out.push(`- [${profile.label}](${profile.url})`);
+  out.push("");
+
+  const services = offeredServicePages(p.offered);
+  if (services.length > 0) {
+    out.push("## Prestations", "");
+    for (const s of services) out.push(`- [${s.h1}](${siteUrl}/prestations/${s.slug}) : ${s.intro}`);
+    out.push("");
+  }
+
+  const sectors = sectorsWithPages(p.site);
+  if (sectors.length > 0) {
+    out.push("## Zone d'intervention", "");
+    for (const sector of sectors) {
+      out.push(`### ${sector.name}`, "");
+      for (const c of sector.communes) {
+        out.push(`- [Lavage de vitres ${c.inName} (${c.postcode})](${siteUrl}${communePath(c)}) : ${c.highlights.map((h) => lowerFirst(h.title)).join(", ")}`);
+      }
+      out.push("");
+    }
+  }
+
+  out.push("## Questions fréquentes", "");
+  for (const item of faqFor(theme)) out.push(`- **${item.question}** ${item.answer}`);
+  out.push("");
+  return out.join("\n");
+}
+
+/** Première lettre en minuscule seulement (les noms propres restent intacts). */
+function lowerFirst(text: string): string {
+  return text.charAt(0).toLowerCase() + text.slice(1);
+}

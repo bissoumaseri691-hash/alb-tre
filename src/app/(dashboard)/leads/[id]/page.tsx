@@ -13,7 +13,7 @@ import { IconCamera, IconFileText, IconMail, IconPhone, IconRefresh } from "@/co
 import { Card, EmptyState, PageHeader } from "@/components/ui/page";
 import { requireLeadAccess } from "@/lib/dashboard/context";
 import { originChannel, readLeadOrigin } from "@/lib/crm/origin";
-import { describeWindowDetails, windowPaneCount } from "@/lib/domain";
+import { describeWindowDetails, isWindowService, windowPaneCount } from "@/lib/domain";
 import { readWindowDetails } from "@/lib/domain/window-details";
 import { sitePageLabel } from "@/lib/site/pages";
 import {
@@ -33,6 +33,7 @@ import {
 } from "@/lib/dashboard/format";
 import { loadLeadPhotos, loadLeadView, type LeadPhotosView, type LeadView } from "@/lib/dashboard/lead";
 import { CALL_BLOCKED_LABELS, quoteFieldLabel } from "@/lib/dashboard/lead-model";
+import { QuoteCard } from "@/components/lead/quote-card";
 import {
   LOSS_REASON_LABELS,
   REJECTION_REASON_LABELS,
@@ -108,11 +109,7 @@ export default async function LeadPage({ params, searchParams }: Props) {
           <OriginCard rawPayload={lead.rawPayload} />
           <PhotosCard photos={photos} />
           <MessagesCard view={view} />
-          <Card title="Devis" description="Les devis versionnés arrivent avec la phase 2 (moteur de prix).">
-            <p className="text-sm text-muted-foreground">
-              {view.quotesCount > 0 ? `${view.quotesCount} devis enregistré(s).` : "Aucun devis pour cette demande."}
-            </p>
-          </Card>
+          <QuoteCard quote={view.latestQuote} count={view.quotesCount} />
           <TimelineCard view={view} />
         </div>
 
@@ -174,8 +171,15 @@ function FicheCard({ view }: { view: LeadView }) {
       <dl className="description-list grid-cols-2" data-columns="2">
         <Item term="Prestation">{serviceLabel(lead.service)}</Item>
         <Item term="Segment">{segmentLabel(lead.segment)}</Item>
-        <Item term="Surface">{formatSurfaceM2(lead.surfaceM2)}</Item>
-        <Item term="Pièces / quantité">{[lead.rooms ? `${lead.rooms} pièce(s)` : null, lead.quantity ? `quantité ${lead.quantity}` : null].filter(Boolean).join(" · ") || EMPTY_VALUE}</Item>
+        {isWindowService(lead.service) ? (
+          // Vitres : chiffrées au nombre de vitres (le détail par type est dans l'encart « Vitres »).
+          <Item term="Nombre de vitres">{lead.quantity ? `${lead.quantity} vitre${lead.quantity > 1 ? "s" : ""}` : "À demander au client"}</Item>
+        ) : (
+          <>
+            <Item term="Surface">{formatSurfaceM2(lead.surfaceM2)}</Item>
+            <Item term="Pièces / quantité">{[lead.rooms ? `${lead.rooms} pièce(s)` : null, lead.quantity ? `quantité ${lead.quantity}` : null].filter(Boolean).join(" · ") || EMPTY_VALUE}</Item>
+          </>
+        )}
         <Item term="Salissure">{lead.soilingLevel ? SOILING_LEVEL_LABELS[lead.soilingLevel] : EMPTY_VALUE}</Item>
         <Item term="Date souhaitée">{desired}</Item>
         <Item term="Étage">{floor}</Item>

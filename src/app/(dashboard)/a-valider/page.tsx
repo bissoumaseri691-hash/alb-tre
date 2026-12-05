@@ -98,7 +98,9 @@ function PendingCard({ item, now }: { item: ApprovalCard; now: Date }) {
         </>
       }
     >
-      {item.message ? (
+      {item.quote ? (
+        <QuotePreviewBox quote={item.quote} leadId={item.lead?.id ?? null} />
+      ) : item.message ? (
         <div className="mb-4 rounded-card border border-border bg-muted/50 p-3 text-sm">
           <p className="mb-2 flex flex-wrap gap-2 text-xs text-muted-foreground">
             <Badge tone="info">{item.message.channelLabel}</Badge>
@@ -111,11 +113,35 @@ function PendingCard({ item, now }: { item: ApprovalCard; now: Date }) {
       ) : (
         <p className="mb-4 text-sm text-muted-foreground">Aperçu indisponible pour ce type d&apos;élément.</p>
       )}
-      <ApprovalActions
-        approvalId={item.id}
-        action={decideApprovalAction}
-        message={item.message ? { subject: item.message.subject, content: item.message.content, channel: item.message.channel } : null}
-      />
+      {item.quote ? null : (
+        <ApprovalActions
+          approvalId={item.id}
+          action={decideApprovalAction}
+          message={item.message ? { subject: item.message.subject, content: item.message.content, channel: item.message.channel } : null}
+        />
+      )}
     </Card>
+  );
+}
+
+/** Pré-devis : chiffres du moteur ; il se valide depuis la fiche (lignes, écart, numéro), pas par les boutons génériques. */
+function QuotePreviewBox({ quote, leadId }: { quote: NonNullable<ApprovalCard["quote"]>; leadId: string | null }) {
+  return (
+    <div className="mb-1 rounded-card border border-border bg-muted/50 p-3 text-sm">
+      <p className="mb-2 flex flex-wrap gap-2">
+        {quote.needsVisit ? <Badge tone="warning">Visite nécessaire</Badge> : <Badge tone="info">{quote.total}</Badge>}
+        {quote.belowCost ? <Badge tone="danger">Sous le coût</Badge> : null}
+        {quote.written ? null : <Badge tone="neutral">Texte à rédiger</Badge>}
+      </p>
+      {quote.workTime ? <p className="text-muted-foreground">Temps de travail : {quote.workTime}</p> : null}
+      <p className="mt-2 text-muted-foreground">
+        La validation du devis (lignes, écart, numéro, PDF) se fera depuis sa page, en cours de construction.
+      </p>
+      {leadId ? (
+        <Link href={`/leads/${leadId}#devis`} className="mt-2 inline-block font-semibold underline underline-offset-4">
+          Voir le pré-devis sur la fiche
+        </Link>
+      ) : null}
+    </div>
   );
 }

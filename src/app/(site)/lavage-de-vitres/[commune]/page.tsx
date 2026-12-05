@@ -3,12 +3,14 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { QuoteCard } from "@/components/site/quote-card";
 import { Breadcrumbs, CallToAction, CheckList, FaqSection, breadcrumbJsonLd, type Crumb } from "@/components/site/sections";
+import { CARD_SIZES_HALF, CARD_SIZES_THIRD, PhotoFrame } from "@/components/site/site-photo";
 import type { CommuneContent } from "@/content/communes";
+import { photosForCards } from "@/content/photos";
 import { offeredServicePages } from "@/content/services";
 import { HOME_FAQ } from "@/content/site";
 import { offeredWindowPlaces } from "@/lib/domain";
 import { ZONE_PATH, communePath, findPublishedCommune, nearbyCommunes, publishedCommunes } from "@/lib/site/communes";
-import { businessEntityJsonLd, serializeJsonLd } from "@/lib/site/identity";
+import { businessEntityJsonLd, faqJsonLd, serializeJsonLd } from "@/lib/site/identity";
 import { prepareDemandeForm } from "@/lib/site/form";
 import { loadSiteContext } from "@/lib/site/load";
 
@@ -50,6 +52,7 @@ export default async function CommunePage({ params }: Props) {
   const { commune, sector, identity, siteUrl, offered, site } = page;
   const form = await prepareDemandeForm("site-commune");
   const services = offeredServicePages(offered);
+  const servicePhotos = photosForCards(services.map((s) => s.service));
   const nearby = nearbyCommunes(commune, publishedCommunes(site));
   const crumbs: Crumb[] = [
     { name: "Accueil", path: "/" },
@@ -57,7 +60,7 @@ export default async function CommunePage({ params }: Props) {
     { name: commune.name, path: communePath(commune) },
   ];
   const provider = businessEntityJsonLd(identity, siteUrl);
-  const jsonLd = [
+  const jsonLd: Array<Record<string, unknown>> = [
     {
       "@context": "https://schema.org",
       "@type": "Service",
@@ -71,6 +74,8 @@ export default async function CommunePage({ params }: Props) {
     breadcrumbJsonLd(crumbs, siteUrl),
   ];
   const faq = [...commune.faq, HOME_FAQ[0]];
+  const faqLd = faqJsonLd(faq);
+  if (faqLd) jsonLd.push(faqLd);
 
   return (
     <>
@@ -142,13 +147,22 @@ export default async function CommunePage({ params }: Props) {
               </h2>
             </div>
             <div className={`mt-10 grid gap-5 ${services.length === 3 ? "md:grid-cols-3" : "md:grid-cols-2"}`}>
-              {services.map((s) => (
-                <article key={s.slug} className="site-card flex flex-col p-6 sm:p-7">
-                  <h3 className="font-display text-lg font-semibold">{s.shortName}</h3>
-                  <p className="mt-2 flex-1 leading-relaxed text-[#3C4956]">{s.included.slice(0, 2).join(". ")}.</p>
-                  <Link href={`/prestations/${s.slug}`} className="site-link-arrow mt-5 self-start">
-                    Voir la prestation
-                  </Link>
+              {services.map((s, i) => (
+                <article key={s.slug} className="site-card flex flex-col overflow-hidden">
+                  {servicePhotos ? (
+                    <PhotoFrame
+                      photo={servicePhotos[i]}
+                      className="aspect-[3/2]"
+                      sizes={services.length === 3 ? CARD_SIZES_THIRD : CARD_SIZES_HALF}
+                    />
+                  ) : null}
+                  <div className="flex flex-1 flex-col p-6 sm:p-7">
+                    <h3 className="font-display text-lg font-semibold">{s.shortName}</h3>
+                    <p className="mt-2 flex-1 leading-relaxed text-[#3C4956]">{s.included.slice(0, 2).join(". ")}.</p>
+                    <Link href={`/prestations/${s.slug}`} className="site-link-arrow mt-5 self-start">
+                      Voir la prestation
+                    </Link>
+                  </div>
                 </article>
               ))}
             </div>

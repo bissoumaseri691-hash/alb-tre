@@ -18,6 +18,7 @@
     "inngest:dev": "pnpm dlx inngest-cli@latest dev -u http://localhost:3000/api/inngest",
     "user:create-owner": "tsx --conditions=react-server scripts/create-owner.ts",
     "eval:collecte": "tsx --conditions=react-server scripts/eval-collecte.ts",
+    "eval:devis": "tsx --conditions=react-server scripts/eval-devis.ts",
     "demo": "tsx --conditions=react-server scripts/demo.ts",
     "smoke": "tsx --conditions=react-server scripts/smoke.ts"
   },

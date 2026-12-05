@@ -1,0 +1,277 @@
+/**
+ * Réglages > Grille tarifaire (phase 2) : lecture des formulaires, validation, enregistrement.
+ * Les montants sont saisis en euros (« 12,50 ») et les taux en pour cent (« 12,5 ») : lus comme
+ * du texte, convertis en centimes et points de base, jamais par un flottant.
+ *
+ * Champ de pourcentage VIDE = aucun ajustement (100 % pour une part ou un coefficient, 0 % pour
+ * une majoration ou une remise), sauf la hauteur : vide = « sur visite ».
+ */
+import { z } from "zod";
+import type { Db, DbOrTx } from "@/db/types";
+import { serviceAreas } from "@/db/schema";
+import { eq } from "drizzle-orm";
+import {
+  SOILING_LEVELS,
+  SOILING_LEVEL_LABELS,
+  WINDOW_EXTRAS_BY_PLACE,
+  WINDOW_FREQUENCIES,
+  WINDOW_FREQUENCY_LABELS,
+  WINDOW_HEIGHTS,
+  WINDOW_HEIGHT_LABELS,
+  WINDOW_ITEMS,
+  WINDOW_ITEMS_BY_PLACE,
+  WINDOW_ITEM_LABELS,
+  WINDOW_SIDES,
+  WINDOW_SIDES_LABELS,
+  WINDOW_SERVICES,
+  windowPlacesForService,
+  type ServiceKey,
+  type WindowExtra,
+  type WindowItem,
+} from "@/lib/domain";
+import { getActiveServiceArea } from "@/lib/geo";
+import { parseEurosToCents, parsePercentToBp, saveWindowGrid, TravelFeesSchema, type TravelFees, type WindowGrid } from "@/lib/pricing";
+import { updateSetting } from "@/lib/settings";
+import { can } from "@/lib/auth";
+import { actionError, actionErrorFromZod, actionOk, type ActionResult } from "./context";
+import { FORBIDDEN, formObject, type Actor } from "./settings";
+
+// ---------------------------------------------------------------------------
+// Champs proposés selon la prestation
+// ---------------------------------------------------------------------------
+
+export type WindowGridFields = {
+  items: WindowItem[];
+  extras: WindowExtra[];
+  /** Hauteur (maison, commerce, copropriété). */
+  height: boolean;
+  /** Étages sans ascenseur (appartement). */
+  floors: boolean;
+};
+
+/** Types de vitres, options et accès proposés pour une prestation (d'après ses lieux). */
+export function windowGridFields(service: ServiceKey): WindowGridFields {
+  const places = windowPlacesForService(service);
+  const items = WINDOW_ITEMS.filter((item) => places.some((p) => WINDOW_ITEMS_BY_PLACE[p].includes(item)));
+  const extras = (["veranda", "petitsCarreaux", "encadrements"] as const).filter((e) => places.some((p) => WINDOW_EXTRAS_BY_PLACE[p].includes(e)));
+  return { items, extras, height: places.some((p) => p !== "appartement"), floors: places.includes("appartement") };
+}
+
+// ---------------------------------------------------------------------------
+// Grille des vitres
+// ---------------------------------------------------------------------------
+
+export type GridFormResult = { ok: true; grid: WindowGrid; minimumCents: number } | { ok: false; fieldErrors: Record<string, string> };
+
+/** Lit le formulaire d'une grille (champs nommés `prix_fenetres`, `cotes_exterieur`…). */
+export function parseWindowGridForm(service: ServiceKey, values: Record<string, unknown>): GridFormResult {
+  const fields = windowGridFields(service);
+  const errors: Record<string, string> = {};
+  const raw = (name: string) => (typeof values[name] === "string" ? (values[name] as string).trim() : "");
+
+  const euros = (name: string, label: string, required = false): number | null => {
+    const v = raw(name);
+    if (v === "") {
+      if (required) errors[name] = `${label} : indiquez un montant.`;
+      return null;
+    }
+    const cents = parseEurosToCents(v);
+    if (cents === null || cents > 10_000_000) errors[name] = `${label} : montant en euros attendu (ex. 12,50).`;
+    return cents;
+  };
+  const percent = (name: string, label: string, empty: number | null, max = 100_000): number | null => {
+    const v = raw(name);
+    if (v === "") return empty;
+    const bp = parsePercentToBp(v);
+    if (bp === null || bp > max) errors[name] = `${label} : pourcentage attendu (ex. 60 ou 12,5).`;
+    return bp;
+  };
+  const number = (name: string, label: string, max: number, empty: number): number => {
+    const v = raw(name).replace(",", ".");
+    if (v === "") return empty;
+    const n = Number(v);
+    if (!/^\d+(\.\d+)?$/.test(v) || n > max) {
+      errors[name] = `${label} : nombre attendu.`;
+      return empty;
+    }
+    return n;
+  };
+
+  const articles = Object.fromEntries(WINDOW_ITEMS.map((item) => [item, null])) as WindowGrid["articles"];
+  for (const item of fields.items) {
+    const name = WINDOW_ITEM_LABELS[item].toLowerCase();
+    const price = euros(`prix_${item}`, `Prix des ${name}`);
+    const minutes = number(`minutes_${item}`, `Temps des ${name}`, 600, 0);
+    if (price !== null) articles[item] = { prixCents: price, minutes };
+  }
+  const priced = fields.items.some((item) => articles[item] !== null);
+  if (!priced) errors.prix_fenetres = errors.prix_fenetres ?? "Indiquez le prix d'au moins un type de vitre.";
+
+  const cotesBp = Object.fromEntries(
+    WINDOW_SIDES.map((s) => [s, percent(`cotes_${s}`, `Côtés « ${WINDOW_SIDES_LABELS[s].toLowerCase()} »`, 10_000) ?? 10_000]),
+  ) as WindowGrid["cotesBp"];
+  const salissureBp = Object.fromEntries(
+    SOILING_LEVELS.map((l) => [l, percent(`salissure_${l}`, `Salissure « ${SOILING_LEVEL_LABELS[l].toLowerCase()} »`, 10_000) ?? 10_000]),
+  ) as WindowGrid["salissureBp"];
+  const hauteurBp = Object.fromEntries(
+    WINDOW_HEIGHTS.map((h) => [
+      h,
+      fields.height ? percent(`hauteur_${h}`, `Hauteur « ${WINDOW_HEIGHT_LABELS[h].toLowerCase()} »`, h === "plain_pied" ? 0 : null) : 0,
+    ]),
+  ) as WindowGrid["hauteurBp"];
+  const frequenceRemiseBp = Object.fromEntries(
+    WINDOW_FREQUENCIES.map((f) => [f, percent(`frequence_${f}`, `Remise « ${WINDOW_FREQUENCY_LABELS[f].toLowerCase()} »`, 0, 10_000) ?? 0]),
+  ) as WindowGrid["frequenceRemiseBp"];
+
+  let veranda: WindowGrid["veranda"] = null;
+  if (fields.extras.includes("veranda")) {
+    const price = euros("veranda_prix", "Forfait véranda");
+    if (price !== null) veranda = { prixCents: price, minutes: number("veranda_minutes", "Minutes", 600, 0) };
+  }
+  const minimumCents = euros("minimum", "Minimum de facturation") ?? 0;
+  const visite = raw("visiteAuDela");
+  let visiteAuDelaDeVitres: number | null = null;
+  if (visite !== "") {
+    if (!/^\d{1,5}$/.test(visite) || Number(visite) < 1) errors.visiteAuDela = "Nombre de vitres attendu (ex. 60), ou vide.";
+    else visiteAuDelaDeVitres = Number(visite);
+  }
+
+  const grid: WindowGrid = {
+    articles,
+    cotesBp,
+    salissureBp,
+    petitsCarreauxBp: fields.extras.includes("petitsCarreaux") ? (percent("petitsCarreaux", "Petits carreaux", 0) ?? 0) : 0,
+    encadrementsBp: fields.extras.includes("encadrements") ? (percent("encadrements", "Cadres et rebords", 0) ?? 0) : 0,
+    veranda,
+    hauteurBp,
+    etageSansAscenseur: fields.floors
+      ? { aPartirDe: Math.trunc(number("etage_aPartirDe", "Étage", 100, 0)), parEtageCents: euros("etage_prix", "Supplément par étage") ?? 0 }
+      : { aPartirDe: 0, parEtageCents: 0 },
+    frequenceRemiseBp,
+    visiteAuDelaDeVitres,
+  };
+  return Object.keys(errors).length > 0 ? { ok: false, fieldErrors: errors } : { ok: true, grid, minimumCents };
+}
+
+const ServiceFieldSchema = z.string().refine((v): v is ServiceKey => (WINDOW_SERVICES as readonly string[]).includes(v), "Prestation inconnue.");
+
+export async function saveWindowGridSettings(db: Db, actor: Actor, form: FormData): Promise<ActionResult> {
+  if (!can(actor, "settings:edit")) return actionError(FORBIDDEN);
+  const values = formObject(form);
+  const service = ServiceFieldSchema.safeParse(values.service);
+  if (!service.success) return actionError("Prestation inconnue : rechargez la page.");
+  const parsed = parseWindowGridForm(service.data as ServiceKey, values);
+  if (!parsed.ok) return actionError("Certains champs sont à corriger.", parsed.fieldErrors);
+  await saveWindowGrid(db, service.data as ServiceKey, parsed.grid, parsed.minimumCents);
+  return actionOk("Grille enregistrée. Les prochains devis l'utiliseront.");
+}
+
+// ---------------------------------------------------------------------------
+// Réglages des devis
+// ---------------------------------------------------------------------------
+
+const percentField = (label: string) =>
+  z
+    .string({ error: `${label} : indiquez un pourcentage.` })
+    .trim()
+    .transform((v, ctx) => {
+      const bp = parsePercentToBp(v);
+      if (bp === null || bp > 10_000) {
+        ctx.addIssue({ code: "custom", message: `${label} : pourcentage entre 0 et 100 attendu.` });
+        return z.NEVER;
+      }
+      return bp;
+    });
+
+const intField = (label: string, min: number, max: number) =>
+  z
+    .string({ error: `${label} : indiquez un nombre.` })
+    .trim()
+    .transform((v, ctx) => {
+      if (!/^\d{1,5}$/.test(v) || Number(v) < min || Number(v) > max) {
+        ctx.addIssue({ code: "custom", message: `${label} : nombre entier entre ${min} et ${max}.` });
+        return z.NEVER;
+      }
+      return Number(v);
+    });
+
+export const DevisFormSchema = z
+  .object({
+    tvaMode: z.enum(["franchise", "assujetti"], { error: "Choisissez le régime de TVA." }),
+    tauxTvaParticulier: percentField("TVA particuliers"),
+    tauxTvaPro: percentField("TVA professionnels"),
+    plancherHoraire: z
+      .string()
+      .trim()
+      .transform((v, ctx) => {
+        const cents = parseEurosToCents(v);
+        if (cents === null || cents > 100_000) {
+          ctx.addIssue({ code: "custom", message: "Plancher horaire : montant en euros attendu (ex. 26)." });
+          return z.NEVER;
+        }
+        return cents;
+      }),
+    validiteJours: intField("Validité", 1, 365),
+    seuilDeuxAgentsMinutes: intField("Seuil", 15, 2400),
+    sapActif: z
+      .string()
+      .optional()
+      .transform((v) => v === "on"),
+    sapNumeroDeclaration: z.string().trim().max(40, "40 caractères au plus.").default(""),
+  })
+  .refine((v) => !v.sapActif || v.sapNumeroDeclaration.length > 0, {
+    message: "Indiquez le numéro de déclaration « services à la personne » pour afficher le crédit d'impôt.",
+    path: ["sapNumeroDeclaration"],
+  });
+
+export async function saveDevisSettings(db: Db, actor: Actor, form: FormData): Promise<ActionResult> {
+  if (!can(actor, "settings:edit")) return actionError(FORBIDDEN);
+  const parsed = DevisFormSchema.safeParse(formObject(form));
+  if (!parsed.success) return actionErrorFromZod(parsed.error);
+  const v = parsed.data;
+  await updateSetting(db, "devis", actor.id, () => ({
+    tvaMode: v.tvaMode,
+    tauxTvaParticulierBp: v.tauxTvaParticulier,
+    tauxTvaProBp: v.tauxTvaPro,
+    plancherHoraireCents: v.plancherHoraire,
+    validiteJours: v.validiteJours,
+    seuilDeuxAgentsMinutes: v.seuilDeuxAgentsMinutes,
+    sapActif: v.sapActif,
+    sapNumeroDeclaration: v.sapNumeroDeclaration,
+  }));
+  return actionOk("Réglages des devis enregistrés.");
+}
+
+// ---------------------------------------------------------------------------
+// Frais de déplacement
+// ---------------------------------------------------------------------------
+
+/** Lignes répétées `trancheKm` / `trancheMontant` ; lignes vides ignorées. */
+export function parseTravelRows(form: FormData): { fees: TravelFees } | { error: string } {
+  const read = (name: string) => form.getAll(name).map((v) => (typeof v === "string" ? v.trim() : ""));
+  const kms = read("trancheKm");
+  const amounts = read("trancheMontant");
+  if (kms.length !== amounts.length) return { error: "Tableau des déplacements illisible : rechargez la page." };
+  const tranches: TravelFees["tranches"] = [];
+  for (let i = 0; i < kms.length; i += 1) {
+    if (kms[i] === "" && amounts[i] === "") continue;
+    const km = Number(kms[i].replace(",", "."));
+    if (!/^\d+([.,]\d+)?$/.test(kms[i]) || km <= 0 || km > 500) return { error: `Ligne ${i + 1} : distance en km attendue (ex. 10).` };
+    const cents = parseEurosToCents(amounts[i] === "" ? "0" : amounts[i]);
+    if (cents === null) return { error: `Ligne ${i + 1} : montant en euros attendu (ex. 8 ou 0).` };
+    tranches.push({ jusquaKm: km, montantCents: cents });
+  }
+  tranches.sort((a, b) => a.jusquaKm - b.jusquaKm);
+  const parsed = TravelFeesSchema.safeParse({ tranches });
+  if (!parsed.success) return { error: "Deux tranches ont la même distance, ou il y en a plus de 10." };
+  return { fees: parsed.data };
+}
+
+export async function saveTravelFees(db: DbOrTx, actor: Actor, form: FormData): Promise<ActionResult> {
+  if (!can(actor, "settings:edit")) return actionError(FORBIDDEN);
+  const parsed = parseTravelRows(form);
+  if ("error" in parsed) return actionError(parsed.error);
+  const area = await getActiveServiceArea(db);
+  await db.update(serviceAreas).set({ travelFees: parsed.fees, updatedAt: new Date() }).where(eq(serviceAreas.id, area.id));
+  return actionOk("Frais de déplacement enregistrés.");
+}

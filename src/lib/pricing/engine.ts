@@ -1,0 +1,296 @@
+/**
+ * Moteur de prix du lavage de vitres — fonction PURE (SPEC « Agent 2 — Pré-devis »).
+ * Aucun montant ne vient de l'IA : tout prix sort d'ici, à partir de la grille en base.
+ *
+ * Ordre du calcul (centimes entiers, chaque ligne arrondie au centime) :
+ *  1. vitres : prix par type × côtés lavés × quantité ;
+ *  2. ajustement de salissure sur les vitres (coefficient du dernier nettoyage) ;
+ *  3. options sur les vitres : petits carreaux, cadres et rebords ; forfait véranda ;
+ *     → prestations ;
+ *  4. majoration de hauteur sur les prestations (maison, commerce, copropriété), ou supplément
+ *     par étage sans ascenseur (appartement) ;
+ *  5. remise de fréquence (passage régulier) sur ce qui précède ;
+ *  6. frais de déplacement selon la distance ;
+ *  7. minimum de facturation, puis arrondi à l'euro ;
+ *  8. TVA (ou franchise), TTC, crédit d'impôt éventuel ;
+ *  9. temps estimé, nombre de personnes, alerte « sous le coût » (plancher horaire).
+ * « Visite nécessaire » (aucun montant) : grille absente, type de vitre non chiffré, quantité
+ * inconnue, hauteur ou véranda « sur visite », trop de vitres.
+ *
+ * Sans Zod ni base : utilisable aussi par le simulateur de Réglages, dans le navigateur.
+ */
+import {
+  SOILING_LEVEL_LABELS,
+  WINDOW_FREQUENCY_LABELS,
+  WINDOW_HEIGHT_LABELS,
+  WINDOW_ITEMS,
+  WINDOW_ITEM_LABELS,
+  WINDOW_SIDES_LABELS,
+  windowPaneCount,
+  type ContactType,
+  type ServiceKey,
+  type SoilingLevel,
+  type WindowDetails,
+} from "@/lib/domain";
+import { BP_ONE, applyBp, formatPercent, roundToEuro } from "./money";
+import type { StoredWindowGrid } from "./window-grid";
+
+export type PricingConfig = {
+  tvaMode: "franchise" | "assujetti";
+  tauxTvaParticulierBp: number;
+  tauxTvaProBp: number;
+  plancherHoraireCents: number;
+  seuilDeuxAgentsMinutes: number;
+  sap: { actif: boolean; numeroDeclaration: string };
+  /** Frais de déplacement par tranche de distance (croissantes). */
+  travelFees: { tranches: ReadonlyArray<{ jusquaKm: number; montantCents: number }> };
+};
+
+export type WindowPricingInput = {
+  service: ServiceKey;
+  clientType: ContactType | null;
+  details: WindowDetails;
+  soilingLevel: SoilingLevel | null;
+  floor: number | null;
+  hasElevator: boolean | null;
+  distanceKm: number | null;
+  /** Hypothèses déjà faites en construisant l'entrée (affichées à la personne qui valide). */
+  assumptions?: readonly string[];
+};
+
+export type QuoteLine = {
+  code: string;
+  label: string;
+  quantity: number | null;
+  unitPriceCents: number | null;
+  amountCents: number;
+};
+
+export type VisitReasonCode =
+  | "grille_absente"
+  | "quantite_inconnue"
+  | "prix_manquant"
+  | "hauteur_sur_visite"
+  | "veranda_sur_visite"
+  | "trop_de_vitres";
+
+export type VisitReason = { code: VisitReasonCode; detail: string };
+
+export type PricedQuote = {
+  kind: "devis";
+  lines: QuoteLine[];
+  /** Somme des lignes avant l'arrondi à l'euro. */
+  subtotalCents: number;
+  roundingCents: number;
+  totalHtCents: number;
+  /** Taux en points de base ; null = franchise. */
+  vatRateBp: number | null;
+  vatCents: number;
+  totalTtcCents: number;
+  vatMention: string | null;
+  /** Temps de travail total (minutes, arrondi aux 5 minutes supérieures). */
+  estimatedMinutes: number;
+  agentsCount: number;
+  /** Durée sur place (minutes) avec ce nombre de personnes. */
+  onSiteMinutes: number;
+  /** Prix HT sous le plancher horaire × temps estimé. */
+  belowCost: boolean;
+  taxCredit: { creditCents: number; resteAChargeCents: number; mention: string } | null;
+  assumptions: string[];
+};
+
+export type PricingResult = PricedQuote | { kind: "visite"; reasons: VisitReason[]; assumptions: string[] };
+
+export const VAT_FRANCHISE_MENTION = "TVA non applicable, art. 293 B du CGI";
+
+function line(code: string, label: string, amountCents: number, quantity: number | null = null, unitPriceCents: number | null = null): QuoteLine {
+  return { code, label, quantity, unitPriceCents, amountCents };
+}
+
+/** Frais de la tranche de distance ; au-delà de la dernière tranche, la dernière s'applique. */
+export function travelFeeCents(distanceKm: number | null, tranches: PricingConfig["travelFees"]["tranches"]): number {
+  if (distanceKm === null || tranches.length === 0) return 0;
+  const tranche = tranches.find((t) => distanceKm <= t.jusquaKm) ?? tranches[tranches.length - 1];
+  return tranche.montantCents;
+}
+
+/** Arrondi aux 5 minutes supérieures (temps de travail affiché et utilisé pour le plancher). */
+function roundUpMinutes(minutes: number): number {
+  return Math.max(5, Math.ceil(Math.round(minutes * 100) / 100 / 5) * 5);
+}
+
+export function priceWindows(input: WindowPricingInput, stored: StoredWindowGrid | null, config: PricingConfig): PricingResult {
+  const assumptions = [...(input.assumptions ?? [])];
+  if (!stored) {
+    return { kind: "visite", reasons: [{ code: "grille_absente", detail: "Aucune grille tarifaire réglée pour cette prestation." }], assumptions };
+  }
+  const { grid, minimumCents } = stored;
+  const d = input.details;
+  const reasons: VisitReason[] = [];
+
+  const sides = d.cotes ?? "les_deux";
+  if (!d.cotes) assumptions.push("Côtés non précisés : intérieur et extérieur comptés.");
+  const soiling = input.soilingLevel ?? "standard";
+  if (!input.soilingLevel) assumptions.push("État des vitres non précisé : salissure standard comptée.");
+  const sidesBp = grid.cotesBp[sides];
+
+  // 1. Vitres
+  const lines: QuoteLine[] = [];
+  let articlesCents = 0;
+  let minutes = 0;
+  for (const item of WINDOW_ITEMS) {
+    const qty = d.quantites[item] ?? 0;
+    if (qty <= 0) continue;
+    const article = grid.articles[item];
+    if (!article) {
+      reasons.push({ code: "prix_manquant", detail: `Aucun prix réglé pour : ${WINDOW_ITEM_LABELS[item].toLowerCase()}.` });
+      continue;
+    }
+    const unit = applyBp(article.prixCents, sidesBp);
+    const amount = unit * qty;
+    articlesCents += amount;
+    minutes += (article.minutes * qty * sidesBp) / BP_ONE;
+    lines.push(line(`vitres:${item}`, `${WINDOW_ITEM_LABELS[item]} (${WINDOW_SIDES_LABELS[sides].toLowerCase()})`, amount, qty, unit));
+  }
+  const hasVeranda = d.options.includes("veranda");
+  if (articlesCents === 0 && lines.length === 0 && !hasVeranda && reasons.length === 0) {
+    reasons.push({ code: "quantite_inconnue", detail: "Nombre de vitres inconnu." });
+  }
+  const panes = windowPaneCount(d);
+  if (grid.visiteAuDelaDeVitres !== null && panes > grid.visiteAuDelaDeVitres) {
+    reasons.push({ code: "trop_de_vitres", detail: `${panes} vitres : au-delà de ${grid.visiteAuDelaDeVitres}, une visite est prévue.` });
+  }
+
+  // 2. Salissure (sur les vitres)
+  const soilingAdjust = applyBp(articlesCents, grid.salissureBp[soiling]) - articlesCents;
+  if (soilingAdjust !== 0) {
+    lines.push(line("salissure", `Ajustement selon l'état (${SOILING_LEVEL_LABELS[soiling].toLowerCase()}, ${signedPercent(grid.salissureBp[soiling] - BP_ONE)})`, soilingAdjust));
+  }
+  minutes = (minutes * grid.salissureBp[soiling]) / BP_ONE;
+
+  // 3. Options
+  let optionsCents = 0;
+  if (d.options.includes("petitsCarreaux") && grid.petitsCarreauxBp > 0) {
+    const amount = applyBp(articlesCents, grid.petitsCarreauxBp);
+    optionsCents += amount;
+    lines.push(line("petits_carreaux", `Fenêtres à petits carreaux (+${formatPercent(grid.petitsCarreauxBp)})`, amount));
+  }
+  if (d.options.includes("encadrements") && grid.encadrementsBp > 0) {
+    const amount = applyBp(articlesCents, grid.encadrementsBp);
+    optionsCents += amount;
+    lines.push(line("encadrements", `Cadres et rebords (+${formatPercent(grid.encadrementsBp)})`, amount));
+  }
+  minutes = (minutes * (BP_ONE + (d.options.includes("petitsCarreaux") ? grid.petitsCarreauxBp : 0) + (d.options.includes("encadrements") ? grid.encadrementsBp : 0))) / BP_ONE;
+  if (hasVeranda) {
+    if (!grid.veranda) {
+      reasons.push({ code: "veranda_sur_visite", detail: "Véranda : chiffrée sur visite." });
+    } else {
+      optionsCents += grid.veranda.prixCents;
+      minutes += grid.veranda.minutes;
+      lines.push(line("veranda", "Véranda (forfait)", grid.veranda.prixCents, 1, grid.veranda.prixCents));
+    }
+  }
+  const prestationsCents = articlesCents + soilingAdjust + optionsCents;
+
+  // 4. Hauteur ou étages sans ascenseur
+  let accessCents = 0;
+  if (d.lieu === "appartement") {
+    const { aPartirDe, parEtageCents } = grid.etageSansAscenseur;
+    if (input.hasElevator === false && input.floor !== null && input.floor >= aPartirDe && parEtageCents > 0) {
+      const floors = input.floor - aPartirDe + 1;
+      accessCents = floors * parEtageCents;
+      lines.push(line("etages", `Accès sans ascenseur (${input.floor}ᵉ étage)`, accessCents, floors, parEtageCents));
+    }
+  } else {
+    const height = d.hauteur ?? "plain_pied";
+    if (!d.hauteur) assumptions.push("Hauteur non précisée : plain-pied compté.");
+    const heightBp = grid.hauteurBp[height];
+    if (heightBp === null) {
+      reasons.push({ code: "hauteur_sur_visite", detail: `Hauteur « ${WINDOW_HEIGHT_LABELS[height].toLowerCase()} » : chiffrée sur visite.` });
+    } else if (heightBp > 0) {
+      accessCents = applyBp(prestationsCents, heightBp);
+      minutes = (minutes * (BP_ONE + heightBp)) / BP_ONE;
+      lines.push(line("hauteur", `Majoration hauteur (${WINDOW_HEIGHT_LABELS[height].toLowerCase()}, +${formatPercent(heightBp)})`, accessCents));
+    }
+  }
+
+  if (reasons.length > 0) return { kind: "visite", reasons, assumptions };
+
+  // 5. Remise de fréquence
+  const frequency = d.frequence ?? "une_fois";
+  const discountBp = grid.frequenceRemiseBp[frequency];
+  let discountCents = 0;
+  if (discountBp > 0) {
+    discountCents = -applyBp(prestationsCents + accessCents, discountBp);
+    lines.push(line("frequence", `Remise passage régulier (${WINDOW_FREQUENCY_LABELS[frequency].toLowerCase()}, -${formatPercent(discountBp)})`, discountCents));
+  }
+
+  // 6. Déplacement
+  const travel = travelFeeCents(input.distanceKm, config.travelFees.tranches);
+  if (input.distanceKm === null && config.travelFees.tranches.length > 0) {
+    assumptions.push("Distance inconnue : déplacement non compté.");
+  }
+  if (travel > 0) {
+    lines.push(line("deplacement", `Déplacement (${formatKm(input.distanceKm)})`, travel));
+  }
+
+  // 7. Minimum puis arrondi
+  let subtotal = prestationsCents + accessCents + discountCents + travel;
+  if (subtotal < minimumCents) {
+    lines.push(line("minimum", "Complément au minimum de facturation", minimumCents - subtotal));
+    subtotal = minimumCents;
+  }
+  const totalHt = roundToEuro(subtotal);
+  const rounding = totalHt - subtotal;
+  if (rounding !== 0) lines.push(line("arrondi", "Arrondi à l'euro", rounding));
+
+  // 8. TVA, TTC, crédit d'impôt
+  const franchise = config.tvaMode === "franchise";
+  const vatRateBp = franchise ? null : input.clientType === "pro" ? config.tauxTvaProBp : config.tauxTvaParticulierBp;
+  const vatCents = vatRateBp === null ? 0 : applyBp(totalHt, vatRateBp);
+  const totalTtc = totalHt + vatCents;
+  const atHome = d.lieu === "maison" || d.lieu === "appartement";
+  const sapOk = config.sap.actif && config.sap.numeroDeclaration.trim().length > 0;
+  const taxCredit =
+    sapOk && atHome && input.clientType !== "pro"
+      ? {
+          creditCents: applyBp(totalTtc, 5000),
+          resteAChargeCents: totalTtc - applyBp(totalTtc, 5000),
+          mention: `Crédit d'impôt de 50 % des sommes versées pour les services à la personne (art. 199 sexdecies du CGI), dans la limite des plafonds en vigueur. Déclaration n° ${config.sap.numeroDeclaration.trim()}.`,
+        }
+      : null;
+
+  // 9. Temps, équipe, plancher
+  const estimatedMinutes = roundUpMinutes(minutes);
+  const agentsCount = estimatedMinutes > config.seuilDeuxAgentsMinutes ? 2 : 1;
+  const onSiteMinutes = roundUpMinutes(estimatedMinutes / agentsCount);
+  // Prix HT / heures de travail < plancher horaire (comparaison entière).
+  const belowCost = totalHt * 60 < config.plancherHoraireCents * estimatedMinutes;
+
+  return {
+    kind: "devis",
+    lines,
+    subtotalCents: subtotal,
+    roundingCents: rounding,
+    totalHtCents: totalHt,
+    vatRateBp,
+    vatCents,
+    totalTtcCents: totalTtc,
+    vatMention: franchise ? VAT_FRANCHISE_MENTION : null,
+    estimatedMinutes,
+    agentsCount,
+    onSiteMinutes,
+    belowCost,
+    taxCredit,
+    assumptions,
+  };
+}
+
+function signedPercent(bp: number): string {
+  return `${bp >= 0 ? "+" : "-"}${formatPercent(Math.abs(bp))}`;
+}
+
+function formatKm(km: number | null): string {
+  if (km === null) return "distance inconnue";
+  return `${String(Math.round(km * 10) / 10).replace(".", ",")} km`;
+}

@@ -48,6 +48,13 @@ export const LEAD_EVENT_LABELS: Record<string, string> = {
   alerte_non_traite: "Alerte : demande non traitée",
   retraitement: "Renvoyée dans le circuit automatique",
   notification_equipe: "Équipe prévenue",
+  // Agent 2 (src/agents/devis/journal.ts)
+  devis_prepare: "Pré-devis calculé",
+  devis_redige: "Pré-devis rédigé",
+  devis_redaction_echec: "Pré-devis sans texte (à rédiger par l'équipe)",
+  devis_soumis: "Pré-devis à valider",
+  devis_non_chiffre: "Pré-devis non calculé (à faire par l'équipe)",
+  devis_non_soumis: "Pré-devis gardé en brouillon",
 };
 
 export type RecordLeadEventInput = {

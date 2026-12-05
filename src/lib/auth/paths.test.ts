@@ -9,6 +9,7 @@ describe("isPublicPath (liste blanche du proxy)", () => {
     "/lavage-de-vitres/fontainebleau",
     "/mentions-legales",
     "/opengraph-image-12o0cb",
+    "/llms.txt",
     "/demande",
     "/demande/merci",
     "/completer/eyJhbGciOi.abc-def_123",

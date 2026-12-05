@@ -3,6 +3,8 @@ import { SETTINGS_DEFAULTS } from "@/lib/settings";
 import {
   buildSiteIdentity,
   businessEntityJsonLd,
+  faqJsonLd,
+  publicUrl,
   departmentOf,
   localBusinessJsonLd,
   mainCitiesLabel,
@@ -92,6 +94,37 @@ describe("identité du site", () => {
     const entity = businessEntityJsonLd(id, "https://exemple.fr");
     expect(entity).not.toHaveProperty("@context");
     expect(entity).toMatchObject({ "@type": "LocalBusiness", "@id": "https://exemple.fr/#entreprise" });
+  });
+
+  it("fiches ailleurs (Google, PagesJaunes…) : publiées en « sameAs » si l'adresse est valide ; lien d'avis", () => {
+    const id = buildSiteIdentity(
+      societe({
+        nom: "Albâtre",
+        lienFicheGoogle: "https://maps.app.goo.gl/AbCdEf",
+        lienPagesJaunes: "https://www.pagesjaunes.fr/pros/12345678",
+        lienFacebook: "javascript:alert(1)",
+        lienInstagram: "pas une adresse",
+        lienAvisGoogle: "https://g.page/r/abc/review",
+      }),
+      zone,
+    );
+    expect(id.profiles).toEqual([
+      { kind: "google", label: "Google", url: "https://maps.app.goo.gl/AbCdEf" },
+      { kind: "pagesjaunes", label: "PagesJaunes", url: "https://www.pagesjaunes.fr/pros/12345678" },
+    ]);
+    expect(id.reviewUrl).toBe("https://g.page/r/abc/review");
+    expect(localBusinessJsonLd(id, "https://exemple.fr").sameAs).toEqual(["https://maps.app.goo.gl/AbCdEf", "https://www.pagesjaunes.fr/pros/12345678"]);
+    expect(localBusinessJsonLd(buildSiteIdentity(societe(), zone), "https://exemple.fr")).not.toHaveProperty("sameAs");
+    expect(publicUrl("ftp://x.fr")).toBeNull();
+  });
+
+  it("questions fréquentes : balisage FAQPage identique au texte affiché", () => {
+    expect(faqJsonLd([])).toBeNull();
+    expect(faqJsonLd([{ question: "Le devis est-il payant ?", answer: "Non." }])).toEqual({
+      "@context": "https://schema.org",
+      "@type": "FAQPage",
+      mainEntity: [{ "@type": "Question", name: "Le devis est-il payant ?", acceptedAnswer: { "@type": "Answer", text: "Non." } }],
+    });
   });
 
   it("données structurées : aucune balise ne peut sortir du script", () => {

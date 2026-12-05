@@ -118,15 +118,22 @@ async function ownerChecks(base: string, seeded: DemoSeedResult, remote: Db) {
     contains: ["Lavage de vitres à Fontainebleau", "Étape 1 sur 3", 'value="77300"', "BreadcrumbList", "Rue Grande", "Lavage de vitres à Avon"],
   });
   await check(base, "public", "/lavage-de-vitres/paris", { status: 404 });
+  // Visibilité : questions fréquentes balisées, résumé pour les assistants IA.
+  await check(base, "public", "/lavage-de-vitres/avon", { status: 200, contains: ['"@type":"FAQPage"', "Vous déplacez-vous pour un studio"] });
+  await check(base, "public", "/llms.txt", { status: 200, contains: ["# Nettoyage Démo", "## Zone d'intervention", "## Questions fréquentes"] });
   // Image de partage de l'accueil : publique (robots des réseaux sociaux, sans session).
   const home = await check(base, "public", "/", { status: 200, contains: ['property="og:image"'] });
   const ogImage = /<meta property="og:image" content="https?:\/\/[^/"]+(\/[^"]+)"/.exec(home)?.[1]?.replaceAll("&amp;", "&");
   if (ogImage) await check(base, "public", ogImage, { status: 200, header: ["content-type", "image/png"] });
   else record("public image de partage", false, "balise og:image absente");
-  await check(base, "public", "/prestations/lavage-vitres-copropriete", {
+  const copro = await check(base, "public", "/prestations/lavage-vitres-copropriete", {
     status: 200,
-    contains: ["Lavage des vitres des parties communes", "Ce qui fait le prix", "Copropriété"],
+    contains: ["Lavage des vitres des parties communes", "Ce qui fait le prix", "Copropriété", "Laveur de vitres nettoyant une grande verrière"],
   });
+  // Photo de la prestation : servie par next/image, sans session (le proxy ne doit pas la rediriger).
+  const photo = /\/_next\/image\?url=[^"\s]+/.exec(copro)?.[0]?.replaceAll("&amp;", "&");
+  if (photo) await check(base, "public", photo, { status: 200, header: ["content-type", "image/"] }, { headers: { accept: "image/webp,*/*" } });
+  else record("public photo de prestation", false, "aucune image next/image dans la page");
   await check(base, "public", "/prestations/inconnue", { status: 404 });
   await check(base, "public", "/mentions-legales", { status: 200, contains: ["Mentions légales", "Nettoyage Démo", "[à compléter]"] });
   await check(base, "propriétaire", "/pipeline", { status: 200, contains: ["Pipeline", "Léa", "Hugo", "Mode simulation", "Nouvelle demande"] });
@@ -208,7 +215,11 @@ async function ownerChecks(base: string, seeded: DemoSeedResult, remote: Db) {
     status: 200,
     contains: ["Camille Durand (démo)", "pnpm user:create-owner", "Vous ne pouvez pas désactiver votre propre compte", "Compte actif"],
   });
-  await check(base, "propriétaire", "/reglages?onglet=grille", { status: 200, contains: ["Bientôt disponible"] });
+  // Grille tarifaire (phase 2) : vide au départ, rien n'est inventé ; simulateur présent.
+  await check(base, "propriétaire", "/reglages?onglet=grille", {
+    status: 200,
+    contains: ["Grille à remplir", "Frais de déplacement", "Grille : Lavage de vitres (logement)", "Essayer un calcul", "Visite nécessaire"],
+  });
   await check(base, "propriétaire", "/reglages?onglet=inconnu", { status: 200, contains: ["Nom commercial"] });
 
   console.log("\nAPI");

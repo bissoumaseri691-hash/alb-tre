@@ -3,11 +3,13 @@ import Link from "next/link";
 import { LogoMark } from "@/components/site/logo";
 import { QuoteCard } from "@/components/site/quote-card";
 import { CallToAction, Check, FaqSection } from "@/components/site/sections";
+import { CARD_SIZES_HALF, CARD_SIZES_THIRD, PhotoFrame } from "@/components/site/site-photo";
+import { photosForCards } from "@/content/photos";
 import { COMMITMENTS, HOW_IT_WORKS, THEME_COPY, faqFor, siteTheme, visibleGroups, type SiteTheme } from "@/content/site";
 import { servicePageFor } from "@/content/services";
 import { isWindowPlace, isServiceKey, windowPlacesForService, type WindowPlace } from "@/lib/domain";
 import { ZONE_PATH, communePath, sectorsWithPages } from "@/lib/site/communes";
-import { localBusinessJsonLd, mainCitiesLabel, serializeJsonLd, type SiteIdentity } from "@/lib/site/identity";
+import { faqJsonLd, localBusinessJsonLd, mainCitiesLabel, serializeJsonLd, type SiteIdentity } from "@/lib/site/identity";
 import { prepareDemandeForm, preselectedService } from "@/lib/site/form";
 import { loadSiteContext } from "@/lib/site/load";
 
@@ -52,6 +54,7 @@ export default async function HomePage({ searchParams }: Props) {
   const theme = siteTheme(offered);
   const copy = THEME_COPY[theme];
   const groups = visibleGroups(offered);
+  const groupPhotos = photosForCards(groups.map((g) => g.services[0].key));
   const sectors = sectorsWithPages(site);
   const jsonLd = localBusinessJsonLd(
     identity,
@@ -67,7 +70,10 @@ export default async function HomePage({ searchParams }: Props) {
 
   return (
     <>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }} />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd([jsonLd, faqJsonLd(faqFor(theme))].filter(Boolean)) }}
+      />
 
       {/* Accueil : promesse à gauche, formulaire à droite (au-dessus de la ligne de flottaison). */}
       <section className="site-hero">
@@ -113,28 +119,37 @@ export default async function HomePage({ searchParams }: Props) {
             <p className="text-lg text-[#3C4956]">{copy.servicesIntro}</p>
           </div>
           <div className={`mt-12 grid gap-5 ${groups.length === 3 ? "md:grid-cols-3" : "md:grid-cols-2"}`}>
-            {groups.map((group) => (
-              <article key={group.id} className="site-card flex flex-col p-6 sm:p-8">
-                <h3 className="font-display text-xl font-semibold">{group.title}</h3>
-                <p className="mt-2 text-[#3C4956]">{group.pitch}</p>
-                <ul className="mt-6 flex-1 divide-y divide-[#E4DDD0] border-t border-[#E4DDD0]">
-                  {group.services.map((s) => (
-                    <li key={s.key} className="flex items-start justify-between gap-4 py-3.5">
-                      <div>
-                        <p className="font-semibold">{s.name}</p>
-                        <p className="text-sm text-[#5B6670]">{s.detail}</p>
-                      </div>
-                      <Link href={`/?service=${s.key}#devis`} className="site-link-arrow" aria-label={`Devis pour : ${s.name}`}>
-                        Devis
-                      </Link>
-                    </li>
+            {groups.map((group, i) => (
+              <article key={group.id} className="site-card flex flex-col overflow-hidden">
+                {groupPhotos ? (
+                  <PhotoFrame
+                    photo={groupPhotos[i]}
+                    className="aspect-[3/2]"
+                    sizes={groups.length === 3 ? CARD_SIZES_THIRD : CARD_SIZES_HALF}
+                  />
+                ) : null}
+                <div className="flex flex-1 flex-col p-6 sm:p-8">
+                  <h3 className="font-display text-xl font-semibold">{group.title}</h3>
+                  <p className="mt-2 text-[#3C4956]">{group.pitch}</p>
+                  <ul className="mt-6 flex-1 divide-y divide-[#E4DDD0] border-t border-[#E4DDD0]">
+                    {group.services.map((s) => (
+                      <li key={s.key} className="flex items-start justify-between gap-4 py-3.5">
+                        <div>
+                          <p className="font-semibold">{s.name}</p>
+                          <p className="text-sm text-[#5B6670]">{s.detail}</p>
+                        </div>
+                        <Link href={`/?service=${s.key}#devis`} className="site-link-arrow" aria-label={`Devis pour : ${s.name}`}>
+                          Devis
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                  {group.services.map((s) => servicePageFor(s.key)).filter((p) => p !== null).map((p) => (
+                    <Link key={p.slug} href={`/prestations/${p.slug}`} className="mt-5 text-sm font-semibold text-[#1C2B3A] underline decoration-[#C9A46B] decoration-2 underline-offset-4">
+                      Tout savoir : {p.shortName.toLowerCase()}
+                    </Link>
                   ))}
-                </ul>
-                {group.services.map((s) => servicePageFor(s.key)).filter((p) => p !== null).map((p) => (
-                  <Link key={p.slug} href={`/prestations/${p.slug}`} className="mt-5 text-sm font-semibold text-[#1C2B3A] underline decoration-[#C9A46B] decoration-2 underline-offset-4">
-                    Tout savoir : {p.shortName.toLowerCase()}
-                  </Link>
-                ))}
+                </div>
               </article>
             ))}
           </div>

@@ -25,6 +25,10 @@ export const NOTIFICATION_KINDS = [
   "rappel_alerte",
   /** Relance : personne n'a encore rappelé. */
   "rappel_relance",
+  /** Agent 2 : pré-devis calculé, à valider. */
+  "devis_a_valider",
+  /** Agent 2 : pas de prix automatique, une visite est à proposer. */
+  "devis_visite",
 ] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 
@@ -57,6 +61,8 @@ export const NOTIFICATION_KIND_LABELS: Record<NotificationKind, string> = {
   lead_non_traite: "Lead non traité automatiquement",
   rappel_alerte: "Nouvelle demande : rappelez dans les 5 minutes",
   rappel_relance: "Toujours pas rappelé",
+  devis_a_valider: "Pré-devis à valider",
+  devis_visite: "Visite à proposer (pas de prix automatique)",
 };
 
 /** Alertes qui concernent une vraie personne à rappeler : jamais préfixées « [SIMULATION] ». */

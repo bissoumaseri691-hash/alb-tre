@@ -1,0 +1,175 @@
+/**
+ * Réglages > Grille tarifaire : lecture des formulaires (euros, pourcentages, champs vides),
+ * enregistrement, droits du propriétaire.
+ */
+import { randomUUID } from "node:crypto";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { serviceAreas, users } from "@/db/schema";
+import { createTestDb, type TestDb } from "@/db/testing";
+import type { CurrentUser } from "@/lib/auth/types";
+import {
+  parseTravelRows,
+  parseWindowGridForm,
+  saveDevisSettings,
+  saveTravelFees,
+  saveWindowGridSettings,
+  windowGridFields,
+} from "@/lib/dashboard/pricing-settings";
+import { seedDefaultServiceArea } from "@/lib/geo";
+import { loadPricingConfig, loadWindowGrid } from "@/lib/pricing";
+import { getSetting } from "@/lib/settings";
+
+const owner: Pick<CurrentUser, "id" | "role"> = { id: randomUUID(), role: "proprietaire" };
+const employee: Pick<CurrentUser, "id" | "role"> = { id: randomUUID(), role: "employe" };
+
+function form(values: Record<string, string | string[]>): FormData {
+  const data = new FormData();
+  for (const [key, value] of Object.entries(values)) {
+    if (Array.isArray(value)) for (const v of value) data.append(key, v);
+    else data.set(key, value);
+  }
+  return data;
+}
+
+const HOME_GRID = {
+  service: "vitres",
+  prix_fenetres: "12,50",
+  minutes_fenetres: "6",
+  prix_portesFenetres: "15",
+  minutes_portesFenetres: "8",
+  prix_baies: "25",
+  minutes_baies: "12",
+  prix_fenetresToit: "",
+  minutes_fenetresToit: "",
+  cotes_les_deux: "100",
+  cotes_exterieur: "60",
+  cotes_interieur: "50",
+  salissure_leger: "90",
+  salissure_standard: "",
+  salissure_tres_sale: "150",
+  petitsCarreaux: "50",
+  encadrements: "20",
+  veranda_prix: "40",
+  veranda_minutes: "45",
+  hauteur_plain_pied: "0",
+  hauteur_un_etage: "10",
+  hauteur_plusieurs_etages: "",
+  etage_aPartirDe: "3",
+  etage_prix: "3",
+  frequence_une_fois: "",
+  frequence_mensuel: "20",
+  frequence_trimestriel: "15",
+  frequence_semestriel: "10",
+  minimum: "60",
+  visiteAuDela: "",
+};
+
+let t: TestDb;
+
+beforeAll(async () => {
+  t = await createTestDb();
+  await t.db.insert(users).values({ id: owner.id, email: "patron@exemple.fr", role: "proprietaire" });
+  await seedDefaultServiceArea(t.db);
+});
+
+afterAll(async () => {
+  await t.close();
+});
+
+describe("champs proposés", () => {
+  it("selon la prestation : types de vitres, options et accès", () => {
+    expect(windowGridFields("vitres")).toEqual({
+      items: ["fenetres", "portesFenetres", "baies", "fenetresToit"],
+      extras: ["veranda", "petitsCarreaux", "encadrements"],
+      height: true,
+      floors: true,
+    });
+    expect(windowGridFields("vitres_professionnels")).toEqual({ items: ["fenetres", "vitrines", "portesVitrees"], extras: ["encadrements"], height: true, floors: false });
+    expect(windowGridFields("vitres_copropriete").items).toEqual(["fenetres", "portesVitrees", "entrees"]);
+  });
+});
+
+describe("grille des vitres", () => {
+  it("lit les euros et les pourcentages sans flottant ; vide = sans ajustement, ou sur visite pour la hauteur", () => {
+    const r = parseWindowGridForm("vitres", HOME_GRID);
+    if (!r.ok) throw new Error(JSON.stringify(r.fieldErrors));
+    expect(r.minimumCents).toBe(6000);
+    expect(r.grid.articles).toEqual({
+      fenetres: { prixCents: 1250, minutes: 6 },
+      portesFenetres: { prixCents: 1500, minutes: 8 },
+      baies: { prixCents: 2500, minutes: 12 },
+      fenetresToit: null,
+      vitrines: null,
+      portesVitrees: null,
+      entrees: null,
+    });
+    expect(r.grid).toMatchObject({
+      cotesBp: { les_deux: 10000, exterieur: 6000, interieur: 5000 },
+      salissureBp: { leger: 9000, standard: 10000, tres_sale: 15000 },
+      petitsCarreauxBp: 5000,
+      encadrementsBp: 2000,
+      veranda: { prixCents: 4000, minutes: 45 },
+      hauteurBp: { plain_pied: 0, un_etage: 1000, plusieurs_etages: null },
+      etageSansAscenseur: { aPartirDe: 3, parEtageCents: 300 },
+      frequenceRemiseBp: { une_fois: 0, mensuel: 2000, trimestriel: 1500, semestriel: 1000 },
+      visiteAuDelaDeVitres: null,
+    });
+  });
+
+  it("refuse des valeurs illisibles, avec un message par champ", () => {
+    const r = parseWindowGridForm("vitres", { ...HOME_GRID, prix_baies: "25,999", cotes_exterieur: "soixante", minimum: "-5", visiteAuDela: "0" });
+    expect(r.ok).toBe(false);
+    if (r.ok) return;
+    expect(Object.keys(r.fieldErrors).sort()).toEqual(["cotes_exterieur", "minimum", "prix_baies", "visiteAuDela"]);
+    expect(r.fieldErrors.prix_baies).toContain("baies vitrées");
+  });
+
+  it("au moins un type de vitre chiffré", () => {
+    const empty = Object.fromEntries(Object.entries(HOME_GRID).map(([k, v]) => [k, k.startsWith("prix_") ? "" : v]));
+    const r = parseWindowGridForm("vitres", empty);
+    expect(r.ok).toBe(false);
+  });
+
+  it("enregistre pour le propriétaire seulement", async () => {
+    expect((await saveWindowGridSettings(t.db, employee, form(HOME_GRID))).ok).toBe(false);
+    expect(await saveWindowGridSettings(t.db, owner, form(HOME_GRID))).toEqual({ ok: true, message: "Grille enregistrée. Les prochains devis l'utiliseront." });
+    expect(await loadWindowGrid(t.db, "vitres")).toMatchObject({ minimumCents: 6000, grid: { petitsCarreauxBp: 5000 } });
+    expect((await saveWindowGridSettings(t.db, owner, form({ ...HOME_GRID, service: "canape" }))).ok).toBe(false);
+  });
+});
+
+describe("réglages des devis", () => {
+  const DEVIS = { tvaMode: "franchise", tauxTvaParticulier: "20", tauxTvaPro: "20", plancherHoraire: "26", validiteJours: "30", seuilDeuxAgentsMinutes: "240" };
+
+  it("franchise de TVA, plancher et équipe", async () => {
+    expect((await saveDevisSettings(t.db, owner, form(DEVIS))).ok).toBe(true);
+    expect(await getSetting(t.db, "devis")).toMatchObject({ tvaMode: "franchise", plancherHoraireCents: 2600, sapActif: false });
+  });
+
+  it("crédit d'impôt : numéro de déclaration obligatoire ; employé refusé", async () => {
+    const r = await saveDevisSettings(t.db, owner, form({ ...DEVIS, sapActif: "on", sapNumeroDeclaration: "" }));
+    expect(r.ok).toBe(false);
+    if (r.ok) return;
+    expect(Object.keys(r.fieldErrors ?? {})).toEqual(["sapNumeroDeclaration"]);
+    expect((await saveDevisSettings(t.db, owner, form({ ...DEVIS, sapActif: "on", sapNumeroDeclaration: "SAP123456789" }))).ok).toBe(true);
+    expect((await saveDevisSettings(t.db, employee, form(DEVIS))).ok).toBe(false);
+  });
+});
+
+describe("frais de déplacement", () => {
+  it("lit les tranches (lignes vides ignorées), les trie, refuse les doublons", () => {
+    expect(parseTravelRows(form({ trancheKm: ["18", "", "10"], trancheMontant: ["8", "", "0"] }))).toEqual({
+      fees: { tranches: [{ jusquaKm: 10, montantCents: 0 }, { jusquaKm: 18, montantCents: 800 }] },
+    });
+    expect(parseTravelRows(form({ trancheKm: ["10", "10"], trancheMontant: ["0", "5"] }))).toHaveProperty("error");
+    expect(parseTravelRows(form({ trancheKm: ["dix"], trancheMontant: ["0"] }))).toHaveProperty("error");
+  });
+
+  it("enregistre sur la zone active, lu par le moteur", async () => {
+    expect((await saveTravelFees(t.db, owner, form({ trancheKm: ["10", "18"], trancheMontant: ["0", "8,50"] }))).ok).toBe(true);
+    expect((await loadPricingConfig(t.db)).travelFees.tranches).toEqual([{ jusquaKm: 10, montantCents: 0 }, { jusquaKm: 18, montantCents: 850 }]);
+    const [area] = await t.db.select().from(serviceAreas).limit(1);
+    expect(area.travelFees).toEqual({ tranches: [{ jusquaKm: 10, montantCents: 0 }, { jusquaKm: 18, montantCents: 850 }] });
+    expect((await saveTravelFees(t.db, employee, form({ trancheKm: ["5"], trancheMontant: ["0"] }))).ok).toBe(false);
+  });
+});

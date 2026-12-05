@@ -16,7 +16,8 @@ import {
 } from "@/lib/approvals";
 import { TEMPLATE_LABELS } from "@/lib/messaging";
 import { actionError, actionErrorFromZod, actionOk, type ActionResult } from "./context";
-import { approvalTypeLabel, displayName, messageChannelLabel, serviceLabel, APPROVAL_STATUS_LABELS } from "./format";
+import { formatEuros } from "@/lib/pricing/money";
+import { approvalTypeLabel, displayName, formatMinutes, messageChannelLabel, serviceLabel, APPROVAL_STATUS_LABELS } from "./format";
 
 // ---------------------------------------------------------------------------
 // Lecture
@@ -42,7 +43,44 @@ export type ApprovalCard = {
   comment: string | null;
   lead: { id: string; name: string; service: string } | null;
   message: MessagePreview | null;
+  /** Pré-devis de l'agent 2 (chiffres du moteur) ; se valide depuis la fiche, pas ici. */
+  quote: QuotePreview | null;
 };
+
+export type QuotePreview = {
+  needsVisit: boolean;
+  total: string | null;
+  workTime: string | null;
+  belowCost: boolean;
+  written: boolean;
+};
+
+const QuotePreviewSchema = z.object({
+  resultat: z.enum(["devis", "visite"]),
+  totalTtcCents: z.number().int().nullable(),
+  vatRateBp: z.number().int().nullable(),
+  estimatedMinutes: z.number().int().nullable(),
+  agentsCount: z.number().int().nullable(),
+  belowCost: z.boolean(),
+  redige: z.boolean(),
+});
+
+/** Aperçu d'un pré-devis enregistré par l'agent 2 ; null s'il est illisible ou d'un autre type. */
+export function quotePreviewOf(item: Pick<ApprovalListItem, "type" | "preview">): QuotePreview | null {
+  if (item.type !== "devis") return null;
+  const parsed = QuotePreviewSchema.safeParse(item.preview);
+  if (!parsed.success) return null;
+  const p = parsed.data;
+  const visit = p.resultat === "visite" || p.totalTtcCents === null;
+  return {
+    needsVisit: visit,
+    total: visit || p.totalTtcCents === null ? null : `${formatEuros(p.totalTtcCents)}${p.vatRateBp === null ? "" : " TTC"}`,
+    workTime:
+      p.estimatedMinutes === null ? null : `${formatMinutes(p.estimatedMinutes)} · ${(p.agentsCount ?? 1) > 1 ? `${p.agentsCount} personnes` : "1 personne"}`,
+    belowCost: p.belowCost,
+    written: p.redige,
+  };
+}
 
 const MessagePreviewSchema = z.object({
   channel: z.string(),
@@ -82,6 +120,7 @@ export function toApprovalCard(item: ApprovalListItem): ApprovalCard {
       ? { id: item.leadId, name: displayName({ firstName: item.leadFirstName }, "Sans prénom"), service: serviceLabel(item.leadService) }
       : null,
     message: messagePreviewOf(item),
+    quote: quotePreviewOf(item),
   };
 }
 

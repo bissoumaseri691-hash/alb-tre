@@ -32,6 +32,14 @@ export const CompanySettingsSchema = z.object({
   directeurPublication: z.string().default(""),
   /** Hébergeur du site : nom, adresse et téléphone (obligatoire dans les mentions légales). */
   hebergeur: z.string().default(""),
+  /**
+   * Fiches de la société sur d'autres sites (référencement local) : déclarées à Google comme
+   * « même entreprise » (`sameAs`) et affichées en pied de page. Vides : non publiées.
+   */
+  lienFicheGoogle: z.string().default(""),
+  lienPagesJaunes: z.string().default(""),
+  lienFacebook: z.string().default(""),
+  lienInstagram: z.string().default(""),
 });
 
 /** Code officiel géographique (INSEE) d'une commune : 5 caractères, 2A/2B pour la Corse. */
@@ -164,6 +172,32 @@ export const NotificationsSettingsSchema = z.object({
   whatsappLangue: z.string().trim().regex(/^[a-z]{2,3}(_[A-Z]{2})?$/, "Code de langue attendu (fr, fr_FR…)").default("fr"),
 });
 
+/**
+ * Devis (phase 2) : TVA, plancher horaire, validité, équipe, crédit d'impôt « services à la
+ * personne ». Les PRIX sont dans `price_rules` (Réglages > Grille tarifaire).
+ */
+export const DevisSettingsSchema = z
+  .object({
+    /** `franchise` : TVA non applicable (art. 293 B du CGI) ; `assujetti` : taux ci-dessous. */
+    tvaMode: z.enum(["franchise", "assujetti"]).default("assujetti"),
+    /** Taux de TVA en points de base (2000 = 20 %), particuliers / professionnels. */
+    tauxTvaParticulierBp: z.number().int().min(0).max(10_000).default(2000),
+    tauxTvaProBp: z.number().int().min(0).max(10_000).default(2000),
+    /** Plancher horaire HT (SPEC : 26 €/h) : en dessous, le devis est signalé « sous le coût ». */
+    plancherHoraireCents: z.number().int().min(0).max(100_000).default(2600),
+    /** Durée de validité d'un devis (jours). */
+    validiteJours: z.number().int().min(1).max(365).default(30),
+    /** Au-delà de ce temps de travail estimé (minutes), le devis prévoit deux personnes. */
+    seuilDeuxAgentsMinutes: z.number().int().min(15).max(2_400).default(240),
+    /** Crédit d'impôt de 50 % (services à la personne) : actif seulement avec un numéro de déclaration. */
+    sapActif: z.boolean().default(false),
+    sapNumeroDeclaration: z.string().trim().max(40).default(""),
+  })
+  .refine((v) => !v.sapActif || v.sapNumeroDeclaration.length > 0, {
+    message: "Le crédit d'impôt demande le numéro de déclaration « services à la personne ».",
+    path: ["sapNumeroDeclaration"],
+  });
+
 export const SETTINGS_SCHEMAS = {
   societe: CompanySettingsSchema,
   agents: AgentsSettingsSchema,
@@ -172,6 +206,7 @@ export const SETTINGS_SCHEMAS = {
   horaires: HorairesSettingsSchema,
   notifications: NotificationsSettingsSchema,
   site: SiteSettingsSchema,
+  devis: DevisSettingsSchema,
 } as const;
 
 export type SettingKey = keyof typeof SETTINGS_SCHEMAS;
@@ -199,6 +234,10 @@ export const SETTINGS_DEFAULTS: { [K in SettingKey]: SettingValue<K> } = {
     rcs: "",
     directeurPublication: "",
     hebergeur: "",
+    lienFicheGoogle: "",
+    lienPagesJaunes: "",
+    lienFacebook: "",
+    lienInstagram: "",
   },
   agents: {
     simulationGlobale: true,
@@ -270,5 +309,16 @@ export const SETTINGS_DEFAULTS: { [K in SettingKey]: SettingValue<K> } = {
   site: {
     nomZone: "",
     secteurs: [],
+  },
+  // Points de départ (SPEC : plancher 26 €/h) ; TVA, équipe et crédit d'impôt à régler.
+  devis: {
+    tvaMode: "assujetti",
+    tauxTvaParticulierBp: 2000,
+    tauxTvaProBp: 2000,
+    plancherHoraireCents: 2600,
+    validiteJours: 30,
+    seuilDeuxAgentsMinutes: 240,
+    sapActif: false,
+    sapNumeroDeclaration: "",
   },
 };

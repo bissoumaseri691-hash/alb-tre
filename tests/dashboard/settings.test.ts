@@ -48,6 +48,10 @@ const COMPANY = {
   rcs: "RCS Melun 732 829 320",
   directeurPublication: "Camille Martin",
   hebergeur: "Hébergeur Exemple, 1 rue du Serveur, 75000 Paris",
+  lienFicheGoogle: "",
+  lienPagesJaunes: "https://www.pagesjaunes.fr/pros/12345678",
+  lienFacebook: "",
+  lienInstagram: "",
 };
 
 beforeAll(async () => {

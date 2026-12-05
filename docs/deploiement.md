@@ -36,7 +36,7 @@ Règles :
 ## 3. Mise en place Vercel
 
 1. Importer le dépôt dans Vercel (framework détecté : Next.js ; commande de build `pnpm build` ; pnpm est lu dans `packageManager`).
-2. *Settings* > *Functions* > *Function Regions* : choisir **Paris (`cdg1`)**. (Équivalent : `"regions": ["cdg1"]` dans un `vercel.json`, non fourni pour garder le réglage dans le tableau de bord.)
+2. Fonctions à **Paris (`cdg1`)** : fixé par `vercel.json` (`"regions": ["cdg1"]`), qui prime sur le réglage *Settings* > *Functions* du tableau de bord.
 3. *Settings* > *Environment Variables* : renseigner chaque variable de [`.env.example`](../.env.example) **séparément pour Production et pour Preview (staging)** :
 
 | Variable | Staging | Production | Remarque |

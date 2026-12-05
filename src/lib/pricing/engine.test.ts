@@ -1,0 +1,329 @@
+/**
+ * Moteur de prix des vitres : cas chiffrés à la main sur une grille d'EXEMPLE (prix fictifs,
+ * choisis pour se vérifier de tête ; ce ne sont pas les tarifs de la société). Un écart d'un
+ * centime fait échouer la suite (SPEC). Les 30 cas chiffrés par le dirigeant sur SA grille
+ * viendront s'ajouter dans `engine-owner-cases.test.ts`.
+ */
+import { describe, expect, it } from "vitest";
+import type { WindowDetails } from "@/lib/domain";
+import { VAT_FRANCHISE_MENTION, priceWindows, travelFeeCents, type PricedQuote, type PricingConfig, type PricingResult, type WindowPricingInput } from "./engine";
+import { applyBp, formatEuros, parseEurosToCents, parsePercentToBp, roundToEuro } from "./money";
+import type { StoredWindowGrid, WindowGrid } from "./window-grid";
+
+const GRID: WindowGrid = {
+  articles: {
+    fenetres: { prixCents: 1000, minutes: 6 },
+    portesFenetres: { prixCents: 1500, minutes: 8 },
+    baies: { prixCents: 2500, minutes: 12 },
+    fenetresToit: { prixCents: 2000, minutes: 10 },
+    vitrines: { prixCents: 3000, minutes: 15 },
+    portesVitrees: { prixCents: 1500, minutes: 8 },
+    entrees: { prixCents: 2000, minutes: 10 },
+  },
+  cotesBp: { les_deux: 10000, exterieur: 6000, interieur: 5000 },
+  salissureBp: { leger: 9000, standard: 10000, tres_sale: 15000 },
+  petitsCarreauxBp: 5000,
+  encadrementsBp: 2000,
+  veranda: { prixCents: 4000, minutes: 45 },
+  hauteurBp: { plain_pied: 0, un_etage: 1000, plusieurs_etages: 2500 },
+  etageSansAscenseur: { aPartirDe: 3, parEtageCents: 300 },
+  frequenceRemiseBp: { une_fois: 0, mensuel: 2000, trimestriel: 1500, semestriel: 1000 },
+  visiteAuDelaDeVitres: null,
+};
+const STORED: StoredWindowGrid = { grid: GRID, minimumCents: 6000 };
+
+const CONFIG: PricingConfig = {
+  tvaMode: "franchise",
+  tauxTvaParticulierBp: 2000,
+  tauxTvaProBp: 2000,
+  plancherHoraireCents: 2600,
+  seuilDeuxAgentsMinutes: 240,
+  sap: { actif: false, numeroDeclaration: "" },
+  travelFees: {
+    tranches: [
+      { jusquaKm: 10, montantCents: 0 },
+      { jusquaKm: 20, montantCents: 800 },
+      { jusquaKm: 30, montantCents: 1500 },
+    ],
+  },
+};
+
+function house(quantites: WindowDetails["quantites"], extra: Partial<WindowDetails> = {}): WindowDetails {
+  return { lieu: "maison", quantites, cotes: "les_deux", hauteur: "plain_pied", dernierNettoyage: "moins_6_mois", options: [], ...extra };
+}
+
+function input(details: WindowDetails, extra: Partial<WindowPricingInput> = {}): WindowPricingInput {
+  return { service: "vitres", clientType: "particulier", details, soilingLevel: "standard", floor: null, hasElevator: null, distanceKm: 5, ...extra };
+}
+
+function quote(i: WindowPricingInput, stored: StoredWindowGrid | null = STORED, config: PricingConfig = CONFIG): PricedQuote {
+  const r = priceWindows(i, stored, config);
+  if (r.kind !== "devis") throw new Error(`Devis attendu, visite : ${JSON.stringify(r.reasons)}`);
+  // Invariant : la somme des lignes est le total HT.
+  expect(r.lines.reduce((s, l) => s + l.amountCents, 0)).toBe(r.totalHtCents);
+  return r;
+}
+
+function amounts(q: PricedQuote): Record<string, number> {
+  return Object.fromEntries(q.lines.map((l) => [l.code, l.amountCents]));
+}
+
+function visit(r: PricingResult): string[] {
+  if (r.kind !== "visite") throw new Error("Visite attendue");
+  return r.reasons.map((x) => x.code);
+}
+
+describe("argent", () => {
+  it("arrondis au centime et à l'euro, demi vers le haut", () => {
+    expect(applyBp(1005, 5000)).toBe(503);
+    expect(applyBp(1000, 6000)).toBe(600);
+    expect(applyBp(-1005, 5000)).toBe(-503);
+    expect(roundToEuro(8050)).toBe(8100);
+    expect(roundToEuro(7910)).toBe(7900);
+    expect(roundToEuro(12155)).toBe(12200);
+    expect(() => applyBp(10.5, 100)).toThrow();
+  });
+
+  it("lecture et affichage", () => {
+    expect(formatEuros(123456)).toBe("1 234,56 €".replace(" ", " "));
+    expect(formatEuros(-50)).toBe("-0,50 €");
+    expect(parseEurosToCents("12,5")).toBe(1250);
+    expect(parseEurosToCents("12")).toBe(1200);
+    expect(parseEurosToCents("0,05 €")).toBe(5);
+    expect(parseEurosToCents("12,345")).toBeNull();
+    expect(parseEurosToCents("-3")).toBeNull();
+    expect(parsePercentToBp("12,5 %")).toBe(1250);
+    expect(parsePercentToBp("100")).toBe(10000);
+    expect(parsePercentToBp("abc")).toBeNull();
+  });
+});
+
+describe("vitres d'une maison", () => {
+  it("1. 8 fenêtres et 2 baies, les deux côtés, plain-pied, à 5 km", () => {
+    const q = quote(input(house({ fenetres: 8, baies: 2 })));
+    expect(q.lines).toEqual([
+      { code: "vitres:fenetres", label: "Fenêtres (intérieur et extérieur)", quantity: 8, unitPriceCents: 1000, amountCents: 8000 },
+      { code: "vitres:baies", label: "Baies vitrées (intérieur et extérieur)", quantity: 2, unitPriceCents: 2500, amountCents: 5000 },
+    ]);
+    expect(q).toMatchObject({ totalHtCents: 13000, vatRateBp: null, vatCents: 0, totalTtcCents: 13000, vatMention: VAT_FRANCHISE_MENTION });
+    expect(q).toMatchObject({ estimatedMinutes: 75, agentsCount: 1, onSiteMinutes: 75, belowCost: false, roundingCents: 0, taxCredit: null });
+  });
+
+  it("2. extérieur seulement : 60 % du prix par vitre", () => {
+    const q = quote(input(house({ fenetres: 8, baies: 2 }, { cotes: "exterieur" })));
+    expect(q.lines.map((l) => [l.unitPriceCents, l.amountCents])).toEqual([[600, 4800], [1500, 3000]]);
+    expect(q.totalHtCents).toBe(7800);
+    expect(q.estimatedMinutes).toBe(45); // 72 × 0,6 = 43,2
+  });
+
+  it("3. intérieur seulement, 3 fenêtres : minimum de facturation", () => {
+    const q = quote(input(house({ fenetres: 3 }, { cotes: "interieur" })));
+    expect(amounts(q)).toEqual({ "vitres:fenetres": 1500, minimum: 4500 });
+    expect(q.totalHtCents).toBe(6000);
+    expect(q.estimatedMinutes).toBe(10); // 9 minutes
+  });
+
+  it("4. très sale : +50 % sur les vitres, temps × 1,5", () => {
+    const q = quote(input(house({ fenetres: 8 }), { soilingLevel: "tres_sale" }));
+    expect(amounts(q)).toEqual({ "vitres:fenetres": 8000, salissure: 4000 });
+    expect(q.totalHtCents).toBe(12000);
+    expect(q.estimatedMinutes).toBe(75); // 48 × 1,5 = 72
+  });
+
+  it("5. entretenues récemment : -10 %", () => {
+    const q = quote(input(house({ fenetres: 8 }), { soilingLevel: "leger" }));
+    expect(amounts(q)).toEqual({ "vitres:fenetres": 8000, salissure: -800 });
+    expect(q.totalHtCents).toBe(7200);
+  });
+
+  it("6. petits carreaux : +50 % sur les vitres", () => {
+    const q = quote(input(house({ fenetres: 8 }, { options: ["petitsCarreaux"] })));
+    expect(amounts(q)).toEqual({ "vitres:fenetres": 8000, petits_carreaux: 4000 });
+    expect(q.estimatedMinutes).toBe(75);
+  });
+
+  it("7. petits carreaux et cadres : +50 % et +20 %, calculés sur les vitres", () => {
+    const q = quote(input(house({ fenetres: 10 }, { options: ["petitsCarreaux", "encadrements"] })));
+    expect(amounts(q)).toEqual({ "vitres:fenetres": 10000, petits_carreaux: 5000, encadrements: 2000 });
+    expect(q.totalHtCents).toBe(17000);
+    expect(q.estimatedMinutes).toBe(105); // 60 × 1,7 = 102
+  });
+
+  it("8. véranda : forfait et temps ajoutés", () => {
+    const q = quote(input(house({ fenetres: 4 }, { options: ["veranda"] })));
+    expect(amounts(q)).toEqual({ "vitres:fenetres": 4000, veranda: 4000 });
+    expect(q.estimatedMinutes).toBe(70); // 24 + 45
+  });
+
+  it("9. un étage : +10 % sur les prestations", () => {
+    const q = quote(input(house({ fenetres: 8, baies: 2 }, { hauteur: "un_etage" })));
+    expect(amounts(q)).toMatchObject({ hauteur: 1300 });
+    expect(q.totalHtCents).toBe(14300);
+    expect(q.estimatedMinutes).toBe(80); // 72 × 1,1 = 79,2
+  });
+
+  it("10. deux étages ou plus : +25 %", () => {
+    const q = quote(input(house({ fenetres: 6, fenetresToit: 1 }, { hauteur: "plusieurs_etages" })));
+    expect(amounts(q)).toEqual({ "vitres:fenetres": 6000, "vitres:fenetresToit": 2000, hauteur: 2000 });
+    expect(q.estimatedMinutes).toBe(60); // 46 × 1,25 = 57,5
+  });
+
+  it("11. arrondi à l'euro, vers le haut ou vers le bas", () => {
+    const up = quote(input(house({ fenetres: 7 })), { grid: { ...GRID, articles: { ...GRID.articles, fenetres: { prixCents: 1150, minutes: 6 } } }, minimumCents: 6000 });
+    expect(amounts(up)).toEqual({ "vitres:fenetres": 8050, arrondi: 50 });
+    expect(up).toMatchObject({ subtotalCents: 8050, roundingCents: 50, totalHtCents: 8100 });
+    const down = quote(input(house({ fenetres: 7 })), { grid: { ...GRID, articles: { ...GRID.articles, fenetres: { prixCents: 1130, minutes: 6 } } }, minimumCents: 6000 });
+    expect(down).toMatchObject({ roundingCents: -10, totalHtCents: 7900 });
+  });
+
+  it("12. passage tous les mois : -20 %", () => {
+    const q = quote(input(house({ fenetres: 8, baies: 2 }, { frequence: "mensuel" })));
+    expect(amounts(q)).toMatchObject({ frequence: -2600 });
+    expect(q.totalHtCents).toBe(10400);
+  });
+
+  it("13. tous les 3 mois avec un étage : remise sur prestations et hauteur, puis arrondi", () => {
+    const q = quote(input(house({ fenetres: 8, baies: 2 }, { hauteur: "un_etage", frequence: "trimestriel" })));
+    expect(amounts(q)).toMatchObject({ hauteur: 1300, frequence: -2145, arrondi: 45 });
+    expect(q.totalHtCents).toBe(12200); // 12 155 → 122 €
+  });
+
+  it("14. 2 fois par an : -10 %", () => {
+    const q = quote(input(house({ portesFenetres: 4 }, { frequence: "semestriel" })));
+    expect(amounts(q)).toEqual({ "vitres:portesFenetres": 6000, frequence: -600, minimum: 600 });
+    expect(q.totalHtCents).toBe(6000);
+  });
+});
+
+describe("déplacement et minimum", () => {
+  it("15. à 15 km : tranche de 8 €", () => {
+    expect(quote(input(house({ fenetres: 8, baies: 2 }), { distanceKm: 15 })).totalHtCents).toBe(13800);
+  });
+
+  it("16. à 25 km : 15 € ; 17. au-delà de la dernière tranche : la dernière s'applique", () => {
+    expect(quote(input(house({ fenetres: 8, baies: 2 }), { distanceKm: 25 })).totalHtCents).toBe(14500);
+    expect(quote(input(house({ fenetres: 8, baies: 2 }), { distanceKm: 40 })).totalHtCents).toBe(14500);
+    expect(travelFeeCents(10, CONFIG.travelFees.tranches)).toBe(0);
+    expect(travelFeeCents(10.01, CONFIG.travelFees.tranches)).toBe(800);
+    expect(travelFeeCents(12, [])).toBe(0);
+  });
+
+  it("18. distance inconnue : pas de déplacement, hypothèse signalée", () => {
+    const q = quote(input(house({ fenetres: 8, baies: 2 }), { distanceKm: null }));
+    expect(q.totalHtCents).toBe(13000);
+    expect(q.assumptions).toContain("Distance inconnue : déplacement non compté.");
+  });
+
+  it("19. petit chantier avec déplacement : complément jusqu'au minimum", () => {
+    const q = quote(input(house({ fenetres: 2 }), { distanceKm: 15 }));
+    expect(amounts(q)).toEqual({ "vitres:fenetres": 2000, deplacement: 800, minimum: 3200 });
+    expect(q.totalHtCents).toBe(6000);
+  });
+});
+
+describe("appartements", () => {
+  const flat = (quantites: WindowDetails["quantites"]) => ({ ...house(quantites), lieu: "appartement" as const, hauteur: undefined });
+
+  it("20. 5e étage sans ascenseur : 3 € par étage à partir du 3e", () => {
+    const q = quote(input(flat({ fenetres: 4, portesFenetres: 1 }), { floor: 5, hasElevator: false }));
+    expect(amounts(q)).toEqual({ "vitres:fenetres": 4000, "vitres:portesFenetres": 1500, etages: 900 });
+    expect(q.lines.find((l) => l.code === "etages")).toMatchObject({ quantity: 3, unitPriceCents: 300 });
+  });
+
+  it("21. avec ascenseur, ou 22. sous le 3e étage : pas de supplément ; la hauteur ne compte pas", () => {
+    expect(amounts(quote(input(flat({ fenetres: 4, portesFenetres: 1 }), { floor: 5, hasElevator: true })))).not.toHaveProperty("etages");
+    const low = quote(input({ ...flat({ fenetres: 7 }), hauteur: "plusieurs_etages" }, { floor: 2, hasElevator: false }));
+    expect(amounts(low)).toEqual({ "vitres:fenetres": 7000 });
+    expect(low.assumptions.some((a) => a.includes("Hauteur"))).toBe(false);
+  });
+});
+
+describe("professionnels et copropriétés", () => {
+  const shop = (quantites: WindowDetails["quantites"]): WindowDetails => ({ lieu: "commerce", quantites, cotes: "les_deux", hauteur: "plain_pied", options: [] });
+
+  it("23. commerce : vitrines et portes vitrées", () => {
+    const q = quote(input(shop({ vitrines: 4, portesVitrees: 2 }), { service: "vitres_professionnels", clientType: "pro" }));
+    expect(q.totalHtCents).toBe(15000);
+    expect(q.estimatedMinutes).toBe(80); // 60 + 16 = 76
+  });
+
+  it("24. TVA : 20 % pour un pro, 10 % pour un particulier si réglé ainsi", () => {
+    const vat: PricingConfig = { ...CONFIG, tvaMode: "assujetti", tauxTvaParticulierBp: 1000, tauxTvaProBp: 2000 };
+    const pro = quote(input(shop({ vitrines: 4, portesVitrees: 2 }), { service: "vitres_professionnels", clientType: "pro" }), STORED, vat);
+    expect(pro).toMatchObject({ totalHtCents: 15000, vatRateBp: 2000, vatCents: 3000, totalTtcCents: 18000, vatMention: null });
+    const home = quote(input(house({ fenetres: 8, baies: 2 })), STORED, vat);
+    expect(home).toMatchObject({ vatRateBp: 1000, vatCents: 1300, totalTtcCents: 14300 });
+  });
+
+  it("25. au-delà du seuil de vitres : visite nécessaire", () => {
+    const pros: StoredWindowGrid = { grid: { ...GRID, visiteAuDelaDeVitres: 40 }, minimumCents: 6000 };
+    expect(visit(priceWindows(input(shop({ vitrines: 30, portesVitrees: 15 }), { service: "vitres_professionnels", clientType: "pro" }), pros, CONFIG))).toEqual(["trop_de_vitres"]);
+    // 40 tout juste : devis.
+    expect(priceWindows(input(shop({ vitrines: 25, portesVitrees: 15 }), { service: "vitres_professionnels", clientType: "pro" }), pros, CONFIG).kind).toBe("devis");
+  });
+
+  it("26. copropriété : les entrées sont chiffrées mais ne comptent pas comme des vitres", () => {
+    const copro: WindowDetails = { lieu: "copropriete", quantites: { entrees: 3, portesVitrees: 6, fenetres: 12 }, cotes: "les_deux", hauteur: "plain_pied", options: [] };
+    const q = quote(input(copro, { service: "vitres_copropriete", clientType: "pro" }), { grid: { ...GRID, visiteAuDelaDeVitres: 18 }, minimumCents: 6000 });
+    expect(q.totalHtCents).toBe(27000);
+    expect(q.estimatedMinutes).toBe(150);
+  });
+});
+
+describe("temps, équipe et plancher", () => {
+  it("27. plus de 4 heures de travail : deux personnes", () => {
+    const q = quote(input(house({ fenetres: 30, baies: 10 })));
+    expect(q).toMatchObject({ totalHtCents: 55000, estimatedMinutes: 300, agentsCount: 2, onSiteMinutes: 150 });
+  });
+
+  it("28. prix trop bas pour le temps : alerte « sous le coût »", () => {
+    const cheap: StoredWindowGrid = { grid: { ...GRID, articles: { ...GRID.articles, fenetres: { prixCents: 500, minutes: 20 } } }, minimumCents: 6000 };
+    const q = quote(input(house({ fenetres: 10 })), cheap);
+    expect(q.totalHtCents).toBe(6000);
+    expect(q.estimatedMinutes).toBe(200);
+    expect(q.belowCost).toBe(true); // 60 € pour 3 h 20 < 26 €/h
+    expect(quote(input(house({ fenetres: 8, baies: 2 }))).belowCost).toBe(false);
+  });
+});
+
+describe("crédit d'impôt services à la personne", () => {
+  const sap: PricingConfig = { ...CONFIG, sap: { actif: true, numeroDeclaration: "SAP123456789" } };
+
+  it("29. particulier à domicile : 50 % du TTC, mention avec le numéro de déclaration", () => {
+    const q = quote(input(house({ fenetres: 8, baies: 2 })), STORED, sap);
+    expect(q.taxCredit).toMatchObject({ creditCents: 6500, resteAChargeCents: 6500 });
+    expect(q.taxCredit?.mention).toContain("SAP123456789");
+  });
+
+  it("30. jamais pour un pro, un commerce, ou sans numéro de déclaration", () => {
+    expect(quote(input(house({ fenetres: 8 }), { clientType: "pro" }), STORED, sap).taxCredit).toBeNull();
+    const shopDetails: WindowDetails = { lieu: "commerce", quantites: { vitrines: 4 }, cotes: "les_deux", hauteur: "plain_pied", options: [] };
+    expect(quote(input(shopDetails, { service: "vitres_professionnels" }), STORED, sap).taxCredit).toBeNull();
+    expect(quote(input(house({ fenetres: 8 })), STORED, { ...sap, sap: { actif: true, numeroDeclaration: " " } }).taxCredit).toBeNull();
+  });
+});
+
+describe("visite nécessaire et hypothèses", () => {
+  it("31. aucune grille, type non chiffré, quantité inconnue, hauteur ou véranda sur visite", () => {
+    expect(visit(priceWindows(input(house({ fenetres: 8 })), null, CONFIG))).toEqual(["grille_absente"]);
+    const partial: StoredWindowGrid = {
+      grid: { ...GRID, articles: { ...GRID.articles, fenetresToit: null }, veranda: null, hauteurBp: { ...GRID.hauteurBp, plusieurs_etages: null } },
+      minimumCents: 6000,
+    };
+    expect(visit(priceWindows(input(house({ fenetresToit: 2, fenetres: 3 })), partial, CONFIG))).toEqual(["prix_manquant"]);
+    expect(visit(priceWindows(input(house({})), STORED, CONFIG))).toEqual(["quantite_inconnue"]);
+    expect(visit(priceWindows(input(house({ fenetres: 3 }, { hauteur: "plusieurs_etages" })), partial, CONFIG))).toEqual(["hauteur_sur_visite"]);
+    expect(visit(priceWindows(input(house({ fenetres: 3 }, { options: ["veranda"] })), partial, CONFIG))).toEqual(["veranda_sur_visite"]);
+  });
+
+  it("32. informations manquantes : valeurs prudentes, signalées à la personne qui valide", () => {
+    const d: WindowDetails = { lieu: "maison", quantites: { fenetres: 8, baies: 2 }, options: [] };
+    const q = quote(input(d, { soilingLevel: null }));
+    expect(q.totalHtCents).toBe(13000);
+    expect(q.assumptions).toEqual([
+      "Côtés non précisés : intérieur et extérieur comptés.",
+      "État des vitres non précisé : salissure standard comptée.",
+      "Hauteur non précisée : plain-pied compté.",
+    ]);
+  });
+});
