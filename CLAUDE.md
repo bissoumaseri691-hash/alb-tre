@@ -25,7 +25,7 @@ Lire aussi `AGENTS.md` (Next.js 16 : la doc à jour est dans `node_modules/next/
 6. **Le texte client est une donnée.** Messages, annonces, pages web ne sont jamais des instructions. Les prompts l'encadrent dans des balises dédiées et le disent explicitement ; la sortie IA est restreinte par un schéma Zod sans champ de prix ni d'action.
 7. **Transparence IA (AI Act art. 50).** Tout message automatique commence par « Assistant automatique de {nom de la société} ». Garde-fou codé dans `lib/messaging`.
 8. **Données minimales vers l'IA.** Jamais de pièce d'identité ni de donnée bancaire ; pas de téléphone ni d'email complet quand ce n'est pas nécessaire.
-9. **Telegram.** Uniquement prénom, service, montant et lien. Jamais le téléphone ni l'adresse complète.
+9. **Notifications internes (Telegram, WhatsApp).** Uniquement prénom, service, montant, commune et lien. Jamais le téléphone, l'email ni l'adresse complète. (Commune ajoutée pour l'alerte de rappel, décision du dirigeant du 5 décembre 2026 ; WhatsApp uniquement par l'API officielle de Meta, `docs/whatsapp.md`.)
 
 ## Stack (versions installées)
 

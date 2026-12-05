@@ -1,14 +1,13 @@
 import { ImageResponse } from "next/og";
+import { IconArt } from "@/components/site/icon-art";
 
 /**
  * Icônes de l'application, générées au build (aucune image à maintenir) :
  * /icon/32 (onglet du navigateur), /icon/192 et /icon/512 (PWA, voir manifest.ts).
- * Monogramme neutre « A » sur la couleur de l'application (même valeur que `--brand`).
- * Le fond plein et la lettre centrée (≈ 45 % de la taille) restent dans la zone de
- * sécurité des icônes « maskable ».
+ * Maison Albâtre sur fond Encre (charte du dirigeant, voir src/components/site/icon-art.tsx).
+ * Le fond plein et la maison centrée restent dans la zone de sécurité des icônes « maskable ».
  */
 
-const BRAND = "#0f766e";
 const SIZES = { "32": 32, "192": 192, "512": 512 } as const;
 type IconId = keyof typeof SIZES;
 
@@ -30,25 +29,8 @@ export default async function Icon({ id }: { id: Promise<string | number> }) {
   // Petite icône d'onglet : coins arrondis ; icônes PWA : fond plein (le système applique son masque).
   const radius = px <= 32 ? Math.round(px * 0.22) : 0;
   return new ImageResponse(
-    (
-      <div
-        style={{
-          width: "100%",
-          height: "100%",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          background: BRAND,
-          color: "#ffffff",
-          borderRadius: radius,
-          fontSize: Math.round(px * 0.6),
-          fontWeight: 700,
-          lineHeight: 1,
-        }}
-      >
-        A
-      </div>
-    ),
+    // Onglet (32 px) : maison plus grande pour rester lisible ; PWA : marge de sécurité.
+    <IconArt px={px} radius={radius} inset={px <= 32 ? 0.66 : 0.52} />,
     { width: px, height: px },
   );
 }

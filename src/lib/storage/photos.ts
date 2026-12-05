@@ -226,6 +226,24 @@ export async function uploadPhotosToBucket(
   return planned.map((p) => p.path);
 }
 
+/** Nombre de chemins par appel de suppression (le stockage accepte des lots ; on reste modeste). */
+export const REMOVE_BATCH_SIZE = 100;
+
+/**
+ * Supprime des photos du bucket (effacement RGPD). Les chemins non sûrs sont ignorés ; un
+ * chemin déjà absent n'est pas une erreur (le stockage ne le renvoie simplement pas).
+ * Lève une erreur si le stockage refuse un lot : l'appelant décide s'il continue.
+ * Renvoie le nombre de chemins envoyés à la suppression.
+ */
+export async function removePhotosFromBucket(bucket: PhotoBucket, paths: string[]): Promise<number> {
+  const safePaths = [...new Set(paths.filter(isSafePhotoPath))];
+  for (let i = 0; i < safePaths.length; i += REMOVE_BATCH_SIZE) {
+    const { error } = await bucket.remove(safePaths.slice(i, i + REMOVE_BATCH_SIZE));
+    if (error) throw new Error(`Suppression des photos impossible : ${error.message}`);
+  }
+  return safePaths.length;
+}
+
 /** Durée de validité par défaut d'un lien signé (15 minutes). */
 export const DEFAULT_SIGNED_URL_TTL_SECONDS = 900;
 const MAX_SIGNED_URL_TTL_SECONDS = 7 * 24 * 3600;

@@ -24,12 +24,13 @@ Une seule application Next.js 16 et une seule base Postgres (Supabase, UE) : cha
 | `src/lib/agents` | Interrupteurs, mode simulation, journal `agent_runs` | db, settings |
 | `src/lib/messaging` | Modèles, rendu, mention IA, opposition, consentement, envoi idempotent (Resend, Brevo), liens signés | db, fournisseurs injectés |
 | `src/lib/notify` | Notifications Telegram (prénom, service, montant, lien) | db, client injecté |
+| `src/lib/recap` | Email récapitulatif du matin aux propriétaires : heure et fuseau des réglages, contenu (prénom, prestation, statut, lien), envoi une fois par jour, journal dans `messages` | db, fournisseur d'email injecté |
 | `src/lib/meta` | Signature webhook, API Graph, correspondance des champs | réseau injecté |
 | `src/lib/auth` | Supabase Auth, session, rôles, double facteur | Supabase |
 | `src/lib/storage` | Photos (bucket privé, liens signés) | Supabase |
 | `src/lib/observability` | `captureError`, masquage des données personnelles, options Sentry | Sentry (facultatif) |
-| `src/inngest` | Client et catalogue des événements typés | — |
-| `src/agents/collecte` | Agent 1 : pipeline et fonctions Inngest | tout ce qui précède (vague 2) |
+| `src/inngest` | Client et événements typés, dépendances réelles (`deps.ts`), outils d'étape, file « À valider » (`validation.ts`), récapitulatif du matin (`recap.ts`, toutes les 15 minutes), liste des fonctions servies par `/api/inngest` | `src/agents/collecte`, `lib/approvals`, `lib/recap` |
+| `src/agents/collecte` | Agent 1 : pipeline et fonctions Inngest (`functions.ts`) | tout ce qui précède |
 | `src/lib/pricing` | Moteur de prix, fonction pure | phase 2 |
 | `src/app` | Routes : pages publiques, authentification, tableau de bord, API | — |
 

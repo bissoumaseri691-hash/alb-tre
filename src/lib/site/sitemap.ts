@@ -1,0 +1,28 @@
+/**
+ * Plan du site (fonction PURE, testée) : seulement les pages publiques indexables, d'après les
+ * réglages (prestations proposées, communes mises en avant).
+ * Hors plan : /demande/merci et /mentions-legales (non indexées).
+ */
+import { offeredServicePages } from "@/content/services";
+import { offeredWindowPlaces } from "@/lib/domain";
+import type { SettingValue } from "@/lib/settings";
+import { ZONE_PATH, communePath, publishedCommunes } from "./communes";
+
+export type SitemapEntry = { path: string; priority: number; changeFrequency: "monthly" | "yearly" };
+
+export function sitemapEntries(p: { offered: readonly string[]; site: SettingValue<"site"> }): SitemapEntry[] {
+  const entries: SitemapEntry[] = [
+    { path: "/", priority: 1, changeFrequency: "monthly" },
+    { path: "/demande", priority: 0.8, changeFrequency: "monthly" },
+  ];
+  for (const page of offeredServicePages(p.offered)) {
+    entries.push({ path: `/prestations/${page.slug}`, priority: 0.8, changeFrequency: "monthly" });
+  }
+  const communes = offeredWindowPlaces(p.offered).length > 0 ? publishedCommunes(p.site) : [];
+  if (communes.length > 0) {
+    entries.push({ path: ZONE_PATH, priority: 0.7, changeFrequency: "monthly" });
+    for (const commune of communes) entries.push({ path: communePath(commune), priority: 0.7, changeFrequency: "monthly" });
+  }
+  entries.push({ path: "/confidentialite", priority: 0.2, changeFrequency: "yearly" });
+  return entries;
+}

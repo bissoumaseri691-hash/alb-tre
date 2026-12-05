@@ -19,6 +19,7 @@ export const LEAD_EVENT_TYPES = {
   complementDemande: "complement_demande",
   complementRelance: "complement_relance",
   complementRecu: "complement_recu",
+  saisieManuelle: "saisie_manuelle",
 } as const;
 
 /** Libellés français pour l'historique de la fiche lead. */
@@ -32,6 +33,7 @@ export const LEAD_EVENT_LABELS: Record<string, string> = {
   complement_demande: "Complément demandé",
   complement_relance: "Relance du complément",
   complement_recu: "Complément reçu",
+  saisie_manuelle: "Demande saisie à la main",
   // Agent 1 (src/agents/collecte/journal.ts)
   intervention_humaine_requise: "À traiter par une personne",
   demande_en_double: "Nouvelle demande du même client",

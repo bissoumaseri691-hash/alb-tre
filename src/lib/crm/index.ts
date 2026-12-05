@@ -5,6 +5,7 @@
  */
 export * from "./normalize";
 export * from "./types";
+export * from "./origin";
 export { CrmValidationError, ContactNotFoundError, InvalidTransitionError, LeadNotFoundError } from "./errors";
 export { LEAD_EVENT_LABELS, LEAD_EVENT_TYPES, recordLeadEvent, type RecordLeadEventInput } from "./events";
 export {
@@ -35,3 +36,16 @@ export {
   type LeadDetailsPatch,
 } from "./leads";
 export { listLeadsForPipeline, PIPELINE_LIMIT, type PipelineFilters, type PipelineLead } from "./pipeline";
+export {
+  CONTACT_LEADS_LIMIT,
+  CONTACTS_LIMIT,
+  listContactLeads,
+  listContacts,
+  type ContactLastLead,
+  type ContactLeadItem,
+  type ContactLeadsOptions,
+  type ContactListFilters,
+  type ContactListItem,
+  type ContactListResult,
+} from "./contact-list";
+export { contactSearchCondition, escapeLike, type SearchPlace } from "./search";

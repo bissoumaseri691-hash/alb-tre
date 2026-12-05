@@ -1,0 +1,108 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { getDb } from "@/db";
+import { runAction } from "@/lib/dashboard/actions";
+import { requirePermission, type ActionResult, type ActionState } from "@/lib/dashboard/context";
+import {
+  decideTemplate,
+  saveAiSettings,
+  saveCollecteSettings,
+  saveCompanySettings,
+  saveHorairesSettings,
+  saveNotificationsSettings,
+  saveTemplate,
+  saveZoneSettings,
+} from "@/lib/dashboard/settings";
+import { saveUser } from "@/lib/dashboard/users";
+import { createGeoplateformeGeocoder } from "@/lib/geo";
+
+/**
+ * Actions de l'écran « Réglages ». Chacune commence par sa barrière d'accès ; la logique
+ * revérifie le droit et valide le formulaire.
+ */
+
+export async function saveCompanyAction(_prev: ActionState, form: FormData): Promise<ActionResult> {
+  const user = await requirePermission("settings:edit");
+  return runAction("reglages.societe", async () => {
+    const result = await saveCompanySettings(getDb(), user, form);
+    // Nom et couleur apparaissent dans tout le tableau de bord (menu, en-tête).
+    if (result.ok) revalidatePath("/", "layout");
+    return result;
+  });
+}
+
+export async function saveZoneAction(_prev: ActionState, form: FormData): Promise<ActionResult> {
+  const user = await requirePermission("settings:edit");
+  return runAction("reglages.zone", async () => {
+    const result = await saveZoneSettings({ db: getDb(), geocoder: createGeoplateformeGeocoder() }, user, form);
+    if (result.ok) revalidatePath("/reglages");
+    return result;
+  });
+}
+
+export async function saveTemplateAction(_prev: ActionState, form: FormData): Promise<ActionResult> {
+  const user = await requirePermission("settings:edit");
+  return runAction("reglages.modele", async () => {
+    const result = await saveTemplate(getDb(), user, form);
+    if (result.ok) revalidatePath("/reglages");
+    return result;
+  });
+}
+
+export async function decideTemplateAction(_prev: ActionState, form: FormData): Promise<ActionResult> {
+  const user = await requirePermission("templates:approve");
+  return runAction("reglages.modele.approbation", async () => {
+    const result = await decideTemplate(getDb(), user, form, new Date());
+    if (result.ok) revalidatePath("/reglages");
+    return result;
+  });
+}
+
+export async function saveCollecteAction(_prev: ActionState, form: FormData): Promise<ActionResult> {
+  const user = await requirePermission("settings:edit");
+  return runAction("reglages.collecte", async () => {
+    const result = await saveCollecteSettings(getDb(), user, form);
+    if (result.ok) revalidatePath("/reglages");
+    return result;
+  });
+}
+
+export async function saveHorairesAction(_prev: ActionState, form: FormData): Promise<ActionResult> {
+  const user = await requirePermission("settings:edit");
+  return runAction("reglages.horaires", async () => {
+    const result = await saveHorairesSettings(getDb(), user, form);
+    // Le fuseau sert aussi aux écrans Agents et Indicateurs (mois civil).
+    if (result.ok) revalidatePath("/", "layout");
+    return result;
+  });
+}
+
+export async function saveNotificationsAction(_prev: ActionState, form: FormData): Promise<ActionResult> {
+  const user = await requirePermission("settings:edit");
+  return runAction("reglages.notifications", async () => {
+    const result = await saveNotificationsSettings(getDb(), user, form);
+    if (result.ok) revalidatePath("/reglages");
+    return result;
+  });
+}
+
+export async function saveAiAction(_prev: ActionState, form: FormData): Promise<ActionResult> {
+  const user = await requirePermission("settings:edit");
+  return runAction("reglages.ia", async () => {
+    const result = await saveAiSettings(getDb(), user, form);
+    // Le plafond est affiché sur l'écran Agents.
+    if (result.ok) revalidatePath("/", "layout");
+    return result;
+  });
+}
+
+export async function saveUserAction(_prev: ActionState, form: FormData): Promise<ActionResult> {
+  const user = await requirePermission("settings:edit");
+  return runAction("reglages.utilisateur", async () => {
+    const result = await saveUser(getDb(), user, form);
+    // Noms et comptes actifs apparaissent dans le pipeline et les fiches (assignation).
+    if (result.ok) revalidatePath("/", "layout");
+    return result;
+  });
+}

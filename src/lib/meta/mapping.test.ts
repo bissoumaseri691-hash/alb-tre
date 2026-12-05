@@ -91,7 +91,7 @@ describe("matchServiceKey", () => {
     expect(matchServiceKey(raw)).toBe(key);
   });
 
-  it.each([["Ménage"], ["canapé et matelas"], ["nettoyage complet de ma maison"], ["vitres"], [""]])(
+  it.each([["Ménage"], ["canapé et matelas"], ["nettoyage complet de ma maison"], ["carreaux"], [""]])(
     "« %s » -> null (pas de correspondance claire)",
     (raw) => {
       expect(matchServiceKey(raw)).toBeNull();

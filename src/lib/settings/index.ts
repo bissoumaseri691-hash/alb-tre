@@ -53,6 +53,24 @@ export async function setSetting<K extends SettingKey>(
   return parsed.data as SettingValue<K>;
 }
 
+/**
+ * Lit, modifie et réécrit un réglage dans une transaction, la ligne verrouillée : deux
+ * enregistrements rapprochés (deux onglets) ne s'écrasent pas l'un l'autre. `change` reçoit
+ * la valeur actuelle (ou par défaut) et renvoie la nouvelle, validée avant écriture.
+ */
+export async function updateSetting<K extends SettingKey>(
+  db: DbOrTx,
+  key: K,
+  updatedBy: string | null,
+  change: (current: SettingValue<K>) => SettingValue<K>,
+): Promise<SettingValue<K>> {
+  return db.transaction(async (tx) => {
+    await tx.select({ key: settings.key }).from(settings).where(eq(settings.key, key)).for("update");
+    const current = await getSetting(tx, key);
+    return setSetting(tx, key, change(current), updatedBy);
+  });
+}
+
 /** Insère les valeurs par défaut manquantes (n'écrase jamais un réglage existant). */
 export async function seedDefaultSettings(db: DbOrTx): Promise<void> {
   for (const key of SETTING_KEYS) {

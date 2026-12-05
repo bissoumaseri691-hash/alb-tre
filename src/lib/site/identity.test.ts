@@ -1,0 +1,103 @@
+import { describe, expect, it } from "vitest";
+import { SETTINGS_DEFAULTS } from "@/lib/settings";
+import {
+  buildSiteIdentity,
+  businessEntityJsonLd,
+  departmentOf,
+  localBusinessJsonLd,
+  mainCitiesLabel,
+  parseDepotLabel,
+  parseFrenchAddress,
+  phoneHref,
+  serializeJsonLd,
+  serviceAreaLabel,
+} from "./identity";
+
+const societe = (over: Partial<typeof SETTINGS_DEFAULTS.societe> = {}) => ({ ...SETTINGS_DEFAULTS.societe, ...over });
+const zone = { depotLabel: "2 Rue Paul Doumer 77000 Melun", depotLat: 48.54013, depotLng: 2.66021, radiusKm: 25 };
+
+describe("identité du site", () => {
+  it("adresses : complète, provisoire, commune seule, rien", () => {
+    expect(parseFrenchAddress("12 rue des Fleurs, 77190 Dammarie-les-Lys")).toEqual({
+      street: "12 rue des Fleurs",
+      postcode: "77190",
+      city: "Dammarie-les-Lys",
+      raw: "12 rue des Fleurs, 77190 Dammarie-les-Lys",
+    });
+    expect(parseDepotLabel("Melun (77) — adresse du dépôt à préciser")).toEqual({ city: "Melun", departmentCode: "77" });
+    expect(parseDepotLabel("Le Mée-sur-Seine")).toEqual({ city: "Le Mée-sur-Seine", departmentCode: null });
+    expect(parseDepotLabel("adresse à préciser, voir 12")).toEqual({ city: null, departmentCode: null });
+    expect(parseDepotLabel("  ")).toEqual({ city: null, departmentCode: null });
+    expect(departmentOf("77000")).toBe("Seine-et-Marne");
+    expect(departmentOf("2A004")).toBeNull();
+  });
+
+  it("téléphone : lien tel: seulement avec assez de chiffres", () => {
+    expect(phoneHref("01 99 00 00 00")).toBe("tel:0199000000");
+    expect(phoneHref("+33 6 12 34 56 78")).toBe("tel:+33612345678");
+    expect(phoneHref("à venir")).toBeNull();
+  });
+
+  it("valeurs par défaut : nom provisoire signalé, ville tirée de la zone provisoire", () => {
+    const id = buildSiteIdentity(societe(), { ...zone, depotLabel: "Melun (77) — adresse du dépôt à préciser" });
+    expect(id).toMatchObject({ placeholderName: true, name: "Service de nettoyage", city: "Melun", department: "Seine-et-Marne", radiusKm: 25, phone: null });
+    expect(serviceAreaLabel(id)).toBe("Melun et en Seine-et-Marne");
+  });
+
+  it("réglages remplis ; centre de zone arrondi (l'adresse du dépôt n'est pas publiée)", () => {
+    const id = buildSiteIdentity(societe({ nom: "Albâtre", telephone: "01 99 00 00 00", adresse: "3 place Saint-Jean 77000 Melun" }), zone);
+    expect(id).toMatchObject({ name: "Albâtre", placeholderName: false, phoneHref: "tel:0199000000", city: "Melun", areaCenter: { lat: 48.54, lng: 2.66 } });
+    expect(buildSiteIdentity(societe({ adresse: "8 avenue Thiers 77000 Melun" }), null)).toMatchObject({ city: "Melun", department: "Seine-et-Marne", radiusKm: null, areaCenter: null });
+  });
+
+  it("fiche entreprise : seulement les champs connus, zone en cercle, prestations", () => {
+    const id = buildSiteIdentity(societe({ nom: "Albâtre", telephone: "01 99 00 00 00" }), zone);
+    const ld = localBusinessJsonLd(id, "https://exemple.fr/", [{ name: "Nettoyage après travaux" }]);
+    expect(ld).toMatchObject({
+      "@type": "LocalBusiness",
+      "@id": "https://exemple.fr/#entreprise",
+      name: "Albâtre",
+      url: "https://exemple.fr/",
+      telephone: "01 99 00 00 00",
+      areaServed: { "@type": "GeoCircle", geoRadius: 25000, geoMidpoint: { latitude: 48.54, longitude: 2.66 } },
+    });
+    expect(ld).not.toHaveProperty("email");
+    expect(ld).not.toHaveProperty("address");
+    expect(JSON.stringify(ld)).not.toContain("Paul Doumer");
+  });
+
+  it("secteurs du site : villes principales, nom de zone et département tiré des communes", () => {
+    const site = {
+      nomZone: "Sud Seine-et-Marne",
+      secteurs: [
+        { nom: "Secteur Melun", ville: "Melun", communes: ["77288"] },
+        { nom: "Secteur Fontainebleau", ville: "Fontainebleau", communes: ["77186"] },
+      ],
+    };
+    const id = buildSiteIdentity(societe(), { ...zone, depotLabel: "Centre de zone entre Melun et Fontainebleau" }, site);
+    expect(id).toMatchObject({ city: "Melun", department: "Seine-et-Marne", zoneName: "Sud Seine-et-Marne", mainCities: ["Melun", "Fontainebleau"] });
+    expect(mainCitiesLabel(id)).toBe("Melun et Fontainebleau");
+    expect(mainCitiesLabel({ ...id, mainCities: ["A", "B", "C"] })).toBe("A, B et C");
+    expect(mainCitiesLabel(buildSiteIdentity(societe(), zone))).toBe("Melun");
+    expect(buildSiteIdentity(societe(), zone, SETTINGS_DEFAULTS.site)).toMatchObject({ zoneName: null, mainCities: [] });
+  });
+
+  it("fiche entreprise : cercle de zone et communes mises en avant ; version à imbriquer", () => {
+    const id = buildSiteIdentity(societe({ nom: "Albâtre" }), zone);
+    const ld = localBusinessJsonLd(id, "https://exemple.fr", [], [{ name: "Avon", url: "https://exemple.fr/lavage-de-vitres/avon" }]);
+    expect(ld.areaServed).toEqual([
+      expect.objectContaining({ "@type": "GeoCircle" }),
+      { "@type": "City", name: "Avon", url: "https://exemple.fr/lavage-de-vitres/avon" },
+    ]);
+    const entity = businessEntityJsonLd(id, "https://exemple.fr");
+    expect(entity).not.toHaveProperty("@context");
+    expect(entity).toMatchObject({ "@type": "LocalBusiness", "@id": "https://exemple.fr/#entreprise" });
+  });
+
+  it("données structurées : aucune balise ne peut sortir du script", () => {
+    const out = serializeJsonLd({ name: "</script><script>alert(1)</script> & co " });
+    expect(out).not.toMatch(/[<>]/);
+    expect(out).not.toContain("&");
+    expect(JSON.parse(out)).toEqual({ name: "</script><script>alert(1)</script> & co " });
+  });
+});

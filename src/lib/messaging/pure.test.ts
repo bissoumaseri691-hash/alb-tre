@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { aiDisclosurePrefix, ensureAiDisclosure } from "./disclosure";
-import { isGsm7 } from "./gsm";
+import { isGsm7, smsSize } from "./gsm";
 import { extractTemplateVariables, findUnknownTemplateVariables, renderTemplate, TemplateRenderError } from "./render";
 import { maskRecipient, sanitizeErrorMessage, sanitizeFirstName } from "./sanitize";
 
@@ -130,5 +130,18 @@ describe("alphabet GSM-7", () => {
     expect(isGsm7("Ça va")).toBe(true);
     expect(isGsm7("ça va")).toBe(false);
     expect(isGsm7("😀")).toBe(false);
+  });
+
+  it("taille d'un SMS : encodage, unités, nombre de SMS facturés", () => {
+    expect(smsSize("")).toEqual({ encoding: "gsm7", units: 0, segments: 0 });
+    expect(smsSize("a".repeat(160))).toEqual({ encoding: "gsm7", units: 160, segments: 1 });
+    expect(smsSize("a".repeat(161))).toEqual({ encoding: "gsm7", units: 161, segments: 2 });
+    expect(smsSize("a".repeat(306))).toEqual({ encoding: "gsm7", units: 306, segments: 2 });
+    expect(smsSize("a".repeat(307)).segments).toBe(3);
+    // « € » appartient à l'extension : il compte double.
+    expect(smsSize("10€")).toEqual({ encoding: "gsm7", units: 4, segments: 1 });
+    expect(smsSize("ô".repeat(70))).toEqual({ encoding: "unicode", units: 70, segments: 1 });
+    expect(smsSize("ô".repeat(71))).toEqual({ encoding: "unicode", units: 71, segments: 2 });
+    expect(smsSize("ô".repeat(135)).segments).toBe(3);
   });
 });

@@ -26,7 +26,7 @@ export const DATA_CATEGORIES: readonly DataCategory[] = [
   {
     label: "Détails de la demande",
     detail:
-      "service souhaité, type de bien, surface, niveau de salissure, date souhaitée, étage et ascenseur, photos facultatives, message libre.",
+      "service souhaité, type de bien, surface, nombre et type de vitres, côtés, hauteur, fréquence, niveau de salissure, date souhaitée, étage et ascenseur, photos facultatives, message libre.",
   },
   {
     label: "Consentement",
@@ -40,6 +40,11 @@ export const DATA_CATEGORIES: readonly DataCategory[] = [
     label: "Origine publicitaire",
     detail:
       "identifiants de la campagne et de la publicité Meta ayant conduit à la demande (aucun profil publicitaire n'est constitué).",
+  },
+  {
+    label: "Origine de la visite sur ce site",
+    detail:
+      "page où le formulaire a été rempli, première page vue pendant la visite, nom de la campagne s'il figure dans le lien (paramètres « utm »), nom du site d'où vous venez (par exemple un moteur de recherche), et le seul fait d'arriver par une publicité Google, Meta ou Microsoft (jamais l'identifiant du clic). Rien n'est enregistré sur votre appareil pour cela : ces informations ne sont transmises qu'avec votre demande.",
   },
 ];
 
@@ -87,6 +92,12 @@ export const PURPOSES: readonly Purpose[] = [
       "Mesurer l'efficacité de nos publicités : indiquer à Meta l'étape atteinte par une demande issue d'une publicité (qualifiée, devis validé, signée).",
     legalBasis:
       "Intérêt légitime (art. 6.1.f). Sur ce site, aucun traceur publicitaire n'est déposé sans votre consentement.",
+  },
+  {
+    purpose:
+      "Savoir comment vous nous avez trouvés (moteur de recherche, campagne, page du site) pour mieux orienter notre communication.",
+    legalBasis:
+      "Intérêt légitime (art. 6.1.f) : données limitées à l'origine de la visite, transmises avec votre demande, rien n'est enregistré sur votre appareil.",
   },
   {
     purpose: "Sécurité du service, prévention des abus et détection des erreurs techniques.",
@@ -191,9 +202,15 @@ export const SUBPROCESSORS: readonly Subprocessor[] = [
     location: "France / Union européenne",
   },
   {
+    name: "Meta Platforms Ireland (WhatsApp Business)",
+    role: "Alerte interne à l'équipe : nouvelle demande à rappeler",
+    data: "Prénom, prestation, commune et lien vers la fiche uniquement (jamais le téléphone, l'email ni l'adresse)",
+    location: "Irlande (UE) ; transferts possibles vers les États-Unis",
+  },
+  {
     name: "Telegram",
     role: "Notifications internes à l'équipe",
-    data: "Prénom, service, montant et lien uniquement (jamais le téléphone ni l'adresse)",
+    data: "Prénom, service, commune, montant et lien uniquement (jamais le téléphone ni l'adresse)",
     location: "Hors UE (à vérifier)",
   },
   {

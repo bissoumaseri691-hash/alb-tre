@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Démonstration locale (fichiers non versionnés).
+    ".demo/**",
   ]),
 ]);
 

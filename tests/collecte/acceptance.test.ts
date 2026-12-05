@@ -131,7 +131,9 @@ describe("20 cas d'acceptation de l'agent 1", () => {
     expect(h.telegram.sent.length).toBeGreaterThan(0);
     for (const { text } of h.telegram.sent) {
       expect(text).not.toMatch(EMAIL_RE);
-      expect(text).not.toMatch(PHONE_RE);
+      // Le lien vers la fiche porte un identifiant aléatoire dont les chiffres peuvent ressembler
+      // à un numéro (« …0386-4608-84… ») : on ne cherche le téléphone que dans le texte.
+      expect(text.replace(/https?:\/\/\S+/g, "")).not.toMatch(PHONE_RE);
     }
   });
 

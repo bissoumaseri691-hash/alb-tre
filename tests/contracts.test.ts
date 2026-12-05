@@ -521,7 +521,9 @@ type CPermission =
   | "agents:toggle"
   | "templates:approve"
   | "ads:decide"
-  | "jobs:manage";
+  | "jobs:manage"
+  | "contacts:rgpd"
+  | "leads:create";
 assertType<Same<Auth.CurrentUser, CCurrentUser>>();
 assertType<Same<Auth.Permission, CPermission>>();
 assertType<Assignable<typeof Auth.getCurrentUser, () => Promise<CCurrentUser | null>>>();
@@ -652,6 +654,8 @@ const RUNTIME_CONTRACT: Record<string, { load: () => Promise<Record<string, unkn
       "addLeadNote",
       "listLeadsForPipeline",
       "getLeadDetail",
+      "listContacts",
+      "listContactLeads",
     ],
   },
   messaging: {

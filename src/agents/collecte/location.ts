@@ -105,6 +105,8 @@ export async function locateReliably(geocoder: Geocoder, raw: RawLocation, area:
 export async function geocodeLeadStep(
   deps: Pick<CollecteDeps, "db" | "geocoder">,
   leadId: string,
+  /** Auteur inscrit à l'historique : l'agent 1 par défaut, « système » pour une saisie manuelle. */
+  actor: { actorType: "agent" | "systeme"; actorId?: string } = COLLECTE_ACTOR,
 ): Promise<GeocodeStepResult> {
   const lead = await loadLead(deps.db, leadId);
   if (isGeocoded(lead)) return { status: "deja_fait" };
@@ -118,6 +120,8 @@ export async function geocodeLeadStep(
       type: COLLECTE_EVENT_TYPES.geocodageIntrouvable,
       ref: `${located.failure}:${locationFingerprint(lead)}`,
       data: { motif: located.failure },
+      actorType: actor.actorType,
+      actorId: actor.actorId ?? null,
     });
     return { status: "introuvable" };
   }
@@ -135,7 +139,7 @@ export async function geocodeLeadStep(
       lng: result.lng,
       distanceKm: verdict.distanceKm,
     },
-    COLLECTE_ACTOR,
+    actor,
   );
   return { status: "ok" };
 }

@@ -1,0 +1,177 @@
+/**
+ * En-tête et pied de page du site vitrine et des pages publiques (formulaires, confidentialité).
+ * Composants serveur, sans JavaScript côté navigateur. Identité lue dans les réglages (props).
+ */
+import Link from "next/link";
+import type { CommuneContent } from "@/content/communes";
+import type { ServicePage } from "@/content/services";
+import { SITE_TAGLINE, THEME_COPY, siteTheme, visibleGroups } from "@/content/site";
+import { ZONE_PATH, communePath } from "@/lib/site/communes";
+import type { SiteIdentity } from "@/lib/site/identity";
+import { Logo } from "./logo";
+
+function PhoneIcon({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={className}>
+      <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z" />
+    </svg>
+  );
+}
+
+export function SiteHeader({ identity, hasZonePage }: { identity: SiteIdentity; hasZonePage: boolean }) {
+  const nav = [
+    { href: "/#prestations", label: "Prestations" },
+    { href: "/#fonctionnement", label: "Comment ça marche" },
+    { href: hasZonePage ? ZONE_PATH : "/#zone", label: "Zone d'intervention" },
+    { href: "/#faq", label: "Questions" },
+  ];
+  return (
+    <header className="site-header">
+      <div className="site-container flex h-[4.5rem] items-center justify-between gap-4">
+        <Link href="/" className="no-underline" aria-label={`${identity.name}, accueil`}>
+          <Logo name={identity.name} />
+        </Link>
+        <nav aria-label="Navigation principale" className="hidden lg:block">
+          <ul className="flex items-center gap-7 text-[0.95rem] font-medium">
+            {nav.map((item) => (
+              <li key={item.href}>
+                <Link href={item.href} className="site-nav-link">
+                  {item.label}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
+        <div className="flex items-center gap-2">
+          {identity.phoneHref ? (
+            <a href={identity.phoneHref} className="site-btn site-btn-ghost" aria-label={`Appeler le ${identity.phone}`}>
+              <PhoneIcon className="size-5" />
+              <span className="hidden sm:inline">{identity.phone}</span>
+            </a>
+          ) : null}
+          <Link href="/#devis" className="site-btn site-btn-primary">
+            Devis gratuit
+          </Link>
+        </div>
+      </div>
+    </header>
+  );
+}
+
+export function SiteFooter({
+  identity,
+  offered,
+  servicePages,
+  communes,
+}: {
+  identity: SiteIdentity;
+  offered: readonly string[];
+  /** Pages de prestations publiées (liens directs), sinon les groupes de l'accueil. */
+  servicePages: readonly ServicePage[];
+  /** Communes qui ont une page. */
+  communes: readonly CommuneContent[];
+}) {
+  const year = new Date().getFullYear();
+  const groups = visibleGroups(offered);
+  return (
+    <footer className="site-dark">
+      <div
+        className={`site-container grid gap-10 py-14 sm:grid-cols-2 ${communes.length > 0 ? "lg:grid-cols-[1.3fr_1fr_1fr_1fr]" : "md:grid-cols-[1.4fr_1fr_1fr]"}`}
+      >
+        <div className="space-y-4">
+          <Logo name={identity.name} tagline={SITE_TAGLINE} tone="paper" />
+          <p className="max-w-sm text-sm leading-relaxed text-[#D9D3C7]">
+            {THEME_COPY[siteTheme(offered)].footerIntro}
+            {identity.mainCities.length > 0 ? ` autour de ${identity.mainCities.join(" et ")}` : identity.city ? ` à ${identity.city} et alentours` : ""}.
+          </p>
+        </div>
+        <div>
+          <h2 className="site-footer-title">Prestations</h2>
+          <ul className="space-y-2 text-sm">
+            {servicePages.length > 0
+              ? servicePages.map((page) => (
+                  <li key={page.slug}>
+                    <Link href={`/prestations/${page.slug}`} className="site-footer-link">
+                      {page.shortName}
+                    </Link>
+                  </li>
+                ))
+              : groups.map((group) => (
+                  <li key={group.id}>
+                    <Link href="/#prestations" className="site-footer-link">
+                      {group.title}
+                    </Link>
+                  </li>
+                ))}
+          </ul>
+        </div>
+        {communes.length > 0 ? (
+          <div>
+            <h2 className="site-footer-title">Zone d&apos;intervention</h2>
+            <ul className="space-y-2 text-sm">
+              {communes.map((c) => (
+                <li key={c.citycode}>
+                  <Link href={communePath(c)} className="site-footer-link">
+                    {c.name}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+        <div>
+          <h2 className="site-footer-title">Contact</h2>
+          <ul className="space-y-2 text-sm text-[#D9D3C7]">
+            {identity.phoneHref ? (
+              <li>
+                <a href={identity.phoneHref} className="site-footer-link">
+                  {identity.phone}
+                </a>
+              </li>
+            ) : null}
+            {identity.email ? (
+              <li>
+                <a href={`mailto:${identity.email}`} className="site-footer-link">
+                  {identity.email}
+                </a>
+              </li>
+            ) : null}
+            {identity.address ? <li>{identity.address.raw}</li> : null}
+            <li>
+              <Link href="/#devis" className="site-footer-link">
+                Demander un devis gratuit
+              </Link>
+            </li>
+          </ul>
+        </div>
+      </div>
+      <div className="border-t border-white/10">
+        <div className="site-container flex flex-col gap-3 py-5 text-xs text-[#AFA89B] sm:flex-row sm:items-center sm:justify-between">
+          <p>
+            © {year} {identity.legalName ?? identity.name}
+            {identity.siret ? ` · SIRET ${identity.siret}` : ""}
+          </p>
+          <nav aria-label="Informations légales">
+            <ul className="flex flex-wrap gap-x-5 gap-y-2">
+              <li>
+                <Link href="/mentions-legales" className="site-footer-link">
+                  Mentions légales
+                </Link>
+              </li>
+              <li>
+                <Link href="/confidentialite" className="site-footer-link">
+                  Confidentialité
+                </Link>
+              </li>
+              <li>
+                <Link href="/connexion" className="site-footer-link" rel="nofollow">
+                  Espace équipe
+                </Link>
+              </li>
+            </ul>
+          </nav>
+        </div>
+      </div>
+    </footer>
+  );
+}

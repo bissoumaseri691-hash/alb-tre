@@ -119,9 +119,9 @@ beforeEach(async () => {
 });
 
 describe("permissionsOf", () => {
-  it("propriétaire : tous les droits ; employé : ses trois droits", () => {
+  it("propriétaire : tous les droits ; employé : ses quatre droits", () => {
     expect(permissionsOf({ role: "proprietaire" })).toEqual([...PERMISSIONS]);
-    expect(permissionsOf({ role: "employe" })).toEqual(["leads:view_assigned", "leads:edit", "jobs:manage"]);
+    expect(permissionsOf({ role: "employe" })).toEqual(["leads:view_assigned", "leads:edit", "jobs:manage", "leads:create"]);
   });
 });
 
@@ -182,7 +182,7 @@ describe("loadDashboardContext", () => {
     await addApproval("m1");
     const context = await loadDashboardContext(db, employee);
     expect(context.user).toEqual(employee);
-    expect(context.permissions).toEqual(["leads:view_assigned", "leads:edit", "jobs:manage"]);
+    expect(context.permissions).toEqual(["leads:view_assigned", "leads:edit", "jobs:manage", "leads:create"]);
     expect(context.pendingApprovals).toBe(0);
     // Le bandeau de simulation concerne tout le monde.
     expect(context.simulationGlobale).toBe(true);

@@ -57,6 +57,7 @@ export {
   parseSoilingLevel,
   parseMetaCreatedTime,
   normalizeKey,
+  resolveMetaTarget,
   META_TARGET_FIELDS,
   type MetaTargetField,
   type MapMetaLeadOptions,

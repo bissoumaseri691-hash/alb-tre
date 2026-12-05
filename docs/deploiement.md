@@ -53,6 +53,7 @@ Règles :
 | `BREVO_API_KEY`, `SMS_SENDER` | | | |
 | `SMS_REDIRECT_TO` | numéro de test | **vide** | |
 | `TELEGRAM_BOT_TOKEN` | bot de staging | bot de production | |
+| `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID` | vide (Telegram) | jeton d'utilisateur système et identifiant du numéro d'envoi | Alerte de rappel, voir `docs/whatsapp.md` ; vides : Telegram seulement |
 | `INNGEST_EVENT_KEY`, `INNGEST_SIGNING_KEY` | env. Inngest staging | env. Inngest production | Pas de `INNGEST_DEV` |
 | `SENTRY_DSN`, `NEXT_PUBLIC_SENTRY_DSN` | même projet Sentry | même projet Sentry | Distingués par `environment` |
 | `SENTRY_ORG`, `SENTRY_PROJECT`, `SENTRY_AUTH_TOKEN` | build | build | Envoi des source maps, jamais lus au runtime |
@@ -60,6 +61,9 @@ Règles :
 
 4. `NEXT_PUBLIC_*` est figé **au moment du build** : après modification, relancer un déploiement.
 5. Après le premier déploiement de chaque environnement : `pnpm db:migrate` et `pnpm db:seed` avec la `DATABASE_URL` de cet environnement (depuis un poste de confiance, ou une étape de déploiement dédiée), puis `pnpm user:create-owner`.
+   Sur le poste du dirigeant, les accès au projet réel sont dans `.env.supabase.local` (jamais dans `.env.local`, que la démonstration recharge) : `set -a; . ./.env.supabase.local; set +a; pnpm db:migrate`. L'adresse directe de la base (`db.<ref>.supabase.co:5432`) n'est joignable qu'en IPv6 : depuis Vercel, utiliser le pooler en mode transaction (`aws-…-<région>.pooler.supabase.com:6543`, utilisateur `postgres.<ref>`).
+6. Supabase Auth : désactiver les inscriptions libres (*Authentication > Sign In / Providers > Allow new users to sign up*). Les comptes sont créés par `pnpm user:create-owner` (rôle `employe` possible, `--invite` pour une invitation par email).
+7. Site public : remplir **Réglages > Société** en entier avant d'ouvrir le site (téléphone, email, adresse, SIRET, et le bloc « Mentions légales du site » : forme juridique, immatriculation, directeur de la publication, hébergeur). Un champ vide s'affiche « [à compléter] » sur `/mentions-legales`, page obligatoire. Vérifier aussi la zone (Réglages > Zone : adresse réelle du dépôt) et le réglage `site` (secteurs et communes mises en avant).
 
 ## 4. Inngest Cloud
 

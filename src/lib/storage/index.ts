@@ -4,6 +4,7 @@ import { env } from "@/lib/env";
 import {
   DEFAULT_SIGNED_URL_TTL_SECONDS,
   createSignedPhotoUrls,
+  removePhotosFromBucket,
   uploadPhotosToBucket,
   type PhotoBucket,
 } from "./photos";
@@ -27,6 +28,8 @@ export {
   detectPhotoMime,
   uploadPhotosToBucket,
   createSignedPhotoUrls,
+  removePhotosFromBucket,
+  REMOVE_BATCH_SIZE,
   assertSafePrefix,
   isSafePhotoPath,
   type PhotoBucket,
@@ -48,6 +51,21 @@ async function photosBucket(): Promise<PhotoBucket> {
 export async function uploadLeadPhotos(files: File[], prefix: string): Promise<string[]> {
   if (files.length === 0) return [];
   return uploadPhotosToBucket(await photosBucket(), files, prefix);
+}
+
+/**
+ * Vrai si le stockage des photos est configuré (adresse Supabase et clé secrète présentes).
+ * Sans lui, aucune photo n'a pu être déposée : les écrans et l'effacement RGPD le tolèrent.
+ */
+export function isPhotoStorageConfigured(): boolean {
+  const e = env();
+  return Boolean(e.NEXT_PUBLIC_SUPABASE_URL && e.SUPABASE_SECRET_KEY);
+}
+
+/** Supprime des photos du bucket privé (effacement RGPD). Lève une erreur si le stockage refuse. */
+export async function removeLeadPhotos(paths: string[]): Promise<number> {
+  if (paths.length === 0) return 0;
+  return removePhotosFromBucket(await photosBucket(), paths);
 }
 
 /** Liens signés temporaires (15 min par défaut) vers des photos du bucket privé. */

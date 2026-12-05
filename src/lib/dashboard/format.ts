@@ -463,6 +463,7 @@ export const LEAD_SOURCE_LABELS: Record<LeadSource, string> = {
   copro: "Copropriétés",
   partenaire: "Partenaire",
   autre: "Autre",
+  direct: "Contact direct",
 };
 
 export const SEGMENT_LABELS: Record<Segment, string> = {

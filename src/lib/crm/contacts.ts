@@ -38,7 +38,7 @@ export type FindOrCreateContactResult = {
 
 const ConsentSchema = z.object({
   text: z.string().trim().min(1).max(2000),
-  channel: z.enum(["meta_form", "site_form"]),
+  channel: z.enum(["meta_form", "site_form", "saisie_manuelle"]),
   at: z.date(),
 });
 

@@ -1,4 +1,4 @@
-import { and, desc, eq, ilike, inArray, like, or, sql, type SQL } from "drizzle-orm";
+import { and, desc, eq, inArray, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { contacts, leads } from "@/db/schema";
 import type { DbOrTx } from "@/db/types";
@@ -11,7 +11,7 @@ import {
   type RejectionReason,
   type Segment,
 } from "@/lib/domain";
-import { normalizePhone } from "./normalize";
+import { contactSearchCondition } from "./search";
 import { isUuid, parseOrThrow } from "./utils";
 
 /** Nombre maximal de cartes renvoyées au pipeline. */
@@ -65,43 +65,6 @@ const effectivePostcode = sql<string | null>`case when ${leadHasOwnLocation} the
 /** `numeric` lu hors colonne typée : le pilote renvoie du texte, converti à la lecture. */
 const effectiveDistanceKm = sql<string | number | null>`case when ${leadHasOwnLocation} then ${leads.distanceKm} else ${contacts.distanceKm} end`;
 
-/** Échappe les jokers de LIKE (\ % _) : la recherche porte sur le texte saisi, littéralement. */
-function escapeLike(value: string): string {
-  return value.replace(/[\\%_]/g, (c) => `\\${c}`);
-}
-
-function searchCondition(raw: string): SQL | undefined {
-  const term = raw.replace(/\s+/g, " ").trim();
-  if (!term) return undefined;
-  const pattern = `%${escapeLike(term)}%`;
-  const conditions: SQL[] = [
-    ilike(contacts.firstName, pattern),
-    ilike(contacts.lastName, pattern),
-    ilike(contacts.companyName, pattern),
-    ilike(effectiveCity, pattern),
-    ilike(sql`concat_ws(' ', ${contacts.firstName}, ${contacts.lastName})`, pattern),
-    ilike(sql`concat_ws(' ', ${contacts.lastName}, ${contacts.firstName})`, pattern),
-  ];
-
-  // Email : comparé à la forme normalisée (minuscules, sans espaces).
-  const emailTerm = term.toLowerCase().replace(/\s+/g, "");
-  if (emailTerm.length >= 3) conditions.push(like(contacts.emailNormalized, `%${escapeLike(emailTerm)}%`));
-
-  // Téléphone : numéro complet normalisé en E.164, ou fragment de chiffres (« 06 12 » → +33612…).
-  if (/^[\d\s.+()-]+$/.test(term)) {
-    const digits = term.replace(/\D/g, "");
-    const e164 = normalizePhone(term);
-    if (e164) conditions.push(eq(contacts.phoneE164, e164));
-    if (/^\d{2,5}$/.test(digits)) conditions.push(like(effectivePostcode, `${digits}%`));
-    if (digits.length >= 4) {
-      if (term.trim().startsWith("+")) conditions.push(like(contacts.phoneE164, `+${digits}%`));
-      else if (digits.startsWith("0")) conditions.push(like(contacts.phoneE164, `+33${digits.slice(1)}%`));
-      conditions.push(like(contacts.phoneE164, `%${digits}%`));
-    }
-  }
-  return or(...conditions);
-}
-
 /** Demandes du pipeline (contact joint), filtrées, de la plus récente à la plus ancienne. */
 export async function listLeadsForPipeline(db: DbOrTx, filters: PipelineFilters = {}): Promise<PipelineLead[]> {
   const f = parseOrThrow(FiltersSchema, filters, "Filtres du pipeline");
@@ -110,7 +73,7 @@ export async function listLeadsForPipeline(db: DbOrTx, filters: PipelineFilters 
   if (f.segment) where.push(eq(leads.segment, f.segment));
   if (f.assignedTo) where.push(eq(leads.assignedTo, f.assignedTo));
   if (f.statuses && f.statuses.length > 0) where.push(inArray(leads.status, f.statuses));
-  if (f.search) where.push(searchCondition(f.search));
+  if (f.search) where.push(contactSearchCondition(f.search, { city: effectiveCity, postcode: effectivePostcode }));
 
   const rows = await db
     .select({

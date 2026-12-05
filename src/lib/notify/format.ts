@@ -4,7 +4,8 @@ import { sanitizeFirstName } from "@/lib/messaging/sanitize";
 
 /**
  * Notifications internes (Telegram). Règle SPEC : uniquement le prénom, le service, le montant
- * et le lien — jamais le téléphone, l'email ni l'adresse.
+ * et le lien — jamais le téléphone, l'email ni l'adresse. Alerte de rappel : la commune en plus
+ * (décision du dirigeant du 5 décembre 2026), jamais l'adresse.
  *
  * Le type n'a AUCUN champ pour une coordonnée ; à l'exécution, les champs inconnus sont ignorés
  * et le prénom est filtré (un « prénom » contenant un numéro ou un email n'est pas affiché).
@@ -20,6 +21,10 @@ export const NOTIFICATION_KINDS = [
   "lead_doublon",
   "intervention_humaine",
   "lead_non_traite",
+  /** Alerte de rappel : nouvelle demande du site ou de Meta, à rappeler vite. */
+  "rappel_alerte",
+  /** Relance : personne n'a encore rappelé. */
+  "rappel_relance",
 ] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 
@@ -31,6 +36,13 @@ export type InternalNotification = {
   amountCents?: number | null;
   /** Chemin dans le tableau de bord, ex. `/leads/<id>` ou `/a-valider`. */
   path: string;
+  /**
+   * Commune du lieu d'intervention (alerte de rappel, décision du dirigeant du 5 décembre 2026) :
+   * jamais l'adresse. Une valeur qui ne ressemble pas à un nom de commune n'est pas affichée.
+   */
+  city?: string | null;
+  /** Minutes écoulées depuis la réception (relance de rappel). */
+  minutes?: number | null;
 };
 
 export const NOTIFICATION_KIND_LABELS: Record<NotificationKind, string> = {
@@ -43,13 +55,26 @@ export const NOTIFICATION_KIND_LABELS: Record<NotificationKind, string> = {
   lead_doublon: "Doublon possible",
   intervention_humaine: "Demande à traiter par une personne",
   lead_non_traite: "Lead non traité automatiquement",
+  rappel_alerte: "Nouvelle demande : rappelez dans les 5 minutes",
+  rappel_relance: "Toujours pas rappelé",
 };
+
+/** Alertes qui concernent une vraie personne à rappeler : jamais préfixées « [SIMULATION] ». */
+const REAL_PERSON_KINDS: readonly NotificationKind[] = ["rappel_alerte", "rappel_relance"];
+
+/** Nom de commune affichable (lettres, espaces, tirets, apostrophes), sinon null. */
+export function sanitizeCity(value: string | null | undefined): string | null {
+  const v = (value ?? "").replace(/\s+/g, " ").trim();
+  return /^[\p{L}][\p{L}'’ -]{0,59}$/u.test(v) ? v : null;
+}
 
 const NotificationSchema = z.object({
   kind: z.enum(NOTIFICATION_KINDS),
   firstName: z.string().max(200).nullish(),
   service: z.string().max(100).nullish(),
   amountCents: z.number().int().min(0).max(1_000_000_000).nullish(),
+  city: z.string().max(200).nullish(),
+  minutes: z.number().int().min(0).max(100_000).nullish(),
   path: z
     .string()
     .max(500)
@@ -78,11 +103,15 @@ export function formatTelegramMessage(
   const data = NotificationSchema.parse(n);
   const base = z.url().parse(appUrl).replace(/\/+$/, "");
 
-  const lines = [`${opts.simulation ? "[SIMULATION] " : ""}${NOTIFICATION_KIND_LABELS[data.kind]}`];
+  const prefix = opts.simulation && !REAL_PERSON_KINDS.includes(data.kind) ? "[SIMULATION] " : "";
+  const lines = [`${prefix}${NOTIFICATION_KIND_LABELS[data.kind]}`];
   const firstName = sanitizeFirstName(data.firstName);
   if (firstName) lines.push(`Prénom : ${firstName}`);
   const service = serviceLabel(data.service);
   if (service) lines.push(`Service : ${service}`);
+  const city = sanitizeCity(data.city);
+  if (city) lines.push(`Ville : ${city}`);
+  if (typeof data.minutes === "number") lines.push(`Reçue il y a ${data.minutes} min`);
   if (typeof data.amountCents === "number") lines.push(`Montant : ${formatAmountEur(data.amountCents)}`);
   lines.push(`${base}${data.path}`);
   return lines.join("\n");

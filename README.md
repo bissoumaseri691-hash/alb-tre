@@ -27,7 +27,7 @@ Garde-fous permanents : file « À valider » pour tout message non pré-approuv
 | Fondations : schéma (16 tables, RLS), migrations, réglages en base, CI, Sentry, PWA | Fait |
 | Connexion de l'équipe avec double facteur (TOTP) : `/connexion`, `/mfa/*` | Fait |
 | Briques de l'agent 1 : géocodage, CRM, messages et opposition, IA structurée, Telegram, webhook Meta (`/api/webhooks/meta`), `/desinscription`, `/confidentialite` (projet) | Fait |
-| Formulaire du site `/demande`, mini-formulaire `/completer/[jeton]`, workflows Inngest (`/api/inngest`), pipeline de l'agent 1 | **Phase 1, vague 2 (à venir)** |
+| Formulaire du site `/demande`, mini-formulaire `/completer/[jeton]`, workflows Inngest (`/api/inngest`), pipeline de l'agent 1 | Fait (testé hors navigateur) |
 | Tableau de bord : `/a-valider`, `/pipeline`, `/leads/[id]`, `/interventions`, `/indicateurs`, `/agents`, `/reglages` | **Phase 1, vague 2 (à venir)** |
 
 Tant que la vague 2 n'est pas livrée, `/` redirige vers `/pipeline`, qui n'existe pas encore (page 404 après connexion).
@@ -85,17 +85,21 @@ pnpm user:create-owner -- --email dirigeant@exemple.fr --name "Prénom Nom"
 
 ```bash
 pnpm dev                                                    # http://localhost:3000
-npx inngest-cli@latest dev -u http://localhost:3000/api/inngest   # autre terminal : workflows (vague 2)
+npx inngest-cli@latest dev -u http://localhost:3000/api/inngest   # autre terminal : workflows
 ```
 
-(`pnpm inngest:dev` fait la même chose si `inngest-cli` est installé globalement.) Le serveur Inngest local s'ouvre sur http://localhost:8288. Avec `INNGEST_DEV=1` dans `.env.local`, le SDK l'utilise au lieu d'Inngest Cloud. La route `/api/inngest` arrive avec la vague 2 de la phase 1.
+(`pnpm inngest:dev` fait la même chose si `inngest-cli` est installé globalement.) Le serveur Inngest local s'ouvre sur http://localhost:8288. Avec `INNGEST_DEV=1` dans `.env.local`, le SDK l'utilise au lieu d'Inngest Cloud. La route `/api/inngest` sert les fonctions de l'agent 1 et de la file « À valider » (`src/inngest/functions.ts`).
+
+## Démonstration locale
+
+Pour voir l'application sans aucun compte externe : `pnpm demo` (données fictives, aucun message envoyé), puis http://127.0.0.1:3000. Options `--port`, `--reset`, `--as employe`. Test de fumée de toutes les routes : `pnpm smoke`. Détails : [`docs/demo-locale.md`](docs/demo-locale.md).
 
 ## Notifications Telegram
 
 1. Dans Telegram, ouvrir **@BotFather**, envoyer `/newbot`, choisir un nom et un identifiant : BotFather répond avec le **jeton du bot**. Le mettre dans `TELEGRAM_BOT_TOKEN` (c'est un mot de passe : ne jamais le partager ni le mettre dans le code).
 2. Chaque membre de l'équipe ouvre une conversation avec le bot et envoie `/start`.
 3. Récupérer son identifiant de conversation : ouvrir `https://api.telegram.org/bot<JETON>/getUpdates` dans un navigateur (sans capture d'écran : l'URL contient le jeton) et relever `message.chat.id`.
-4. Renseigner cet identifiant sur le compte de la personne (colonne `users.telegram_chat_id`) : depuis l'écran *Réglages* (vague 2) ou, en attendant, dans l'éditeur SQL de Supabase.
+4. Renseigner cet identifiant sur le compte de la personne (colonne `users.telegram_chat_id`) : depuis l'écran *Réglages*, onglet *Utilisateurs*.
 
 Les messages Telegram ne contiennent que le prénom, le service, le montant et un lien ; jamais le téléphone ni l'adresse.
 

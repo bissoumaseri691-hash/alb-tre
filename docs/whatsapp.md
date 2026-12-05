@@ -1,0 +1,64 @@
+# Alerte de rappel par WhatsApp : mise en place
+
+But : dès qu'une demande arrive (formulaire du site ou publicité Meta), tu reçois un WhatsApp « Nouvelle demande, rappelez dans les 5 minutes » avec le prénom, la prestation, la commune et un bouton qui ouvre la fiche (bouton « Appeler » dessus). Si personne n'a rappelé, relance à 5 puis 15 minutes, aux heures d'appel seulement.
+
+Tant que WhatsApp n'est pas prêt, l'alerte part par **Telegram** (secours). Rien d'autre à faire côté application : le code est en place (`src/lib/notify/callback.ts`, `src/inngest/callback.ts`).
+
+Documentation officielle vérifiée le 5 décembre 2026 : [envoi de messages](https://developers.facebook.com/docs/whatsapp/cloud-api/reference/messages/), [modèles](https://developers.facebook.com/documentation/business-messaging/whatsapp/templates/components.md), [numéros de téléphone](https://developers.facebook.com/docs/whatsapp/cloud-api/phone-numbers).
+
+## 1. Ce qu'il te faut
+
+- Un **compte Meta Business** (business.facebook.com) : le même que pour les publicités Meta.
+- Un **numéro d'envoi** : un numéro qui recevra un code de vérification par SMS ou appel. **Pas ton WhatsApp personnel** (un numéro actif sur l'application WhatsApp classique est refusé tant qu'il n'est pas supprimé de WhatsApp). Le plus simple : une carte SIM dédiée à petit prix ou un numéro fixe. Un numéro déjà sur **WhatsApp Business** (application) peut aussi servir : Meta permet de l'utiliser en même temps dans l'application et dans l'API.
+- Un **moyen de paiement** dans WhatsApp Manager : chaque alerte est un message « utilitaire » facturé par Meta (environ 2 à 4 centimes en France, à vérifier sur la grille de Meta).
+- Le numéro qui **reçoit** l'alerte : ton numéro WhatsApp habituel, à saisir dans le CRM (étape 5).
+
+## 2. Créer l'application et ajouter le numéro
+
+1. developers.facebook.com > **Mes apps** > Créer une app > type **Business**, rattachée à ton compte Meta Business.
+2. Ajouter le produit **WhatsApp**. Meta crée un compte WhatsApp Business.
+3. WhatsApp > **Configuration de l'API** > Ajouter un numéro de téléphone : nom affiché « Albâtre », catégorie « Services aux entreprises », puis code de vérification.
+4. Noter le **Phone number ID** (identifiant numérique du numéro, pas le numéro lui-même).
+
+## 3. Créer les deux modèles (WhatsApp Manager > Modèles de message)
+
+Catégorie **Utilitaire**, langue **Français** (`fr`). Les noms doivent être exactement ceux-ci (sinon, les changer dans Réglages > Notifications).
+
+**Modèle `alerte_nouvelle_demande`**
+
+- Corps :
+  `Nouvelle demande de devis : {{1}}, {{2}} à {{3}}. Rappelez dans les 5 minutes : c'est le moment où vous avez le plus de chances de décrocher le devis.`
+- Exemples demandés par Meta : `Camille`, `Lavage de vitres (logement)`, `Fontainebleau`.
+- Bouton : **Visiter le site web**, texte `Ouvrir la fiche`, URL **dynamique** : `https://<ton-domaine>/leads/{{1}}` (exemple : `https://<ton-domaine>/leads/0b6e2f3a-1c2d-4e5f-8a9b-0c1d2e3f4a5b`).
+
+**Modèle `relance_rappel`**
+
+- Corps :
+  `Toujours pas rappelé : {{1}}, {{2}} à {{3}}. Demande reçue il y a {{4}} minutes.`
+- Exemples : `Camille`, `Lavage de vitres (logement)`, `Fontainebleau`, `5`.
+- Même bouton que le premier modèle.
+
+Le domaine est celui du site en ligne (Vercel) : créer les modèles une fois le domaine choisi. L'approbation prend en général de quelques minutes à 1 ou 2 jours.
+
+## 4. Jeton permanent
+
+1. business.facebook.com > Paramètres > **Utilisateurs système** > Ajouter (rôle Admin).
+2. Lui attribuer l'app et le compte WhatsApp (contrôle total).
+3. **Générer un jeton** pour l'app, permissions `whatsapp_business_messaging` et `whatsapp_business_management`, sans expiration.
+4. Le copier **directement dans Vercel** (variables d'environnement), jamais dans un message ni dans le code :
+   - `WHATSAPP_ACCESS_TOKEN` = le jeton ;
+   - `WHATSAPP_PHONE_NUMBER_ID` = l'identifiant de l'étape 2.
+
+## 5. Dans le CRM
+
+- **Réglages > Utilisateurs** : ton numéro de téléphone (celui de ton WhatsApp). C'est lui qui reçoit l'alerte.
+- **Réglages > Notifications** : « Alerte de rappel » cochée, relances `5, 15`, noms des modèles. L'écran indique si WhatsApp est bien configuré et combien de propriétaires ont un numéro.
+- Secours **Telegram** : créer le bot avec @BotFather (`TELEGRAM_BOT_TOKEN` dans Vercel) et renseigner ton identifiant Telegram dans Réglages > Utilisateurs.
+
+## 6. Tester
+
+Envoyer une demande depuis le site avec ton propre prénom. L'alerte arrive en quelques secondes ; l'historique de la fiche affiche « Équipe prévenue ». Ajouter une note d'appel ou passer la demande en « Contacté » arrête les relances.
+
+## Ce que l'alerte contient (et ne contient jamais)
+
+Prénom, prestation, commune, minutes écoulées (relance) et le lien vers la fiche. **Jamais** le téléphone, l'email ni l'adresse du client : les messages WhatsApp passent par les serveurs de Meta (décision du dirigeant du 5 décembre 2026, inscrite dans la politique de confidentialité).

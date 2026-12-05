@@ -12,7 +12,7 @@ import { SERVICE_HORS_CATALOGUE, SERVICE_INCONNU } from "./schema";
  * Toute modification de ce fichier change `PROMPT_VERSION` et se rejoue sur le jeu d'évaluation
  * (`pnpm eval:collecte`).
  */
-export const PROMPT_VERSION = "collecte-extraction-v1";
+export const PROMPT_VERSION = "collecte-extraction-v2";
 
 /** Source des données non fiables, portée par la balise d'encadrement. */
 export const UNTRUSTED_SOURCE = "demande_client";
@@ -32,14 +32,23 @@ const SERVICE_HINTS = {
     "chantier d'un professionnel (artisan, promoteur, marchand de biens, entreprise du bâtiment) avant livraison",
   parties_communes: "halls, escaliers, paliers et locaux communs d'un immeuble en copropriété",
   bureaux_commerces: "bureaux, cabinets, boutiques et autres locaux professionnels",
+  vitres: "lavage des fenêtres, baies vitrées, vérandas ou velux du logement d'un particulier",
+  vitres_professionnels: "vitrines de commerce, vitres de bureaux, de cabinets et d'autres locaux professionnels",
+  vitres_copropriete: "vitres des halls, cages d'escalier et parties communes d'un immeuble (syndic, copropriété)",
 } as const satisfies Record<ServiceKey, string>;
 
-function serviceCatalogue(): string {
-  return SERVICE_KEYS.map((key) => `- ${key} : ${SERVICES[key].label} — ${SERVICE_HINTS[key]}.`).join("\n");
+function serviceCatalogue(offered: readonly ServiceKey[]): string {
+  return SERVICE_KEYS.filter((key) => offered.includes(key))
+    .map((key) => `- ${key} : ${SERVICES[key].label} — ${SERVICE_HINTS[key]}.`)
+    .join("\n");
 }
 
-/** Prompt système (ne contient aucune valeur propre à l'entreprise). */
-export function buildExtractionSystemPrompt(): string {
+/**
+ * Prompt système (aucune valeur propre à l'entreprise). `offered` : prestations proposées
+ * (réglage `collecte.prestationsProposees`) ; le modèle ne connaît qu'elles, toute autre demande
+ * de nettoyage est « hors catalogue ».
+ */
+export function buildExtractionSystemPrompt(offered: readonly ServiceKey[] = SERVICE_KEYS): string {
   return [
     "Tu es un extracteur de champs pour le logiciel de gestion d'une société de nettoyage qui travaille pour des particuliers et des professionnels.",
     "Ton seul travail : lire UNE demande entrante (réponses d'un formulaire et message libre) et remplir les champs de l'objet JSON demandé. Rien d'autre.",
@@ -74,15 +83,15 @@ export function buildExtractionSystemPrompt(): string {
     "- inconnu : rien ne permet de trancher.",
     "",
     "Champ « service » (pour une demande de prestation) — clés du catalogue :",
-    serviceCatalogue(),
-    `- ${SERVICE_HORS_CATALOGUE} : la prestation demandée n'est clairement dans aucun service ci-dessus. Cas principal : le ménage régulier à domicile ou l'aide ménagère récurrente chez un particulier (services à la personne, avec ou sans crédit d'impôt, repassage compris), que la société ne propose pas. Autres cas : garde d'enfants, jardinage, débarras, déménagement, désinsectisation ou dératisation, lavage de véhicule.`,
+    serviceCatalogue(offered),
+    `- ${SERVICE_HORS_CATALOGUE} : la prestation demandée n'est clairement dans aucun service ci-dessus, y compris un nettoyage d'un autre type que ceux listés (la société ne le propose pas). Cas fréquent : le ménage régulier à domicile ou l'aide ménagère récurrente chez un particulier (services à la personne, avec ou sans crédit d'impôt, repassage compris), que la société ne propose pas. Autres cas : garde d'enfants, jardinage, débarras, déménagement, désinsectisation ou dératisation, lavage de véhicule.`,
     `- ${SERVICE_INCONNU} : la prestation voulue n'est pas identifiable (demande trop vague). Si tu hésites entre un service du catalogue et ${SERVICE_HORS_CATALOGUE}, choisis ${SERVICE_INCONNU}.`,
     "Après des travaux : apres_travaux si le demandeur est un particulier chez lui, fin_de_chantier si c'est un professionnel du bâtiment ou de l'immobilier. Si plusieurs services sont demandés, retiens le principal (le premier cité) et signale les autres dans resume.",
     "",
     "Autres champs (pour une demande de prestation)",
     "- surfaceM2 : surface à nettoyer en m², seulement si elle est écrite (« 45 m2 », « environ 60 m² » → 60). Pour une fourchette (« entre 50 et 60 m² »), retiens la borne haute.",
     "- nombrePieces : nombre de pièces principales s'il est indiqué (« T3 » ou « F3 » → 3, « studio » → 1).",
-    "- quantite : seulement pour canape (nombre total de places assises : « canapé 3 places et 2 fauteuils » → 5), matelas (nombre de matelas) et tapis (nombre de tapis). null pour les autres services ou si le nombre n'est pas écrit.",
+    "- quantite : seulement pour canape (nombre total de places assises : « canapé 3 places et 2 fauteuils » → 5), matelas (nombre de matelas), tapis (nombre de tapis) et vitres (nombre de fenêtres et baies vitrées). null pour les autres services ou si le nombre n'est pas écrit.",
     "- niveauSalissure : seulement si l'état est décrit. leger : « propre », « bien entretenu », « simple rafraîchissement », « peu sale ». standard : « état normal », « correct », « saleté normale », « standard ». tres_sale : « très sale », « encrassé », « jamais nettoyé », « gras », « poussière partout », « insalubre ». Aucune indication → null.",
     "- dateSouhaitee : date d'intervention souhaitée au format AAAA-MM-JJ, seulement si elle est précise ou se calcule sans ambiguïté à partir de la date de réception indiquée (« le 27 novembre », « demain », « lundi prochain »). Une échéance (« avant l'état des lieux du 30 ») ou une période (« fin du mois », « début janvier », « dès que possible ») n'est pas une date précise : null.",
     "- dateSouhaiteeTexte : formulation du client dès qu'il exprime une date, une échéance, une période ou une urgence (« dès que possible », « avant l'état des lieux du 30 novembre », « lundi prochain ») ; sinon null.",

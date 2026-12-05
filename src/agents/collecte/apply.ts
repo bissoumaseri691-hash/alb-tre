@@ -77,9 +77,12 @@ export async function buildQualificationInput(
   }
 
   // Le formulaire prime : le service de la fiche l'emporte sur « hors catalogue » de l'extraction.
+  // Une prestation que la société ne propose pas (réglage) est traitée comme hors catalogue.
+  const { prestationsProposees } = await getSetting(db, "collecte");
   let service: DecisionService = null;
-  if (isServiceKey(lead.service)) service = lead.service;
-  else if (extraction?.service === SERVICE_HORS_CATALOGUE) service = SERVICE_HORS_CATALOGUE;
+  if (isServiceKey(lead.service)) {
+    service = prestationsProposees.includes(lead.service) ? lead.service : SERVICE_HORS_CATALOGUE;
+  } else if (extraction?.service === SERVICE_HORS_CATALOGUE) service = SERVICE_HORS_CATALOGUE;
 
   let location: DecisionLocation;
   if (isGeocoded(lead)) {

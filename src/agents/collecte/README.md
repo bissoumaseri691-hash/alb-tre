@@ -31,6 +31,7 @@ processLead(deps, leadId): Promise<{ outcome; reason?; deferredUntil? }>        
 sendComplementReminder(deps, leadId): Promise<{ sent; reason?; deferredUntil? }>
 reevaluateAfterComplement(deps, leadId): Promise<{ outcome: "qualifie" | "a_completer" | "rejete" | "inchange"; reason?; deferredUntil? }>
 findLeadsToReprocess({ db, now }, olderThanMinutes): Promise<string[]>
+findComplementsToReevaluate({ db, now }, olderThanMinutes): Promise<{ leadId; complementReceivedAt }[]>
 alertUnprocessedLeads(deps): Promise<{ alerted }>
 recordProcessingFailure(deps, leadId | null, error): Promise<void>                 // ne lève jamais
 isNonRetriable(error): boolean
@@ -38,14 +39,23 @@ isNonRetriable(error): boolean
 
 Correspondance des événements émis avec `src/inngest/client.ts` : `lead_recu` → `leadReceived`, `complement_demande` → `complementRequested`, `lead_qualifie` → `leadQualified`. Les identifiants sont `lead-recu-<id>`, `complement-demande-<id>`, `lead-qualifie-<id>`.
 
-## Câblage Inngest attendu (étape 3)
+## Câblage Inngest (`functions.ts`)
 
-- **Webhook Meta** (`collecte/meta.leadgen`) : `step.run("ingest", ingestMetaLead)` puis, si `created`, envoi de `leadReceived` (id `lead-recu-<leadId>`).
-- **Lead reçu** (`collecte/lead.recu`, concurrence par `leadId`) : `step.run` pour chaque étape de `processLead` (contrôle, géocodage, extraction, second géocodage si le premier a rendu `absent`, décision). Tant que `decideAndApplyStep` renvoie `deferredUntil`, `step.sleepUntil(deferredUntil)` puis rappeler `decideAndApplyStep`.
-- **Complément demandé** (`collecte/complement.demande`) : appeler `sendComplementReminder` ; tant qu'il renvoie `deferredUntil`, attendre puis rappeler. Annuler (`cancelOn`) sur `collecte/complement.recu` du même lead.
-- **Complément reçu** (`collecte/complement.recu`) : `reevaluateAfterComplement`, avec la même boucle d'attente sur `deferredUntil`.
-- **Tâche planifiée** (toutes les 5 à 10 minutes) : `findLeadsToReprocess(deps, 10)` puis `leadReceived` avec un id de reprise unique pour chaque demande ; `alertUnprocessedLeads(deps)`.
-- **Échecs** : `onFailure` → `recordProcessingFailure(deps, leadId, error)` ; une erreur pour laquelle `isNonRetriable` est vrai est relancée en `NonRetriableError`.
+Coquilles fines : un `step.run` par fonction du cœur, sorties limitées aux identifiants et statuts. Les gestionnaires `handle…` reçoivent un `step` minimal (`src/inngest/steps.ts`) et leurs dépendances : `tests/inngest/functions.test.ts` les exécute avec un faux `step`. Les vraies dépendances sont construites à chaque exécution par `src/inngest/deps.ts` (rien n'est lu à l'import ; clé IA absente → erreur définitive claire, seule l'étape d'extraction échoue). Route : `src/app/api/inngest/route.ts`, liste : `src/inngest/functions.ts`.
+
+| Fonction | Déclencheur | Étapes |
+| --- | --- | --- |
+| `collecte-meta-leadgen` | `collecte/meta.leadgen` | `enregistrer-lead-meta` (`ingestMetaLead`) puis, si la demande est nouvelle, `leadReceived` (id `lead-recu-<id>`) |
+| `collecte-traiter-lead` | `collecte/lead.recu`, une exécution à la fois par demande | `controle`, `geocodage`, `extraction`, `geocodage-lieu-trouve` (si le formulaire n'avait pas de lieu), `decision` ; tant que `deferredUntil`, `sleepUntil` puis `decision-reprise-<n>` |
+| `collecte-relance-complement` | `collecte/complement.demande`, annulée par `collecte/complement.recu` du même lead | `relance` : le cœur renvoie la date due (`trop_tot`), on attend, on rappelle ; une seule relance |
+| `collecte-complement-recu` | `collecte/complement.recu` | `reevaluation` ; si l'accusé (ou le refus) est reporté, attente puis `decideAndApplyStep` (qui termine les effets sans rien refaire) |
+| `collecte-surveillance` | toutes les 10 minutes | `findLeadsToReprocess(10)` → `lead-recu-<id>-reprise` ; `findComplementsToReevaluate(10)` → `complement-recu-<id>-reprise-<date>` ; `alertUnprocessedLeads` |
+| `validation-traiter-decision` (`src/inngest/validation.ts`) | `validation/decision` | `traiter-decision` (`processApprovalDecision`) |
+
+- **Émission depuis le cœur** : `deps.emit` appelle `inngest.send` à l'intérieur de l'étape (une étape ne peut pas contenir `step.sendEvent`). L'ordre du cœur est conservé (base, événement, marqueur) ; un rejeu renvoie le même identifiant, qu'Inngest dédoublonne.
+- **Attentes** : boucle bornée à 20 attentes (`MAX_DEFERRALS`).
+- **Échecs** : une erreur pour laquelle `isNonRetriable` est vrai devient `NonRetriableError` (message masqué) ; `onFailure` → `recordProcessingFailure` (ligne rouge, historique, Telegram). Pour la file « À valider » : Sentry et Telegram avec le lien `/a-valider`.
+- **Filet de sécurité des compléments** : une demande « à compléter » dont le complément est reçu depuis plus de 10 minutes sans trace de réévaluation (changement de statut, ou `complement_incomplet` portant `complement:<date>`) est renvoyée une fois (marqueur `retraitement` / `reprise_complement:<date>`).
 
 ## Messages au client
 

@@ -11,7 +11,7 @@ import { loadLeadContext } from "./context";
 import { reportAgentBlocked } from "./control";
 import { COLLECTE_EVENT_TYPES, hasLeadEvent, leadPath, notifyOwnersOnce, recordLeadEventOnce } from "./journal";
 import { buildExtractionInput } from "./minimize";
-import { EXTRACTION_SYSTEM_PROMPT, PROMPT_VERSION, buildExtractionUserContent } from "./prompt";
+import { PROMPT_VERSION, buildExtractionSystemPrompt, buildExtractionUserContent } from "./prompt";
 import { ExtractionSchema, parseStoredExtraction, type Extraction } from "./schema";
 import { COLLECTE_ACTOR, COLLECTE_AGENT, type CollecteDeps, type ExtractStepResult, type NotifyingDeps } from "./types";
 
@@ -165,7 +165,7 @@ export async function extractLeadStep(
       step: "extraction",
       leadId: lead.id,
       model: ia.modeleTri,
-      system: EXTRACTION_SYSTEM_PROMPT,
+      system: buildExtractionSystemPrompt(collecte.prestationsProposees),
       userContent: buildExtractionUserContent(input),
       schema: ExtractionSchema,
       effort: "low",

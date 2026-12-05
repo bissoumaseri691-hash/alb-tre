@@ -17,11 +17,28 @@ export const LEAD_SOURCES = [
   "copro",
   "partenaire",
   "autre",
+  /** Saisie à la main : la personne a elle-même demandé un devis (appel, email, recommandation…). */
+  "direct",
 ] as const;
 export type LeadSource = (typeof LEAD_SOURCES)[number];
 
-/** Sources entrantes : la personne a elle-même fait une demande (appel/SMS autorisés). */
-export const INBOUND_SOURCES: readonly LeadSource[] = ["meta_lead_ads", "site"];
+/**
+ * Sources entrantes : la personne a ELLE-MÊME fait la demande. Base légale de l'appel et de la
+ * réponse à la demande (pas de démarchage). Un particulier venu d'une autre source (veille,
+ * partenaire, copropriété…) ne peut pas être appelé.
+ */
+export const INBOUND_SOURCES: readonly LeadSource[] = ["meta_lead_ads", "site", "direct"];
+
+/**
+ * Sources traitées automatiquement par l'agent 1 (formulaires Meta et du site). Une demande
+ * saisie à la main (`direct`, `partenaire`, `copro`, `autre`) est suivie par une personne :
+ * l'agent ne la traite pas et ne lui envoie aucun message.
+ */
+export const COLLECTE_SOURCES: readonly LeadSource[] = ["meta_lead_ads", "site"];
+
+/** Sources proposées pour une demande saisie à la main dans le tableau de bord. */
+export const MANUAL_LEAD_SOURCES = ["direct", "partenaire", "copro", "autre"] as const satisfies readonly LeadSource[];
+export type ManualLeadSource = (typeof MANUAL_LEAD_SOURCES)[number];
 
 /** Statuts d'une demande, dans l'ordre du pipeline (SPEC « Statuts d'une demande »). */
 export const LEAD_STATUSES = [
@@ -114,7 +131,7 @@ export const QUOTE_FIELD_LABELS: Record<QuoteField, string> = {
   service: "Type de prestation",
   localisation: "Adresse ou code postal du lieu",
   surface_m2: "Surface (m²)",
-  quantite: "Quantité (nombre de places, de pièces…)",
+  quantite: "Quantité (nombre de places, de fenêtres…)",
   niveau_salissure: "Niveau de salissure",
   date_souhaitee: "Date souhaitée",
   etage_ascenseur: "Étage et ascenseur",
@@ -174,6 +191,21 @@ export const SERVICES = {
     label: "Nettoyage de bureaux / commerce",
     segment: "bureaux_commerces",
     required: ["localisation", "surface_m2"],
+  },
+  vitres: {
+    label: "Lavage de vitres (logement)",
+    segment: "particulier",
+    required: ["localisation", "quantite"],
+  },
+  vitres_professionnels: {
+    label: "Lavage de vitres et vitrines (commerce, bureaux)",
+    segment: "bureaux_commerces",
+    required: ["localisation", "quantite"],
+  },
+  vitres_copropriete: {
+    label: "Lavage de vitres des parties communes (copropriété)",
+    segment: "copropriete",
+    required: ["localisation", "quantite"],
   },
 } as const satisfies Record<string, { label: string; segment: Segment; required: readonly QuoteField[] }>;
 
@@ -250,3 +282,5 @@ export type AgentRunStatus = (typeof AGENT_RUN_STATUSES)[number];
 
 export const OPT_OUT_KINDS = ["email", "phone"] as const;
 export type OptOutKind = (typeof OPT_OUT_KINDS)[number];
+
+export * from "./windows";

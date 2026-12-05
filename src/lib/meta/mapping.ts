@@ -84,6 +84,11 @@ const TARGET_ALIASES: Record<string, MetaTargetField> = {
   commentaire: "message",
 };
 
+/** Champ cible d'une valeur du réglage (nom exact ou synonyme, ex. « code_postal ») ; `null` si inconnu. */
+export function resolveMetaTarget(target: string): MetaTargetField | null {
+  return TARGET_ALIASES[normalizeKey(target)] ?? null;
+}
+
 /** Clés standard des formulaires instantanés de Meta (repli si absentes du réglage). */
 const STANDARD_META_KEYS: Record<string, MetaTargetField> = {
   full_name: "full_name",
@@ -389,7 +394,7 @@ function buildResolver(mapping: Record<string, string>): (questionKey: string) =
   const exact = new Map<string, MetaTargetField>();
   const normalized = new Map<string, MetaTargetField>();
   for (const [questionKey, target] of Object.entries(mapping)) {
-    const field = TARGET_ALIASES[normalizeKey(target)];
+    const field = resolveMetaTarget(target);
     if (!field) continue; // cible inconnue : la réponse reste seulement dans `answers`
     exact.set(questionKey, field);
     const nk = normalizeKey(questionKey);

@@ -7,6 +7,8 @@ import {
   isSafePhotoPath,
   PHOTO_CONSTRAINTS,
   PhotoValidationError,
+  REMOVE_BATCH_SIZE,
+  removePhotosFromBucket,
   uploadPhotosToBucket,
   validatePhotoFiles,
   type PhotoBucket,
@@ -242,5 +244,31 @@ describe("createSignedPhotoUrls", () => {
       remove: async () => ({ error: null }),
     };
     await expect(createSignedPhotoUrls(bucket, ["site/a.jpg"])).rejects.toThrow(/Bucket not found/);
+  });
+});
+
+describe("removePhotosFromBucket (effacement RGPD)", () => {
+  it("supprime par lots, sans doublon, en ignorant les chemins dangereux", async () => {
+    const { bucket, removed } = fakeBucket();
+    const many = Array.from({ length: REMOVE_BATCH_SIZE + 5 }, (_, i) => `site/lead/${i}.jpg`);
+    const count = await removePhotosFromBucket(bucket, [...many, many[0], "../autre.jpg", "/abs.jpg"]);
+    expect(count).toBe(REMOVE_BATCH_SIZE + 5);
+    expect(removed.map((batch) => batch.length)).toEqual([REMOVE_BATCH_SIZE, 5]);
+    expect(removed.flat()).not.toContain("../autre.jpg");
+  });
+
+  it("rien à supprimer : aucun appel", async () => {
+    const { bucket, removed } = fakeBucket();
+    expect(await removePhotosFromBucket(bucket, [])).toBe(0);
+    expect(removed).toEqual([]);
+  });
+
+  it("refus du stockage => exception", async () => {
+    const bucket: PhotoBucket = {
+      upload: async () => ({ data: null, error: null }),
+      createSignedUrls: async () => ({ data: [], error: null }),
+      remove: async () => ({ error: { message: "Bucket not found" } }),
+    };
+    await expect(removePhotosFromBucket(bucket, ["site/a.jpg"])).rejects.toThrow(/Bucket not found/);
   });
 });

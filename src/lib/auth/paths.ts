@@ -25,6 +25,10 @@ export const NEXT_PARAM = "suivant";
  * mais pas `/demandes`).
  */
 const PUBLIC_PREFIXES: readonly string[] = [
+  // Site vitrine : pages de prestations, zone et communes, mentions légales.
+  "/prestations",
+  "/lavage-de-vitres",
+  "/mentions-legales",
   "/demande",
   "/completer",
   "/desinscription",
@@ -43,6 +47,8 @@ const PUBLIC_PREFIXES: readonly string[] = [
 ];
 
 const PUBLIC_EXACT: ReadonlySet<string> = new Set([
+  // Accueil du site vitrine (le tableau de bord commence à /pipeline).
+  "/",
   "/favicon.ico",
   "/manifest.webmanifest",
   "/robots.txt",
@@ -54,6 +60,9 @@ const ICON_PATTERNS: readonly RegExp[] = [
   /^\/(?:apple-)?icon\d*(?:\.(?:png|jpg|jpeg|svg|ico|webp))?$/,
   /^\/(?:apple-)?icon\/[^/]+$/,
   /^\/apple-touch-icon(?:-[\w-]+)?\.png$/,
+  // Image de partage de l'accueil (`/opengraph-image-<empreinte>`) : les robots des réseaux
+  // sociaux la chargent sans session. Celles des autres pages sont sous des chemins publics.
+  /^\/(?:opengraph|twitter)-image(?:-[a-z0-9]+)?$/,
 ];
 
 function matchesSegmentPrefix(pathname: string, prefix: string): boolean {

@@ -23,6 +23,10 @@ export const PERMISSIONS = [
   "templates:approve",
   "ads:decide",
   "jobs:manage",
+  /** Export et suppression des données d'un contact (droits d'accès et d'effacement, RGPD). */
+  "contacts:rgpd",
+  /** Saisir une demande à la main (client qui appelle, partenaire, copropriété…). */
+  "leads:create",
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
@@ -33,7 +37,7 @@ export type Permission = (typeof PERMISSIONS)[number];
  */
 export const ROLE_PERMISSIONS: Record<UserRole, readonly Permission[]> = {
   proprietaire: PERMISSIONS,
-  employe: ["leads:view_assigned", "leads:edit", "jobs:manage"],
+  employe: ["leads:view_assigned", "leads:edit", "leads:create", "jobs:manage"],
 };
 
 export function can(user: Pick<CurrentUser, "role">, permission: Permission): boolean {

@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createTestDb, type TestDb } from "@/db/testing";
 import { settings, users } from "@/db/schema";
-import { getSetting, setSetting } from "@/lib/settings";
+import { SETTINGS_DEFAULTS, getSetting, setSetting } from "@/lib/settings";
 import { formatAmountEur, formatTelegramMessage, NOTIFICATION_KINDS, type InternalNotification } from "./format";
 import { notifyOwners } from "./owners";
 import { createFakeTelegramClient, createTelegramClient, TelegramError } from "./telegram";
@@ -201,7 +201,7 @@ describe("notifyOwners", () => {
   });
 
   it("n'envoie rien si les notifications Telegram sont désactivées", async () => {
-    await setSetting(t.db, "notifications", { telegramActif: false, emailRecapActif: true }, null);
+    await setSetting(t.db, "notifications", { ...SETTINGS_DEFAULTS.notifications, telegramActif: false, emailRecapActif: true }, null);
     const telegram = createFakeTelegramClient();
     expect(await notifyOwners({ db: t.db, telegram, appUrl: APP_URL }, N)).toEqual({ sent: 0, failed: 0 });
     expect(telegram.sent).toHaveLength(0);

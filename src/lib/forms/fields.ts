@@ -7,7 +7,7 @@
  */
 import { z } from "zod";
 import { normalizeEmail, normalizePhone } from "@/lib/crm/normalize";
-import { CONTACT_TYPES, SOILING_LEVELS, type ContactType, type SoilingLevel } from "@/lib/domain";
+import { CONTACT_TYPES, SOILING_LEVELS, WINDOW_COUNT_MAX, type ContactType, type SoilingLevel } from "@/lib/domain";
 import { parseDesiredDate, parseFloor, parseQuantity, parseSurfaceM2 } from "@/lib/meta/mapping";
 import {
   DATE_FLEX_LABELS,
@@ -54,6 +54,9 @@ export const FIELD_MESSAGES = {
   elevatorMissing: "Indiquez s'il y a un ascenseur.",
   elevatorInvalid: "Indiquez « Oui » ou « Non ».",
   messageTooLong: "Message trop long (2 000 caractères au maximum).",
+  choiceInvalid: "Choisissez une option dans la liste.",
+  countInvalid: "Indiquez un nombre entier entre 0 et 500 (une estimation suffit).",
+  timingDateMissing: "Indiquez la date souhaitée, ou choisissez un autre délai.",
   consent: "Cochez cette case pour que nous puissions vous recontacter au sujet de votre demande.",
 } as const;
 
@@ -135,6 +138,22 @@ export const parseYesNo: FieldParser<boolean> = (text) => {
   return fail(FIELD_MESSAGES.elevatorInvalid);
 };
 
+/** Choix dans une liste fermée (boutons du formulaire vitres). */
+export function parseChoice<T extends string>(choices: readonly T[]): FieldParser<T> {
+  return (text) => ((choices as readonly string[]).includes(text) ? (text as T) : fail(FIELD_MESSAGES.choiceInvalid));
+}
+
+/** Nombre de vitres d'un type : entier de 0 à 500 (« 12 »). */
+export const parseWindowCount: FieldParser<number> = (text) => {
+  const compact = text.replace(/\s+/g, "");
+  if (!/^\d{1,3}$/.test(compact)) return fail(FIELD_MESSAGES.countInvalid);
+  const n = Number(compact);
+  return n <= WINDOW_COUNT_MAX ? n : fail(FIELD_MESSAGES.countInvalid);
+};
+
+/** Case cochée (valeur « oui ») ; toute autre valeur est refusée. */
+export const parseChecked: FieldParser<true> = (text) => (text === YES_VALUE ? true : fail(FIELD_MESSAGES.invalidValue));
+
 export const parseDateFlex: FieldParser<DateFlexChoice> = (text) =>
   Object.hasOwn(DATE_FLEX_LABELS, text) ? (text as DateFlexChoice) : fail(FIELD_MESSAGES.dateFlexInvalid);
 
@@ -146,6 +165,11 @@ function isoDay(date: Date): string {
   return date.toISOString().slice(0, 10);
 }
 
+/** Plus petite date souhaitée acceptée (AAAA-MM-JJ) : la veille en temps universel (voir ci-dessous). */
+export function earliestDesiredDate(now: Date): string {
+  return isoDay(new Date(now.getTime() - DAY_MS));
+}
+
 /**
  * Date souhaitée (AAAA-MM-JJ du sélecteur de date, ou JJ/MM/AAAA saisie à la main).
  * Refuse une date passée. La comparaison se fait avec la veille en temps universel : selon le
@@ -153,7 +177,7 @@ function isoDay(date: Date): string {
  * préfère accepter la veille plutôt que refuser le jour même.
  */
 export function parseDesiredDateValue(now: Date): FieldParser<string> {
-  const earliest = isoDay(new Date(now.getTime() - DAY_MS));
+  const earliest = earliestDesiredDate(now);
   const latest = isoDay(new Date(now.getTime() + DESIRED_DATE_MAX_DAYS * DAY_MS));
   return (text) => {
     const parsed = parseDesiredDate(short(text));

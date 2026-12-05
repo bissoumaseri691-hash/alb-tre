@@ -11,6 +11,13 @@ const nextConfig: NextConfig = {
   // Les paquets serveur lourds ou natifs ne doivent pas être bundlés.
   serverExternalPackages: ["postgres", "@electric-sql/pglite"],
   poweredByHeader: false,
+  experimental: {
+    serverActions: {
+      // Photos du formulaire /demande (4 Mo au total) : la limite par défaut (1 Mo) les refuserait.
+      // Doit rester égal à SITE_FORM_BODY_SIZE_LIMIT (src/lib/forms/shared.ts), vérifié par un test.
+      bodySizeLimit: "5mb",
+    },
+  },
   turbopack: {
     rules: {
       "*.css": {

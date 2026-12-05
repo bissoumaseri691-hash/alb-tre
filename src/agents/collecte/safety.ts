@@ -1,8 +1,8 @@
-import { and, asc, eq, inArray, isNull, lte, notExists, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, isNull, lte, notExists, or, sql } from "drizzle-orm";
 import { contacts, leadEvents, leads } from "@/db/schema";
 import type { Db } from "@/db/types";
 import { getAgentControl } from "@/lib/agents";
-import { INBOUND_SOURCES } from "@/lib/domain";
+import { COLLECTE_SOURCES } from "@/lib/domain";
 import { getSetting } from "@/lib/settings";
 import { COLLECTE_EVENT_TYPES, leadPath, notifyOwnersOnce, recordLeadEventOnce } from "./journal";
 import { COLLECTE_AGENT, type NotifyingDeps } from "./types";
@@ -12,6 +12,8 @@ import { COLLECTE_AGENT, type NotifyingDeps } from "./types";
  *
  * - `findLeadsToReprocess` : demandes restées « nouveau » sans avoir été traitées (événement
  *   Inngest perdu, agent arrêté puis rallumé) ; chacune est renvoyée UNE fois dans le circuit.
+ * - `findComplementsToReevaluate` : compléments reçus mais jamais réévalués (même principe,
+ *   un seul renvoi par complément) ;
  * - `alertUnprocessedLeads` : demandes toujours « nouveau » après
  *   `collecte.alerteLeadNonTraiteMinutes` (30 min par défaut, SPEC) : les propriétaires sont
  *   prévenus une fois par demande.
@@ -61,7 +63,7 @@ export async function findLeadsToReprocess(
     .where(
       and(
         eq(leads.status, "nouveau"),
-        inArray(leads.source, [...INBOUND_SOURCES]),
+        inArray(leads.source, [...COLLECTE_SOURCES]),
         lte(leads.receivedAt, minutesAgo(now, Math.max(0, olderThanMinutes))),
         isNull(leads.extracted),
         notExists(
@@ -88,6 +90,89 @@ export async function findLeadsToReprocess(
   return ids;
 }
 
+/** Complément reçu mais jamais réévalué, renvoyé une fois dans le circuit. */
+export type ComplementToReevaluate = {
+  leadId: string;
+  /** Date du complément (ISO 8601) : sert à fabriquer un identifiant d'événement unique. */
+  complementReceivedAt: string;
+};
+
+/** Date au format de `Date.toISOString()` (UTC, millisecondes), calculée par Postgres. */
+const complementReceivedIso = sql<string>`to_char(${leads.complementReceivedAt} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`;
+
+/** Référence du marqueur de renvoi d'un complément (une par complément reçu). */
+function complementReprocessRef(receivedAt: Date): string {
+  return `reprise_complement:${receivedAt.toISOString()}`;
+}
+
+/**
+ * Demandes « à compléter » dont le client a rempli le mini-formulaire il y a plus de
+ * `olderThanMinutes`, sans que la fiche ait été réévaluée (émission de l'événement
+ * « complément reçu » échouée, agent arrêté au moment du complément…).
+ *
+ * Une réévaluation laisse une trace : la demande change de statut (qualifiée, rejetée) ou reçoit
+ * un événement `complement_incomplet` portant la référence `complement:<date du complément>`.
+ * Chaque complément n'est renvoyé qu'UNE fois (marqueur `retraitement`) ; s'il échoue encore,
+ * le `onFailure` de la fonction prévient une personne. Agent arrêté ou plafond atteint : rien
+ * n'est renvoyé. L'appelant émet ensuite « complément reçu » pour chaque demande.
+ */
+export async function findComplementsToReevaluate(
+  deps: { db: Db; now: () => Date },
+  olderThanMinutes: number,
+): Promise<ComplementToReevaluate[]> {
+  const { db } = deps;
+  const now = deps.now();
+  const control = await getAgentControl(db, COLLECTE_AGENT, now);
+  if (!control.canRun) return [];
+
+  const rows = await db
+    .select({ id: leads.id, complementReceivedAt: leads.complementReceivedAt })
+    .from(leads)
+    .where(
+      and(
+        eq(leads.status, "a_completer"),
+        inArray(leads.source, [...COLLECTE_SOURCES]),
+        isNotNull(leads.complementReceivedAt),
+        lte(leads.complementReceivedAt, minutesAgo(now, Math.max(0, olderThanMinutes))),
+        notExists(
+          db
+            .select({ one: sql`1` })
+            .from(leadEvents)
+            .where(
+              and(
+                eq(leadEvents.leadId, leads.id),
+                or(
+                  and(
+                    eq(leadEvents.type, COLLECTE_EVENT_TYPES.complementIncomplet),
+                    sql`${leadEvents.data}->>'ref' = 'complement:' || ${complementReceivedIso}`,
+                  ),
+                  and(
+                    eq(leadEvents.type, COLLECTE_EVENT_TYPES.retraitement),
+                    sql`${leadEvents.data}->>'ref' = 'reprise_complement:' || ${complementReceivedIso}`,
+                  ),
+                ),
+              ),
+            ),
+        ),
+      ),
+    )
+    .orderBy(asc(leads.complementReceivedAt))
+    .limit(SAFETY_BATCH_LIMIT);
+
+  const found: ComplementToReevaluate[] = [];
+  for (const row of rows) {
+    if (!row.complementReceivedAt) continue;
+    const marked = await recordLeadEventOnce(db, {
+      leadId: row.id,
+      type: COLLECTE_EVENT_TYPES.retraitement,
+      ref: complementReprocessRef(row.complementReceivedAt),
+      data: { motif: "complement_non_reevalue" },
+    });
+    if (marked) found.push({ leadId: row.id, complementReceivedAt: row.complementReceivedAt.toISOString() });
+  }
+  return found;
+}
+
 /**
  * Prévient les propriétaires, une fois par demande, de chaque demande entrante encore
  * « nouveau » au-delà du délai réglé (`collecte.alerteLeadNonTraiteMinutes`).
@@ -104,7 +189,7 @@ export async function alertUnprocessedLeads(deps: NotifyingDeps): Promise<{ aler
     .where(
       and(
         eq(leads.status, "nouveau"),
-        inArray(leads.source, [...INBOUND_SOURCES]),
+        inArray(leads.source, [...COLLECTE_SOURCES]),
         lte(leads.receivedAt, minutesAgo(now, alerteLeadNonTraiteMinutes)),
         notExists(
           db

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { AGENT_KEYS, type AgentKey } from "@/lib/domain";
+import { AGENT_KEYS, SERVICE_KEYS, type AgentKey, type ServiceKey } from "@/lib/domain";
 
 /**
  * Réglages en base (table `settings`, clé -> JSON).
@@ -24,6 +24,41 @@ export const CompanySettingsSchema = z.object({
   lienAvisGoogle: z.string().default(""),
   /** Mentions pour le PDF (phase 2) — à valider par le comptable. */
   assuranceRcPro: z.string().default(""),
+  /** Mentions légales du site : forme juridique et capital (« SAS au capital de 1 000 € »). */
+  formeJuridique: z.string().default(""),
+  /** Immatriculation (« RCS Melun 123 456 789 »). */
+  rcs: z.string().default(""),
+  /** Directeur ou directrice de la publication du site (nom et prénom). */
+  directeurPublication: z.string().default(""),
+  /** Hébergeur du site : nom, adresse et téléphone (obligatoire dans les mentions légales). */
+  hebergeur: z.string().default(""),
+});
+
+/** Code officiel géographique (INSEE) d'une commune : 5 caractères, 2A/2B pour la Corse. */
+const citycode = z.string().regex(/^(\d{2}|2A|2B)\d{3}$/, "Code INSEE de commune attendu (5 caractères)");
+
+/**
+ * Site vitrine : comment la zone est présentée au public. La zone desservie elle-même (dépôt,
+ * rayon, communes incluses) reste dans `service_areas` ; ici, seulement l'affichage.
+ */
+export const SiteSettingsSchema = z.object({
+  /** Nom de la zone affiché (« Sud Seine-et-Marne »). Vide : ville et département du dépôt. */
+  nomZone: z.string().trim().max(80).default(""),
+  /**
+   * Secteurs présentés sur le site. `ville` : ville principale du secteur (titres et
+   * référencement de l'accueil). `communes` : communes du secteur (codes INSEE) ; chacune a sa
+   * page si un texte lui est consacré (src/content/communes.ts).
+   */
+  secteurs: z
+    .array(
+      z.object({
+        nom: z.string().trim().min(1).max(80),
+        ville: z.string().trim().min(1).max(80),
+        communes: z.array(citycode).max(40),
+      }),
+    )
+    .max(8)
+    .default([]),
 });
 
 const AgentSwitchSchema = z.object({
@@ -88,6 +123,16 @@ export const CollecteSettingsSchema = z.object({
    * consentement reste absent et un humain doit trancher.
    */
   formulairesMetaConsentementObligatoire: z.array(z.string().min(1)).default([]),
+  /**
+   * Prestations que la société propose aujourd'hui (clés du catalogue `SERVICES`). Le site et
+   * les formulaires n'affichent qu'elles ; l'agent 1 ne connaît qu'elles et traite toute autre
+   * demande comme « hors catalogue » (rejet motif « prestation non proposée »). Par défaut : tout
+   * le catalogue.
+   */
+  prestationsProposees: z
+    .array(z.enum(SERVICE_KEYS as [ServiceKey, ...ServiceKey[]]))
+    .min(1)
+    .default(() => [...SERVICE_KEYS]),
 });
 
 export const HorairesSettingsSchema = z.object({
@@ -99,9 +144,24 @@ export const HorairesSettingsSchema = z.object({
   recapMatin: hhmm,
 });
 
+/** Nom d'un modèle WhatsApp (minuscules, chiffres, « _ »), vide = non utilisé. */
+const whatsappTemplateName = z.string().trim().max(512).regex(/^[a-z0-9_]*$/, "Nom de modèle WhatsApp attendu (minuscules, chiffres, _)");
+
 export const NotificationsSettingsSchema = z.object({
   telegramActif: z.boolean(),
   emailRecapActif: z.boolean(),
+  /**
+   * Alerte de rappel : dès qu'une demande du site ou de Meta arrive, les propriétaires sont
+   * prévenus (WhatsApp, sinon Telegram) pour rappeler dans les 5 minutes.
+   */
+  alerteRappelActive: z.boolean().default(true),
+  /** Relances si personne n'a rappelé, en minutes après la réception (aux heures d'appel seulement). */
+  relancesRappelMinutes: z.array(z.number().int().min(1).max(240)).max(3).default([5, 15]),
+  /** Modèles WhatsApp approuvés par Meta (noms exacts, voir docs/whatsapp.md). */
+  whatsappModeleAlerte: whatsappTemplateName.default("alerte_nouvelle_demande"),
+  whatsappModeleRelance: whatsappTemplateName.default("relance_rappel"),
+  /** Langue des modèles WhatsApp, telle que déclarée chez Meta (« fr »). */
+  whatsappLangue: z.string().trim().regex(/^[a-z]{2,3}(_[A-Z]{2})?$/, "Code de langue attendu (fr, fr_FR…)").default("fr"),
 });
 
 export const SETTINGS_SCHEMAS = {
@@ -111,6 +171,7 @@ export const SETTINGS_SCHEMAS = {
   collecte: CollecteSettingsSchema,
   horaires: HorairesSettingsSchema,
   notifications: NotificationsSettingsSchema,
+  site: SiteSettingsSchema,
 } as const;
 
 export type SettingKey = keyof typeof SETTINGS_SCHEMAS;
@@ -134,6 +195,10 @@ export const SETTINGS_DEFAULTS: { [K in SettingKey]: SettingValue<K> } = {
     couleurPrincipale: "#0f766e",
     lienAvisGoogle: "",
     assuranceRcPro: "",
+    formeJuridique: "",
+    rcs: "",
+    directeurPublication: "",
+    hebergeur: "",
   },
   agents: {
     simulationGlobale: true,
@@ -184,6 +249,7 @@ export const SETTINGS_DEFAULTS: { [K in SettingKey]: SettingValue<K> } = {
     alerteLeadNonTraiteMinutes: 30,
     validiteLienComplementJours: 14,
     formulairesMetaConsentementObligatoire: [],
+    prestationsProposees: [...SERVICE_KEYS],
   },
   horaires: {
     fuseau: "Europe/Paris",
@@ -194,5 +260,15 @@ export const SETTINGS_DEFAULTS: { [K in SettingKey]: SettingValue<K> } = {
   notifications: {
     telegramActif: true,
     emailRecapActif: true,
+    alerteRappelActive: true,
+    relancesRappelMinutes: [5, 15],
+    whatsappModeleAlerte: "alerte_nouvelle_demande",
+    whatsappModeleRelance: "relance_rappel",
+    whatsappLangue: "fr",
+  },
+  // Neutre : sans secteur, le site présente la ville et le département du dépôt.
+  site: {
+    nomZone: "",
+    secteurs: [],
   },
 };

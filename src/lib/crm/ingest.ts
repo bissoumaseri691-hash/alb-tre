@@ -1,5 +1,6 @@
 import { and, desc, eq, gte, notInArray, sql } from "drizzle-orm";
 import { z } from "zod";
+import { LeadOriginSchema } from "./origin";
 import { contacts, leads, type Contact, type Lead, type NewLead } from "@/db/schema";
 import type { Db, DbOrTx } from "@/db/types";
 import {
@@ -44,6 +45,9 @@ const IncomingLeadSchema = z.object({
   known: z.record(z.string(), z.unknown()),
   message: z.string().max(20_000).nullish(),
   photos: z.array(z.string().trim().min(1).max(500)).max(50).optional(),
+  /** Détails propres à la prestation (ex. `vitres`), validés par l'adaptateur de la source. */
+  options: z.record(z.string(), z.unknown()).optional(),
+  origin: LeadOriginSchema.nullish(),
   meta: z
     .object({
       pageId: z.string().max(100).nullish(),
@@ -164,6 +168,7 @@ export async function ingestIncomingLead(db: Db, incoming: IncomingLead): Promis
         // Texte du client : une DONNÉE, jamais une instruction.
         customerMessage: input.message?.trim() ? input.message.trim() : null,
         photos: input.photos ?? [],
+        options: input.options ?? {},
         addressRaw: site.addressRaw,
         postcode: site.postcode,
         city: site.city,
@@ -174,6 +179,7 @@ export async function ingestIncomingLead(db: Db, incoming: IncomingLead): Promis
           consent: incoming.consent
             ? { text: incoming.consent.text, channel: incoming.consent.channel, at: incoming.consent.at.toISOString() }
             : null,
+          ...(input.origin ? { origin: input.origin } : {}),
         },
         duplicateOfLeadId: openDuplicateOf?.id ?? null,
       };

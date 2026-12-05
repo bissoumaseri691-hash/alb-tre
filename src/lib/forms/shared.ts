@@ -15,6 +15,7 @@ import {
   type QuoteField,
   type ServiceKey,
   type SoilingLevel,
+  type WindowItem,
 } from "@/lib/domain";
 import { PHOTO_CONSTRAINTS, validatePhotoFiles, type PhotoValidation } from "@/lib/storage/photos";
 
@@ -40,6 +41,14 @@ export const SERVICE_OPTIONS: ReadonlyArray<{ value: ServiceChoice; label: strin
   ...SERVICE_KEYS.map((key) => ({ value: key, label: SERVICES[key].label })),
   { value: OTHER_SERVICE, label: OTHER_SERVICE_LABEL },
 ];
+
+/**
+ * Choix de prestation proposés au public : seulement les prestations que la société propose
+ * (réglage `collecte.prestationsProposees`), dans l'ordre du catalogue, puis « Autre ».
+ */
+export function serviceOptionsFor(offered: readonly string[]): ReadonlyArray<{ value: ServiceChoice; label: string }> {
+  return SERVICE_OPTIONS.filter((o) => o.value === OTHER_SERVICE || offered.includes(o.value));
+}
 
 export const CLIENT_TYPE_LABELS: Record<ContactType, string> = {
   particulier: "Particulier",
@@ -83,6 +92,58 @@ export const DATE_FLEX_OPTIONS: ReadonlyArray<{ value: DateFlexChoice; label: st
   { value: "flexible", label: DATE_FLEX_LABELS.flexible },
 ];
 
+/** Délai souhaité (formulaire vitres du site) : une date précise, ou une formulation. */
+export const TIMING_LABELS = {
+  des_que_possible: "Dès que possible",
+  sous_15_jours: "Dans les 15 jours",
+  dans_le_mois: "Dans le mois",
+  pas_presse: "Pas pressé",
+  date: "À une date précise",
+} as const;
+export type TimingChoice = keyof typeof TIMING_LABELS;
+export const TIMING_OPTIONS: ReadonlyArray<{ value: TimingChoice; label: string }> = (
+  Object.keys(TIMING_LABELS) as TimingChoice[]
+).map((value) => ({ value, label: TIMING_LABELS[value] }));
+
+// ---------------------------------------------------------------------------
+// Formulaire vitres du site (accueil, pages de prestations et de communes)
+// ---------------------------------------------------------------------------
+
+/** Champ du nombre de vitres de chaque type (attribut `name`). */
+export const WINDOW_COUNT_FIELDS = {
+  fenetres: "countWindows",
+  portesFenetres: "countFrenchWindows",
+  baies: "countBayWindows",
+  fenetresToit: "countRoofWindows",
+  vitrines: "countShopWindows",
+  portesVitrees: "countGlassDoors",
+  entrees: "countEntrances",
+} as const satisfies Record<WindowItem, string>;
+
+/** Champ de chaque option (case à cocher, valeur `YES_VALUE`). */
+export const WINDOW_EXTRA_FIELDS = {
+  veranda: "extraVeranda",
+  petitsCarreaux: "extraSmallPanes",
+  encadrements: "extraFrames",
+} as const;
+
+/** Champs propres au formulaire vitres. Absents du formulaire complet (/demande). */
+export const WINDOW_FORM_FIELDS = [
+  "windowPlace",
+  ...Object.values(WINDOW_COUNT_FIELDS),
+  "windowSides",
+  "windowHeight",
+  "windowLastCleaned",
+  "windowFrequency",
+  ...Object.values(WINDOW_EXTRA_FIELDS),
+  "timing",
+] as const;
+export type WindowFormField = (typeof WINDOW_FORM_FIELDS)[number];
+
+export function isWindowFormField(value: unknown): value is WindowFormField {
+  return typeof value === "string" && (WINDOW_FORM_FIELDS as readonly string[]).includes(value);
+}
+
 // ---------------------------------------------------------------------------
 // Formulaire du site (/demande)
 // ---------------------------------------------------------------------------
@@ -107,8 +168,16 @@ export const DEMANDE_TEXT_FIELDS = [
   "desiredDate",
   "message",
   "consent",
+  ...WINDOW_FORM_FIELDS,
 ] as const;
 export type DemandeTextField = (typeof DEMANDE_TEXT_FIELDS)[number];
+
+/**
+ * Champs cachés de l'origine de la demande (page du formulaire, page d'arrivée avec ses
+ * paramètres de campagne, site d'origine) : remplis dans le navigateur, minimisés par le serveur
+ * (`parseLeadOrigin`, src/lib/crm/origin.ts). Hors des réponses du formulaire.
+ */
+export const ORIGIN_FIELDS = { page: "originPage", landing: "originLanding", referrer: "originReferrer" } as const;
 
 /** Champ des fichiers photo. */
 export const PHOTOS_FIELD = "photos";
@@ -126,6 +195,7 @@ export type DemandeField = DemandeTextField | typeof PHOTOS_FIELD;
 
 /** Ordre d'affichage des champs (résumé des erreurs en tête de formulaire). */
 export const DEMANDE_FIELDS: readonly DemandeField[] = [
+  ...WINDOW_FORM_FIELDS,
   "clientType",
   "firstName",
   "lastName",
@@ -167,6 +237,22 @@ export const DEMANDE_FIELD_LABELS: Record<DemandeField, string> = {
   message: "Précisions utiles",
   photos: "Photos",
   consent: "Accord pour être recontacté",
+  windowPlace: "Type de lieu",
+  countWindows: "Fenêtres",
+  countFrenchWindows: "Portes-fenêtres",
+  countBayWindows: "Baies vitrées",
+  countRoofWindows: "Fenêtres de toit",
+  countShopWindows: "Vitrines",
+  countGlassDoors: "Portes vitrées",
+  countEntrances: "Entrées (halls)",
+  windowSides: "Côtés à nettoyer",
+  windowHeight: "Hauteur",
+  windowLastCleaned: "Dernier nettoyage",
+  windowFrequency: "Fréquence",
+  extraVeranda: "Véranda",
+  extraSmallPanes: "Petits carreaux",
+  extraFrames: "Cadres et rebords",
+  timing: "Délai souhaité",
 };
 
 export function isDemandeField(value: unknown): value is DemandeField {
@@ -372,9 +458,12 @@ export function planComplementFields(
   return { shown, required: [...shown] };
 }
 
-/** État du mini-formulaire, échangé entre l'action serveur et le composant client. */
+/**
+ * État du mini-formulaire, échangé entre l'action serveur et le composant client.
+ * `envoye` : complément enregistré ; `lien_invalide` / `deja_complete` : plus rien à remplir.
+ */
 export type ComplementFormState = {
-  status: "initial" | "erreur";
+  status: "initial" | "erreur" | "envoye" | "lien_invalide" | "deja_complete";
   message: string | null;
   fieldErrors: ComplementFieldErrors;
   values: ComplementValues;

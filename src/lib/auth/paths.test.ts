@@ -4,6 +4,11 @@ import { firstParam, isLogoutPath, isPublicPath, loginPath, mfaPath, sanitizeNex
 
 describe("isPublicPath (liste blanche du proxy)", () => {
   const publicPaths = [
+    "/prestations/lavage-vitres-particuliers",
+    "/lavage-de-vitres",
+    "/lavage-de-vitres/fontainebleau",
+    "/mentions-legales",
+    "/opengraph-image-12o0cb",
     "/demande",
     "/demande/merci",
     "/completer/eyJhbGciOi.abc-def_123",
@@ -37,8 +42,20 @@ describe("isPublicPath (liste blanche du proxy)", () => {
     it(`public : ${p}`, () => expect(isPublicPath(p)).toBe(true));
   }
 
+  // L'accueil est le site vitrine ; « //pipeline » ou « /./pipeline » restent privés.
+  it("public : / (site vitrine), mais pas ses variantes", () => {
+    expect(isPublicPath("/")).toBe(true);
+    expect(isPublicPath("/./pipeline")).toBe(false);
+    expect(isPublicPath("/contacts")).toBe(false);
+    // Préfixe par segment : un chemin qui commence seulement pareil reste protégé.
+    expect(isPublicPath("/prestationsX")).toBe(false);
+    expect(isPublicPath("/lavage-de-vitres-admin")).toBe(false);
+    expect(isPublicPath("/opengraph-image-12o0cb/autre")).toBe(false);
+    expect(isPublicPath("/pipeline/opengraph-image")).toBe(false);
+  });
+
   const privatePaths = [
-    "/",
+    "/contacts",
     "/pipeline",
     "/a-valider",
     "/leads/0b6f2c3e-1111-4111-8111-111111111111",

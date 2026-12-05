@@ -1,0 +1,214 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { LogoMark } from "@/components/site/logo";
+import { QuoteCard } from "@/components/site/quote-card";
+import { CallToAction, Check, FaqSection } from "@/components/site/sections";
+import { COMMITMENTS, HOW_IT_WORKS, THEME_COPY, faqFor, siteTheme, visibleGroups, type SiteTheme } from "@/content/site";
+import { servicePageFor } from "@/content/services";
+import { isWindowPlace, isServiceKey, windowPlacesForService, type WindowPlace } from "@/lib/domain";
+import { ZONE_PATH, communePath, sectorsWithPages } from "@/lib/site/communes";
+import { localBusinessJsonLd, mainCitiesLabel, serializeJsonLd, type SiteIdentity } from "@/lib/site/identity";
+import { prepareDemandeForm, preselectedService } from "@/lib/site/form";
+import { loadSiteContext } from "@/lib/site/load";
+
+type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
+
+function homeTitle(identity: SiteIdentity, theme: SiteTheme): string {
+  const { headline } = THEME_COPY[theme];
+  const where = mainCitiesLabel(identity);
+  return where ? `${headline} à ${where}` : headline;
+}
+
+export async function generateMetadata(): Promise<Metadata> {
+  const { identity, indexable, offered } = await loadSiteContext();
+  const theme = siteTheme(offered);
+  const copy = THEME_COPY[theme];
+  const title = `${homeTitle(identity, theme)} | ${identity.name}`;
+  const zone = identity.zoneName ? ` (${identity.zoneName})` : identity.department ? ` (${identity.department})` : "";
+  const description = `${homeTitle(identity, theme)}${zone} : ${copy.metaServices}. Devis gratuit et sans engagement, photos bienvenues.`;
+  return {
+    title: { absolute: title },
+    description,
+    alternates: { canonical: "/" },
+    robots: indexable ? { index: true, follow: true } : { index: false, follow: false },
+    openGraph: { type: "website", locale: "fr_FR", siteName: identity.name, title, description, url: "/" },
+  };
+}
+
+/** Lieu présélectionné : `?lieu=commerce`, ou `?service=…` quand la prestation n'a qu'un lieu. */
+function preselectedPlace(params: Record<string, string | string[] | undefined>): WindowPlace | undefined {
+  const lieu = Array.isArray(params.lieu) ? params.lieu[0] : params.lieu;
+  if (isWindowPlace(lieu)) return lieu;
+  const service = preselectedService(params.service);
+  if (!isServiceKey(service)) return undefined;
+  const places = windowPlacesForService(service);
+  return places.length === 1 ? places[0] : undefined;
+}
+
+export default async function HomePage({ searchParams }: Props) {
+  const [{ identity, siteUrl, offered, site }, params] = await Promise.all([loadSiteContext(), searchParams]);
+  const form = await prepareDemandeForm("site-accueil");
+  const service = preselectedService(params.service);
+  const theme = siteTheme(offered);
+  const copy = THEME_COPY[theme];
+  const groups = visibleGroups(offered);
+  const sectors = sectorsWithPages(site);
+  const jsonLd = localBusinessJsonLd(
+    identity,
+    siteUrl,
+    groups.flatMap((g) =>
+      g.services.map((s) => {
+        const page = servicePageFor(s.key);
+        return { name: s.name, ...(page ? { url: `${siteUrl}/prestations/${page.slug}` } : {}) };
+      }),
+    ),
+    sectors.flatMap((sector) => sector.communes.map((c) => ({ name: c.name, url: `${siteUrl}${communePath(c)}` }))),
+  );
+
+  return (
+    <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }} />
+
+      {/* Accueil : promesse à gauche, formulaire à droite (au-dessus de la ligne de flottaison). */}
+      <section className="site-hero">
+        <div className="site-container grid items-start gap-10 py-12 lg:grid-cols-[1.05fr_0.95fr] lg:gap-14 lg:py-20">
+          <div className="space-y-7 lg:pt-6">
+            <p className="site-eyebrow">
+              {identity.zoneName ?? (identity.city && identity.department ? `${identity.city} · ${identity.department}` : "Propreté & remise en état")}
+            </p>
+            <h1 className="site-h1">{homeTitle(identity, theme)}</h1>
+            <span className="site-vein" aria-hidden="true" />
+            <p className="max-w-xl text-lg leading-relaxed text-[#3C4956]">{copy.lead}</p>
+            <ul className="space-y-3 text-[1.02rem]">
+              {COMMITMENTS.map((c) => (
+                <li key={c.title} className="flex gap-3">
+                  <Check />
+                  <span>
+                    <strong className="font-semibold">{c.title}.</strong> <span className="text-[#3C4956]">{c.text}</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+            {identity.phoneHref ? (
+              <p className="text-[#3C4956]">
+                Vous préférez appeler ?{" "}
+                <a href={identity.phoneHref} className="font-semibold text-[#1C2B3A] underline underline-offset-4">
+                  {identity.phone}
+                </a>
+              </p>
+            ) : null}
+          </div>
+
+          <QuoteCard form={form} identity={identity} offered={offered} defaultPlace={preselectedPlace(params)} defaultService={service} />
+        </div>
+      </section>
+
+      <section id="prestations" className="site-section scroll-mt-20" aria-labelledby="titre-prestations">
+        <div className="site-container">
+          <div className="max-w-2xl space-y-4">
+            <p className="site-eyebrow">Prestations</p>
+            <h2 id="titre-prestations" className="site-h2">
+              {copy.servicesTitle}
+            </h2>
+            <p className="text-lg text-[#3C4956]">{copy.servicesIntro}</p>
+          </div>
+          <div className={`mt-12 grid gap-5 ${groups.length === 3 ? "md:grid-cols-3" : "md:grid-cols-2"}`}>
+            {groups.map((group) => (
+              <article key={group.id} className="site-card flex flex-col p-6 sm:p-8">
+                <h3 className="font-display text-xl font-semibold">{group.title}</h3>
+                <p className="mt-2 text-[#3C4956]">{group.pitch}</p>
+                <ul className="mt-6 flex-1 divide-y divide-[#E4DDD0] border-t border-[#E4DDD0]">
+                  {group.services.map((s) => (
+                    <li key={s.key} className="flex items-start justify-between gap-4 py-3.5">
+                      <div>
+                        <p className="font-semibold">{s.name}</p>
+                        <p className="text-sm text-[#5B6670]">{s.detail}</p>
+                      </div>
+                      <Link href={`/?service=${s.key}#devis`} className="site-link-arrow" aria-label={`Devis pour : ${s.name}`}>
+                        Devis
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+                {group.services.map((s) => servicePageFor(s.key)).filter((p) => p !== null).map((p) => (
+                  <Link key={p.slug} href={`/prestations/${p.slug}`} className="mt-5 text-sm font-semibold text-[#1C2B3A] underline decoration-[#C9A46B] decoration-2 underline-offset-4">
+                    Tout savoir : {p.shortName.toLowerCase()}
+                  </Link>
+                ))}
+              </article>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section id="fonctionnement" className="site-section site-band scroll-mt-20" aria-labelledby="titre-fonctionnement">
+        <div className="site-container">
+          <div className="max-w-2xl space-y-4">
+            <p className="site-eyebrow">Comment ça marche</p>
+            <h2 id="titre-fonctionnement" className="site-h2">
+              Simple, du premier message à l&apos;intervention
+            </h2>
+          </div>
+          <ol className="mt-12 grid gap-8 md:grid-cols-3">
+            {HOW_IT_WORKS.map((step, i) => (
+              <li key={step.title} className="space-y-3">
+                <span className="site-step" aria-hidden="true">
+                  {String(i + 1).padStart(2, "0")}
+                </span>
+                <h3 className="font-display text-lg font-semibold">{step.title}</h3>
+                <p className="leading-relaxed text-[#3C4956]">{step.text}</p>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </section>
+
+      <section id="zone" className="site-section scroll-mt-20" aria-labelledby="titre-zone">
+        <div className="site-container grid items-start gap-10 md:grid-cols-[1fr_auto]">
+          <div className="max-w-3xl space-y-4">
+            <p className="site-eyebrow">Zone d&apos;intervention</p>
+            <h2 id="titre-zone" className="site-h2">
+              {identity.zoneName ?? (identity.city ? `${identity.city} et alentours` : "Près de chez vous")}
+            </h2>
+            <p className="text-lg leading-relaxed text-[#3C4956]">
+              {mainCitiesLabel(identity) && identity.radiusKm
+                ? `Nous intervenons autour de ${mainCitiesLabel(identity)}, dans un rayon d'environ ${identity.radiusKm} km${identity.department ? `, en ${identity.department}` : ""}.`
+                : "Indiquez votre code postal dans le formulaire : nous vous disons rapidement si nous intervenons chez vous."}{" "}
+              Votre commune n&apos;est pas citée ? Faites quand même votre demande : nous vous répondons dans tous les cas.
+            </p>
+            {sectors.length > 0 ? (
+              <div className="grid gap-6 pt-4 sm:grid-cols-2">
+                {sectors.map((sector) => (
+                  <div key={sector.name}>
+                    <h3 className="font-display text-lg font-semibold">{sector.name}</h3>
+                    <ul className="mt-3 flex flex-wrap gap-2">
+                      {sector.communes.map((c) => (
+                        <li key={c.citycode}>
+                          <Link href={communePath(c)} className="site-choice no-underline hover:border-[#1C2B3A]">
+                            {c.name}
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
+              </div>
+            ) : null}
+            {sectors.length > 0 ? (
+              <p className="pt-2">
+                <Link href={ZONE_PATH} className="site-link-arrow">
+                  Toute notre zone d&apos;intervention
+                </Link>
+              </p>
+            ) : null}
+          </div>
+          <LogoMark className="hidden h-40 w-auto opacity-90 md:block" />
+        </div>
+      </section>
+
+      <FaqSection title="Ce qu'on nous demande souvent" items={faqFor(theme)} />
+
+      <CallToAction identity={identity} />
+    </>
+  );
+}

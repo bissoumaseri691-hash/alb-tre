@@ -480,6 +480,18 @@
     @apply shrink-0 text-left font-normal text-muted-foreground;
   }
 
+  /* Ligne en erreur (journal des agents : « ligne rouge » de la SPEC). */
+  .data-table tr[data-tone="danger"] td {
+    background-color: var(--danger-soft);
+  }
+
+  @media (width < 48rem) {
+    .data-table tr[data-tone="danger"] {
+      border-color: var(--danger);
+      background-color: var(--danger-soft);
+    }
+  }
+
   @media (width < 48rem) {
     .data-table,
     .data-table caption,
@@ -554,6 +566,12 @@
 
     .data-table [data-align="right"] {
       @apply text-right tabular-nums;
+    }
+
+    /* Tableau de chiffres à nombreuses colonnes (Indicateurs) : marges latérales réduites. */
+    .data-table[data-density="compact"] th,
+    .data-table[data-density="compact"] td {
+      @apply px-2.5 first:pl-4 last:pr-4;
     }
 
     .data-table [data-align="center"] {
@@ -884,6 +902,442 @@
 
     .shell-main {
       padding-block: 2rem 3rem;
+    }
+  }
+}
+
+/* ==========================================================================
+   Site vitrine et pages publiques : charte Albâtre (« Logo Albâtre.pdf »).
+   Encre #1C2B3A (titres, textes), Ardoise #3C4956, Albâtre #F3EFE7 (fonds),
+   Veine #C9A46B (accent : jamais en texte sur fond clair). Sora (titres), Inter (textes).
+   Les variables du thème sont redéfinies dans `.site` : les éléments de formulaire
+   partagés (form-ui.tsx) prennent la charte sans changement.
+   ========================================================================== */
+
+@theme inline {
+  --font-display: var(--font-sora), ui-sans-serif, system-ui, sans-serif;
+}
+
+@layer components {
+  .site {
+    --brand: #1c2b3a;
+    --brand-foreground: #f3efe7;
+    --brand-ink: #1c2b3a;
+    --background: #f3efe7;
+    --foreground: #1c2b3a;
+    --card: #fbf9f5;
+    --card-foreground: #1c2b3a;
+    --muted: #eae4d8;
+    --muted-foreground: #5b6670;
+    --border: #ddd5c6;
+    /* Bordure des champs : contraste 3,7:1 sur une carte (WCAG 1.4.11). */
+    --input: #8a806f;
+    --ring: #1c2b3a;
+    background: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-inter), var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .site .font-display,
+  .site-h1,
+  .site-h2 {
+    font-family: var(--font-display);
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    text-wrap: balance;
+  }
+
+  .site-h1 {
+    font-size: clamp(2.25rem, 4.6vw, 3.6rem);
+    line-height: 1.06;
+  }
+
+  .site-h2 {
+    font-size: clamp(1.75rem, 3.2vw, 2.5rem);
+    line-height: 1.12;
+  }
+
+  .site-container {
+    width: 100%;
+    max-width: 74rem;
+    margin-inline: auto;
+    padding-inline: 1.25rem;
+  }
+
+  @media (width >= 40rem) {
+    .site-container {
+      padding-inline: 2rem;
+    }
+  }
+
+  .site-skip {
+    position: absolute;
+    left: -10000px;
+    top: 0.5rem;
+    z-index: 60;
+  }
+
+  .site-skip:focus {
+    left: 0.5rem;
+    background: #1c2b3a;
+    color: #f3efe7;
+    padding: 0.6rem 1rem;
+    border-radius: 0.5rem;
+  }
+
+  .site-header {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    background: color-mix(in srgb, #f3efe7 92%, transparent);
+    backdrop-filter: saturate(140%) blur(10px);
+    border-bottom: 1px solid #e4ddd0;
+  }
+
+  .site-nav-link {
+    color: #3c4956;
+    text-decoration: none;
+    transition: color 0.15s;
+  }
+
+  .site-nav-link:hover {
+    color: #1c2b3a;
+  }
+
+  .site-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 2.875rem;
+    padding: 0.7rem 1.25rem;
+    border-radius: 0.625rem;
+    font-weight: 600;
+    font-size: 0.98rem;
+    line-height: 1.2;
+    text-decoration: none;
+    white-space: nowrap;
+    transition:
+      background-color 0.15s,
+      color 0.15s,
+      border-color 0.15s;
+  }
+
+  .site-btn:disabled {
+    cursor: not-allowed;
+    opacity: 0.7;
+  }
+
+  .site-btn-primary {
+    background: #1c2b3a;
+    color: #f3efe7;
+  }
+
+  .site-btn-primary:hover {
+    background: #2b3e52;
+  }
+
+  .site-btn-ghost {
+    color: #1c2b3a;
+    padding-inline: 0.75rem;
+  }
+
+  .site-btn-ghost:hover {
+    background: #eae4d8;
+  }
+
+  .site-btn-light {
+    background: #f3efe7;
+    color: #1c2b3a;
+  }
+
+  .site-btn-light:hover {
+    background: #ffffff;
+  }
+
+  .site-btn-outline-light {
+    border: 1px solid rgb(243 239 231 / 0.45);
+    color: #f3efe7;
+  }
+
+  .site-btn-outline-light:hover {
+    border-color: #f3efe7;
+  }
+
+  .site-dark .site-btn:focus-visible,
+  .site-dark a:focus-visible {
+    outline-color: #c9a46b;
+  }
+
+  .site-eyebrow {
+    font-size: 0.78rem;
+    font-weight: 600;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: #5b6670;
+  }
+
+  /* La veine du logo : filet doré décoratif. */
+  .site-vein {
+    display: block;
+    width: 3.5rem;
+    height: 2px;
+    background: #c9a46b;
+  }
+
+  .site-hero {
+    background:
+      radial-gradient(60rem 30rem at 85% -10%, rgb(201 164 107 / 0.16), transparent 60%),
+      linear-gradient(180deg, #f3efe7 0%, #efe9de 100%);
+    border-bottom: 1px solid #e4ddd0;
+  }
+
+  .site-form-card {
+    background: #fbf9f5;
+    border: 1px solid #e4ddd0;
+    border-radius: 1.25rem;
+    padding: 1.5rem;
+    box-shadow:
+      0 1px 2px rgb(28 43 58 / 0.04),
+      0 18px 40px -18px rgb(28 43 58 / 0.25);
+  }
+
+  @media (width >= 40rem) {
+    .site-form-card {
+      padding: 2rem;
+    }
+  }
+
+  .site-section {
+    padding-block: clamp(3.5rem, 8vw, 6rem);
+  }
+
+  .site-band {
+    background: #ebe5d9;
+  }
+
+  .site-card {
+    background: #fbf9f5;
+    border: 1px solid #e4ddd0;
+    border-radius: 1rem;
+  }
+
+  .site-link-arrow {
+    flex-shrink: 0;
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: #1c2b3a;
+    text-decoration: underline;
+    text-decoration-color: #c9a46b;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 5px;
+  }
+
+  .site-step {
+    display: block;
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-size: 0.95rem;
+    letter-spacing: 0.08em;
+    color: #1c2b3a;
+    padding-bottom: 0.75rem;
+    border-bottom: 2px solid #c9a46b;
+    width: 3rem;
+  }
+
+  .site-faq details {
+    border-bottom: 1px solid #d6cebf;
+  }
+
+  .site-faq details:first-child {
+    border-top: 1px solid #d6cebf;
+  }
+
+  .site-faq summary {
+    cursor: pointer;
+    list-style: none;
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    padding-block: 1.15rem;
+    font-weight: 600;
+    font-size: 1.05rem;
+  }
+
+  .site-faq summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .site-faq summary::after {
+    content: "+";
+    font-family: var(--font-display);
+    font-size: 1.4rem;
+    line-height: 1;
+    color: #1c2b3a;
+  }
+
+  .site-faq details[open] summary::after {
+    content: "−";
+  }
+
+  .site-faq details p {
+    padding-bottom: 1.25rem;
+    max-width: 65ch;
+    color: #3c4956;
+    line-height: 1.65;
+  }
+
+  .site-dark {
+    background: #1c2b3a;
+    color: #f3efe7;
+  }
+
+  .site-footer-title {
+    margin-bottom: 0.9rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: #c9a46b;
+  }
+
+  .site-footer-link {
+    color: #d9d3c7;
+    text-decoration: none;
+  }
+
+  .site-footer-link:hover {
+    color: #ffffff;
+    text-decoration: underline;
+  }
+
+  /* Formulaire de devis en étapes : progression, tuiles de lieu, choix en pastilles, compteurs. */
+  .site-progress {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0.375rem;
+  }
+
+  .site-progress span {
+    height: 4px;
+    border-radius: 999px;
+    background: #ddd5c6;
+  }
+
+  .site-progress span[data-done="true"] {
+    background: #c9a46b;
+  }
+
+  .site-tile {
+    position: relative;
+    display: flex;
+    min-height: 5.25rem;
+    cursor: pointer;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.5rem;
+    border: 1px solid #ddd5c6;
+    border-radius: 0.875rem;
+    background: #ffffff;
+    padding: 0.75rem 0.875rem;
+    font-weight: 600;
+    line-height: 1.2;
+    transition:
+      border-color 0.15s,
+      box-shadow 0.15s;
+  }
+
+  .site-tile:hover {
+    border-color: #8a806f;
+  }
+
+  .site-tile:has(:checked) {
+    border-color: #1c2b3a;
+    box-shadow: inset 0 0 0 1px #1c2b3a;
+    background: #f7f3ec;
+  }
+
+  .site-tile:has(:focus-visible),
+  .site-choice:has(:focus-visible) {
+    outline: 2px solid #1c2b3a;
+    outline-offset: 2px;
+  }
+
+  .site-choice {
+    display: inline-flex;
+    min-height: 2.75rem;
+    cursor: pointer;
+    align-items: center;
+    border: 1px solid #8a806f;
+    border-radius: 999px;
+    background: #ffffff;
+    padding: 0.5rem 0.95rem;
+    font-size: 0.94rem;
+    line-height: 1.2;
+  }
+
+  .site-choice:has(:checked) {
+    border-color: #1c2b3a;
+    background: #1c2b3a;
+    color: #f3efe7;
+  }
+
+  .site-stepper {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    border: 1px solid #ddd5c6;
+    border-radius: 0.875rem;
+    background: #ffffff;
+    padding: 0.5rem 0.5rem 0.5rem 0.875rem;
+  }
+
+  .site-stepper button {
+    display: inline-flex;
+    width: 2.75rem;
+    height: 2.75rem;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid #8a806f;
+    border-radius: 999px;
+    font-size: 1.25rem;
+    line-height: 1;
+  }
+
+  .site-stepper button:hover:not(:disabled) {
+    background: #eae4d8;
+  }
+
+  .site-stepper button:disabled {
+    opacity: 0.35;
+  }
+
+  .site-stepper input {
+    width: 3rem;
+    border: 0;
+    background: transparent;
+    text-align: center;
+    font-family: var(--font-display);
+    font-size: 1.15rem;
+    font-weight: 600;
+    -moz-appearance: textfield;
+  }
+
+  .site-stepper input::-webkit-outer-spin-button,
+  .site-stepper input::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .site-btn,
+    .site-nav-link,
+    .site-tile {
+      transition: none;
     }
   }
 }

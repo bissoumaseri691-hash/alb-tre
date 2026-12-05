@@ -3,7 +3,7 @@ import { contacts, leads, type Contact, type Lead } from "@/db/schema";
 import type { DbOrTx } from "@/db/types";
 import { LeadNotFoundError } from "@/lib/crm";
 import { isUuid } from "@/lib/crm/utils";
-import { INBOUND_SOURCES } from "@/lib/domain";
+import { COLLECTE_SOURCES } from "@/lib/domain";
 
 /** Demande et contact chargés ensemble au début de chaque étape. */
 export type LeadContext = { lead: Lead; contact: Contact };
@@ -29,7 +29,10 @@ export async function loadLeadContext(db: DbOrTx, leadId: string): Promise<LeadC
   return row;
 }
 
-/** L'agent 1 ne traite que les demandes entrantes (Meta Lead Ads, formulaire du site). */
+/**
+ * L'agent 1 ne traite que les demandes des formulaires (Meta Lead Ads, site) : une demande
+ * saisie à la main, même « Contact direct », est suivie par une personne.
+ */
 export function isInboundLead(lead: Pick<Lead, "source">): boolean {
-  return INBOUND_SOURCES.includes(lead.source);
+  return COLLECTE_SOURCES.includes(lead.source);
 }

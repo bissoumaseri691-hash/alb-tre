@@ -1,0 +1,84 @@
+import "server-only";
+import { cache } from "react";
+import { connection } from "next/server";
+import { getDb } from "@/db";
+import { env } from "@/lib/env";
+import { getActiveServiceArea } from "@/lib/geo";
+import { captureError } from "@/lib/observability";
+import { getSetting, SETTINGS_DEFAULTS, type SettingValue } from "@/lib/settings";
+import type { ServiceKey } from "@/lib/domain";
+import { buildSiteIdentity, type SiteIdentity, type SiteZone } from "./identity";
+
+export type SiteContext = {
+  identity: SiteIdentity;
+  /** Prestations proposées (réglage `collecte.prestationsProposees`) : le site n'affiche qu'elles. */
+  offered: ServiceKey[];
+  /** Adresse publique du site (APP_URL), sans barre finale : URL canoniques, sitemap, données structurées. */
+  siteUrl: string;
+  /** Vrai seulement en production : ailleurs (staging, local), rien n'est indexé. */
+  indexable: boolean;
+  /** Présentation de la zone (réglage `site`) : secteurs et communes mises en avant. */
+  site: SettingValue<"site">;
+};
+
+/** Adresse publique du site, sans barre finale. */
+export function siteUrl(): string {
+  return env().APP_URL.replace(/\/+$/, "");
+}
+
+/** Le site ne demande l'indexation qu'en production, et seulement une fois le nom de la société réglé. */
+export function isIndexableEnvironment(): boolean {
+  return env().APP_ENV === "production";
+}
+
+/**
+ * Identité du site pour la requête en cours (réglages `societe` et zone desservie). Une seule
+ * lecture par requête (React `cache`) ; base indisponible : valeurs neutres, erreur signalée.
+ * `connection()` : rendu à la requête (les réglages peuvent changer à tout moment, et les pages
+ * avec formulaire ont besoin d'un jeton frais).
+ */
+export const loadSiteContext = cache(async (): Promise<SiteContext> => {
+  // Hors du try : pendant le prérendu, connection() interrompt volontairement le rendu.
+  await connection();
+  let db: ReturnType<typeof getDb>;
+  try {
+    db = getDb();
+  } catch (err) {
+    // Base non configurée : le site reste en ligne avec des libellés neutres.
+    captureError(err, { source: "site", etape: "connexion-base" });
+    const site = structuredClone(SETTINGS_DEFAULTS.site);
+    const identity = buildSiteIdentity(structuredClone(SETTINGS_DEFAULTS.societe), null, site);
+    return { identity, offered: [...SETTINGS_DEFAULTS.collecte.prestationsProposees], siteUrl: siteUrl(), indexable: false, site };
+  }
+  const [societe, zone, offered, site] = await Promise.all([
+    getSetting(db, "societe").catch((err: unknown) => {
+      captureError(err, { source: "site", etape: "lecture-societe" });
+      return structuredClone(SETTINGS_DEFAULTS.societe);
+    }),
+    getActiveServiceArea(db)
+      .then(
+        (area): SiteZone => ({
+          depotLabel: area.depotLabel,
+          depotLat: area.depotLat,
+          depotLng: area.depotLng,
+          radiusKm: Number(area.radiusKm),
+        }),
+      )
+      .catch((err: unknown) => {
+        captureError(err, { source: "site", etape: "lecture-zone" });
+        return null;
+      }),
+    getSetting(db, "collecte")
+      .then((c) => c.prestationsProposees)
+      .catch((err: unknown) => {
+        captureError(err, { source: "site", etape: "lecture-prestations" });
+        return [...SETTINGS_DEFAULTS.collecte.prestationsProposees];
+      }),
+    getSetting(db, "site").catch((err: unknown) => {
+      captureError(err, { source: "site", etape: "lecture-secteurs" });
+      return structuredClone(SETTINGS_DEFAULTS.site);
+    }),
+  ]);
+  const identity = buildSiteIdentity(societe, zone, site);
+  return { identity, offered, siteUrl: siteUrl(), indexable: isIndexableEnvironment() && !identity.placeholderName, site };
+});

@@ -16,7 +16,11 @@ declare global {
  */
 export function getDb(): Db {
   if (!globalThis.__albatreDb) {
-    const client = postgres(requireEnv("DATABASE_URL"), { prepare: false, max: env().DATABASE_POOL_MAX ?? 5 });
+    const client = postgres(requireEnv("DATABASE_URL"), {
+      prepare: false,
+      max: env().DATABASE_POOL_MAX ?? 5,
+      fetch_types: env().DATABASE_FETCH_TYPES !== "0",
+    });
     globalThis.__albatreDb = drizzle(client, { schema: fullSchema }) as unknown as Db;
   }
   return globalThis.__albatreDb;

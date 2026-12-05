@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect } from "react";
-import { captureError } from "@/lib/observability";
 
 /**
  * Erreur dans la mise en page racine : remplace tout le document, donc définit ses
@@ -11,8 +10,9 @@ import { captureError } from "@/lib/observability";
  * permet de retrouver l'erreur dans les journaux et dans Sentry.
  */
 export default function GlobalError({ error, retry }: { error: unknown; retry: () => void }) {
+  // Module de suivi chargé seulement en cas d'erreur : il ne pèse pas sur les autres pages.
   useEffect(() => {
-    captureError(error, { source: "global-error" });
+    void import("@/lib/observability").then(({ captureError }) => captureError(error, { source: "global-error" }));
   }, [error]);
 
   const digest =

@@ -32,7 +32,13 @@ export { extractLeadStep, mergeExtraction } from "./extraction";
 export { decideAndApplyStep } from "./apply";
 export { processLead, reevaluateAfterComplement } from "./pipeline";
 export { sendComplementReminder } from "./reminder";
-export { findLeadsToReprocess, alertUnprocessedLeads, SAFETY_BATCH_LIMIT } from "./safety";
+export {
+  findLeadsToReprocess,
+  findComplementsToReevaluate,
+  alertUnprocessedLeads,
+  SAFETY_BATCH_LIMIT,
+  type ComplementToReevaluate,
+} from "./safety";
 export { recordProcessingFailure, isNonRetriable } from "./failure";
 
 // Décision (fonction pure) et schéma de l'extraction

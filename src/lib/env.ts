@@ -15,6 +15,12 @@ const EnvSchema = z.object({
   DATABASE_URL: z.string().optional(),
   /** Taille du pool de connexions (défaut 5). Mettre 1 avec la base locale de démonstration (PGlite). */
   DATABASE_POOL_MAX: z.coerce.number().int().min(1).max(50).optional(),
+  /**
+   * « 0 » : le pilote `postgres` ne charge pas les types inconnus (énumérations) par une
+   * connexion séparée. Uniquement pour la base locale de démonstration (PGlite partage une
+   * seule session entre toutes les connexions). Le schéma n'a aucun tableau d'énumérations.
+   */
+  DATABASE_FETCH_TYPES: z.enum(["0", "1"]).optional(),
 
   // Supabase
   NEXT_PUBLIC_SUPABASE_URL: z.url().optional(),
@@ -43,6 +49,10 @@ const EnvSchema = z.object({
 
   // Notifications internes
   TELEGRAM_BOT_TOKEN: z.string().optional(),
+  /** WhatsApp Business (API Cloud de Meta) : jeton d'utilisateur système, secret. */
+  WHATSAPP_ACCESS_TOKEN: z.string().optional(),
+  /** Identifiant du numéro d'envoi WhatsApp (WhatsApp Manager > Numéros de téléphone). */
+  WHATSAPP_PHONE_NUMBER_ID: z.string().optional(),
 
   // Inngest
   INNGEST_EVENT_KEY: z.string().optional(),
