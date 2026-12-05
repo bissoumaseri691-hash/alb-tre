@@ -48,6 +48,7 @@ export type ApprovalCard = {
 };
 
 export type QuotePreview = {
+  quoteId: string;
   needsVisit: boolean;
   total: string | null;
   workTime: string | null;
@@ -56,6 +57,7 @@ export type QuotePreview = {
 };
 
 const QuotePreviewSchema = z.object({
+  quoteId: z.uuid(),
   resultat: z.enum(["devis", "visite"]),
   totalTtcCents: z.number().int().nullable(),
   vatRateBp: z.number().int().nullable(),
@@ -73,6 +75,7 @@ export function quotePreviewOf(item: Pick<ApprovalListItem, "type" | "preview">)
   const p = parsed.data;
   const visit = p.resultat === "visite" || p.totalTtcCents === null;
   return {
+    quoteId: p.quoteId,
     needsVisit: visit,
     total: visit || p.totalTtcCents === null ? null : `${formatEuros(p.totalTtcCents)}${p.vatRateBp === null ? "" : " TTC"}`,
     workTime:

@@ -12,6 +12,10 @@ export type QuoteLineView = { label: string; detail: string | null; amount: stri
 export type QuoteView = {
   id: string;
   version: number;
+  /** Numéro attribué à la validation (« D2026-0001 »). */
+  number: string | null;
+  /** Modifié par une personne avant validation (montant final différent du montant calculé). */
+  modified: boolean;
   status: Quote["status"];
   statusLabel: string;
   needsVisit: boolean;
@@ -64,6 +68,8 @@ export function toQuoteView(quote: Quote): QuoteView {
   return {
     id: quote.id,
     version: quote.version,
+    number: quote.number,
+    modified: quote.finalHtCents !== null && quote.computedHtCents !== null && quote.finalHtCents !== quote.computedHtCents,
     status: quote.status,
     statusLabel: QUOTE_STATUS_LABELS[quote.status],
     needsVisit: quote.needsVisit,
@@ -77,7 +83,11 @@ export function toQuoteView(quote: Quote): QuoteView {
     vat: quote.vatRateBp !== null && quote.vatCents !== null ? { label: `TVA (${formatPercent(quote.vatRateBp)})`, amount: formatEuros(quote.vatCents) } : null,
     totalTtc: money(quote.totalTtcCents),
     vatMention: result?.vatMention ?? null,
-    afterTaxCredit: result?.taxCredit ? formatEuros(result.taxCredit.resteAChargeCents) : null,
+    // Le crédit d'impôt du moteur ne vaut plus pour un montant modifié à la main.
+    afterTaxCredit:
+      result?.taxCredit && !(quote.finalHtCents !== null && quote.finalHtCents !== quote.computedHtCents)
+        ? formatEuros(result.taxCredit.resteAChargeCents)
+        : null,
     workTime:
       quote.estimatedMinutes === null
         ? null

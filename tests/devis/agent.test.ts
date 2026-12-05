@@ -178,7 +178,7 @@ describe("pré-devis complet", () => {
     expect(text).toContain("Pré-devis à valider");
     expect(text).toContain("Léa");
     expect(text).toContain("Melun");
-    expect(text).toContain(`${APP_URL}/leads/${lead.id}#devis`);
+    expect(text).toContain(`${APP_URL}/devis/${quote.id}`);
     for (const secret of ["Durand", "lea.durand", "612345678", "rue des Lilas"]) expect(text).not.toContain(secret);
 
     // Données minimales vers l'IA : le pré-devis, ni nom, ni coordonnées, ni adresse.

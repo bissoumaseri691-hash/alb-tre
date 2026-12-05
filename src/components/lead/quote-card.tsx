@@ -3,12 +3,13 @@
  * hypothèses) et textes rédigés par l'IA. Lecture seule : la validation ligne par ligne se fera
  * sur la page de validation du devis.
  */
+import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/page";
 import { formatDateTime } from "@/lib/dashboard/format";
 import type { QuoteView } from "@/lib/dashboard/quote-view";
 
-export function QuoteCard({ quote, count }: { quote: QuoteView | null; count: number }) {
+export function QuoteCard({ quote, count, canDecide = false }: { quote: QuoteView | null; count: number; canDecide?: boolean }) {
   if (!quote) {
     return (
       <Card id="devis" title="Devis">
@@ -21,9 +22,18 @@ export function QuoteCard({ quote, count }: { quote: QuoteView | null; count: nu
   return (
     <Card
       id="devis"
-      title={`Devis — version ${quote.version}`}
-      description={`Pré-devis calculé le ${formatDateTime(quote.createdAt)}${count > 1 ? ` · ${count} versions` : ""}. Montants du moteur de prix, jamais de l'IA.`}
-      actions={<Badge tone={quote.status === "a_valider" ? "warning" : "neutral"}>{quote.statusLabel}</Badge>}
+      title={quote.number ? `Devis ${quote.number}` : `Devis — version ${quote.version}`}
+      description={`Pré-devis calculé le ${formatDateTime(quote.createdAt)}${count > 1 ? ` · ${count} versions` : ""}. Montants du moteur de prix, jamais de l'IA${quote.modified ? " ; modifié à la validation" : ""}.`}
+      actions={
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge tone={quote.status === "a_valider" ? "warning" : quote.status === "valide" ? "success" : "neutral"}>{quote.statusLabel}</Badge>
+          {canDecide ? (
+            <Link href={`/devis/${quote.id}`} className="text-sm font-semibold underline underline-offset-4">
+              {quote.status === "a_valider" ? "Valider ou modifier" : "Ouvrir"}
+            </Link>
+          ) : null}
+        </div>
+      }
     >
       <div className="flex flex-col gap-4 text-sm">
         {quote.needsVisit ? (

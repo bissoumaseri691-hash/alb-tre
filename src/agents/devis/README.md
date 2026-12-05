@@ -19,6 +19,13 @@ Filet de sécurité `devis-surveillance` (toutes les 10 minutes) : demande « qu
 
 Un rejeu de n'importe quelle étape ne recalcule pas, ne rappelle pas l'IA, ne crée ni seconde validation (index unique partiel `approvals_pending_object_uq`), ni second événement (`data.ref`), ni seconde alerte. Testé dans `tests/devis/agent.test.ts`.
 
-## Validation (en attendant 2c)
+## Validation humaine (2c, `src/lib/quotes`, page `/devis/[id]`)
 
-La décision générique de la file refuse un devis (`decideApproval` → `ApprovalValidationError`) : un devis se validera sur sa propre page (lignes, motif au-delà de 10 % d'écart, numéro continu, PDF). La file affiche l'aperçu et renvoie vers la carte « Devis » de la fiche.
+Propriétaire uniquement (`approvals:decide`, revérifié dans chaque action). Ouverte depuis « À valider », la carte « Devis » de la fiche et l'alerte Telegram.
+
+- **Valider** : numéro continu (`D2026-0001`) attribué dans la transaction (réglage `numerotation`, ligne verrouillée : ni trou ni doublon, remise à 1 chaque année, refus si l'horloge est antérieure à la dernière année numérotée), `final_ht_cents` = montant calculé, entrée « À valider » tranchée, demande `devis_valide` et assignée à qui valide si personne ne l'était. Visite nécessaire : validée sans numéro ni montant.
+- **Modifier puis valider** : lignes éditées (libellé, montant HT, retrait, ajout) ; totaux recalculés par le code (`lib/quotes/math.ts`) ; motif obligatoire au-delà de 10 % d'écart avec `computed_ht_cents` ; lignes du moteur gardées dans `inputs.resultat` (rapport des écarts).
+- **Refuser** : motif obligatoire ; demande rendue « qualifiée » ; option « recalculer » : nouvel événement `lead-qualifie-<id>-recalcul-<devis>` → version 2 par l'agent.
+- `decideApproval` refuse toujours le type `devis` : seule cette page décide.
+
+Rien ne part chez le client : l'envoi du devis (PDF numéroté) est l'étape 2d.

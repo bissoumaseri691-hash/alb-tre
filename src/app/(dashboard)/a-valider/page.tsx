@@ -3,6 +3,7 @@ import Link from "next/link";
 import { getDb } from "@/db";
 import { ApprovalActions } from "@/components/approvals/approval-actions";
 import { Badge } from "@/components/ui/badge";
+import { buttonClasses } from "@/components/ui/button";
 import { IconInbox } from "@/components/ui/icons";
 import { Card, EmptyState, PageHeader } from "@/components/ui/page";
 import { loadApprovalsPage, type ApprovalCard } from "@/lib/dashboard/approvals";
@@ -99,7 +100,7 @@ function PendingCard({ item, now }: { item: ApprovalCard; now: Date }) {
       }
     >
       {item.quote ? (
-        <QuotePreviewBox quote={item.quote} leadId={item.lead?.id ?? null} />
+        <QuotePreviewBox quote={item.quote} />
       ) : item.message ? (
         <div className="mb-4 rounded-card border border-border bg-muted/50 p-3 text-sm">
           <p className="mb-2 flex flex-wrap gap-2 text-xs text-muted-foreground">
@@ -124,8 +125,8 @@ function PendingCard({ item, now }: { item: ApprovalCard; now: Date }) {
   );
 }
 
-/** Pré-devis : chiffres du moteur ; il se valide depuis la fiche (lignes, écart, numéro), pas par les boutons génériques. */
-function QuotePreviewBox({ quote, leadId }: { quote: NonNullable<ApprovalCard["quote"]>; leadId: string | null }) {
+/** Pré-devis : chiffres du moteur ; il se valide sur sa page (lignes, écart, numéro), pas par les boutons génériques. */
+function QuotePreviewBox({ quote }: { quote: NonNullable<ApprovalCard["quote"]> }) {
   return (
     <div className="mb-1 rounded-card border border-border bg-muted/50 p-3 text-sm">
       <p className="mb-2 flex flex-wrap gap-2">
@@ -134,14 +135,9 @@ function QuotePreviewBox({ quote, leadId }: { quote: NonNullable<ApprovalCard["q
         {quote.written ? null : <Badge tone="neutral">Texte à rédiger</Badge>}
       </p>
       {quote.workTime ? <p className="text-muted-foreground">Temps de travail : {quote.workTime}</p> : null}
-      <p className="mt-2 text-muted-foreground">
-        La validation du devis (lignes, écart, numéro, PDF) se fera depuis sa page, en cours de construction.
-      </p>
-      {leadId ? (
-        <Link href={`/leads/${leadId}#devis`} className="mt-2 inline-block font-semibold underline underline-offset-4">
-          Voir le pré-devis sur la fiche
-        </Link>
-      ) : null}
+      <Link href={`/devis/${quote.quoteId}`} className={buttonClasses({ variant: "primary" }, "mt-3")}>
+        Ouvrir : valider, modifier ou refuser
+      </Link>
     </div>
   );
 }

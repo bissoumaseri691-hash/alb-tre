@@ -55,6 +55,10 @@ export const LEAD_EVENT_LABELS: Record<string, string> = {
   devis_soumis: "Pré-devis à valider",
   devis_non_chiffre: "Pré-devis non calculé (à faire par l'équipe)",
   devis_non_soumis: "Pré-devis gardé en brouillon",
+  // Décisions sur le devis (src/lib/quotes/decide.ts)
+  devis_valide: "Devis validé",
+  devis_modifie: "Devis modifié et validé",
+  devis_refuse: "Pré-devis refusé",
 };
 
 export type RecordLeadEventInput = {

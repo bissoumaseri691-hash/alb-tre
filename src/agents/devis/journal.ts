@@ -58,7 +58,12 @@ export async function notifyOwnersOnceForDevis(
   return true;
 }
 
-/** Fiche de la demande, carte « Devis » (la page de validation arrive en 2c). */
+/** Fiche de la demande, carte « Devis ». */
 export function quotePath(leadId: string): string {
   return `/leads/${leadId}#devis`;
+}
+
+/** Page de validation d'un devis (Valider, Modifier, Refuser). */
+export function quoteReviewPath(quoteId: string): string {
+  return `/devis/${quoteId}`;
 }

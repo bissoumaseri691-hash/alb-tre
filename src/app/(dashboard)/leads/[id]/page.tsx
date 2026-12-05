@@ -109,7 +109,7 @@ export default async function LeadPage({ params, searchParams }: Props) {
           <OriginCard rawPayload={lead.rawPayload} />
           <PhotosCard photos={photos} />
           <MessagesCard view={view} />
-          <QuoteCard quote={view.latestQuote} count={view.quotesCount} />
+          <QuoteCard quote={view.latestQuote} count={view.quotesCount} canDecide={view.canDecideQuotes} />
           <TimelineCard view={view} />
         </div>
 

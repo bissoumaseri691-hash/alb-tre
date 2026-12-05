@@ -13,7 +13,7 @@ import { changeLeadStatus } from "@/lib/crm";
 import { withTransaction } from "@/lib/crm/utils";
 import { SERVICES, isServiceKey } from "@/lib/domain";
 import { formatEuros } from "@/lib/pricing";
-import { DEVIS_EVENT_TYPES, notifyOwnersOnceForDevis, quotePath, recordDevisEventOnce } from "./journal";
+import { DEVIS_EVENT_TYPES, notifyOwnersOnceForDevis, quoteReviewPath, recordDevisEventOnce } from "./journal";
 import { DEVIS_ACTOR, DEVIS_AGENT, type DevisNotifyingDeps, type SubmitResult } from "./types";
 
 /** Résumé affiché dans la file « À valider » (le prénom est affiché à part par la file). */
@@ -119,7 +119,7 @@ export async function submitQuoteStep(deps: DevisNotifyingDeps, quoteId: string)
           service: row.service,
           amountCents: row.quote.needsVisit ? null : row.quote.totalTtcCents,
           city: row.city,
-          path: quotePath(result.leadId),
+          path: quoteReviewPath(quoteId),
         },
       });
     }

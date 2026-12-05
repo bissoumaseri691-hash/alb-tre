@@ -198,6 +198,19 @@ export const DevisSettingsSchema = z
     path: ["sapNumeroDeclaration"],
   });
 
+/**
+ * Numérotation continue des devis validés (« D2026-0001 ») : préfixe, année en cours et dernier
+ * numéro attribué. Avancée UNIQUEMENT par la validation d'un devis, sous verrou dans la même
+ * transaction (lib/quotes/numbering.ts) : ni trou ni doublon. Réglable pour reprendre une
+ * numérotation existante (dernier numéro déjà utilisé cette année).
+ */
+export const NumerotationSettingsSchema = z.object({
+  prefixe: z.string().trim().regex(/^[A-Z]{1,4}$/, "Préfixe : 1 à 4 lettres majuscules"),
+  /** Année du dernier numéro attribué ; null tant qu'aucun devis n'est validé. */
+  annee: z.number().int().min(2000).max(2100).nullable(),
+  dernier: z.number().int().min(0).max(999_999),
+});
+
 export const SETTINGS_SCHEMAS = {
   societe: CompanySettingsSchema,
   agents: AgentsSettingsSchema,
@@ -207,6 +220,7 @@ export const SETTINGS_SCHEMAS = {
   notifications: NotificationsSettingsSchema,
   site: SiteSettingsSchema,
   devis: DevisSettingsSchema,
+  numerotation: NumerotationSettingsSchema,
 } as const;
 
 export type SettingKey = keyof typeof SETTINGS_SCHEMAS;
@@ -321,4 +335,5 @@ export const SETTINGS_DEFAULTS: { [K in SettingKey]: SettingValue<K> } = {
     sapActif: false,
     sapNumeroDeclaration: "",
   },
+  numerotation: { prefixe: "D", annee: null, dernier: 0 },
 };

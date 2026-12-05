@@ -166,7 +166,7 @@ export async function decideApproval(
     // Un devis se valide sur sa propre page (lignes, écart, numérotation) : jamais par la décision
     // générique, qui laisserait le devis et la demande dans leur état.
     if (current.type === "devis") {
-      throw new ApprovalValidationError("Un devis se valide depuis sa page de validation, pas depuis la file : ouvrez la fiche de la demande.");
+      throw new ApprovalValidationError("Un devis se valide depuis sa page de validation (bouton « Ouvrir »), pas par la décision générique.");
     }
 
     // `decided_by` référence `users` : on préfère une erreur lisible à une violation de clé étrangère.

@@ -50,3 +50,18 @@ export function parsePercentToBp(text: string): number | null {
   if (!match) return null;
   return Number(match[1]) * 100 + Number((match[2] ?? "").padEnd(2, "0"));
 }
+
+/** « 12,50 », « -6 », « 1 234,56 », « 12.5 » → centimes signés ; null si illisible. */
+export function parseSignedEurosToCents(text: string): number | null {
+  const trimmed = text.replace(/[\s\u00A0\u202F€]/g, "");
+  const negative = /^[-−]/.test(trimmed);
+  const cents = parseEurosToCents(trimmed.replace(/^[-−]/, ""));
+  if (cents === null) return null;
+  return negative ? -cents : cents;
+}
+
+/** Centimes → « 12,50 » ou « -6,00 » (champ de saisie, sans symbole). */
+export function centsToInputText(cents: number): string {
+  const abs = Math.abs(cents);
+  return `${cents < 0 ? "-" : ""}${Math.trunc(abs / 100)},${String(abs % 100).padStart(2, "0")}`;
+}

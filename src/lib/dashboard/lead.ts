@@ -38,6 +38,8 @@ export type LeadView = {
   quotesCount: number;
   /** Devis le plus récent (versions précédentes comptées dans `quotesCount`). */
   latestQuote: QuoteView | null;
+  /** Valider, modifier ou refuser un devis (propriétaire). */
+  canDecideQuotes: boolean;
   canEdit: boolean;
   canAssign: boolean;
   canRelaunch: boolean;
@@ -106,6 +108,7 @@ export async function loadLeadView(
     latestQuote: detail.quotes[0] ? toQuoteView(detail.quotes[0]) : null,
     canEdit,
     canAssign: can(user, "leads:assign"),
+    canDecideQuotes: can(user, "approvals:decide"),
     // L'agent 1 ne traite que les demandes des formulaires : rien à relancer pour une saisie manuelle.
     canRelaunch: can(user, "agents:toggle") && COLLECTE_SOURCES.includes(lead.source) && RELAUNCHABLE_STATUSES.includes(lead.status),
     targets: canEdit ? allowedNextStatuses(lead.status, "humain") : [],
