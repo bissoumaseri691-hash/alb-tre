@@ -36,6 +36,12 @@ export const INBOUND_SOURCES: readonly LeadSource[] = ["meta_lead_ads", "site", 
  */
 export const COLLECTE_SOURCES: readonly LeadSource[] = ["meta_lead_ads", "site"];
 
+/**
+ * Prospects de la veille B2B (agent 5) : tant qu'ils sont « nouveaux », ils vivent dans l'écran
+ * Veille, pas dans le pipeline ni dans le récapitulatif des demandes de clients.
+ */
+export const VEILLE_SOURCES: readonly LeadSource[] = ["veille_bodacc", "veille_boamp"];
+
 /** Sources proposées pour une demande saisie à la main dans le tableau de bord. */
 export const MANUAL_LEAD_SOURCES = ["direct", "partenaire", "copro", "autre"] as const satisfies readonly LeadSource[];
 export type ManualLeadSource = (typeof MANUAL_LEAD_SOURCES)[number];

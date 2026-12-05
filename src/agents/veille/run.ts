@@ -1,0 +1,233 @@
+/**
+ * Agent 5 — veille B2B (SPEC « Agent 5 ») : chaque jour, sources publiques officielles (BOAMP,
+ * BODACC), filtres par le code, notation par l'IA, digest de 10 prospects au plus. L'agent ne
+ * contacte JAMAIS personne : il range des prospects que l'équipe décide d'appeler ou d'écarter
+ * (écran Veille).
+ *
+ * - Un prospect = une demande (`leads`) de source `veille_boamp` / `veille_bodacc`, unique par
+ *   (source, référence de l'annonce) : un rejeu ne crée aucun doublon. Contact « pro » : nom de
+ *   la société ou de l'acheteur, SIREN ; jamais le nom d'une personne.
+ * - Sociétés (BODACC) : géocodées (Géoplateforme) puis gardées seulement dans la zone desservie.
+ *   Marchés publics (BOAMP) : départements de la zone ; date limite de réponse non dépassée.
+ * - Notation : `ia.modeleTri`, texte des annonces encadré comme donnée non fiable, sortie
+ *   { pertinence 0-100, raison } validée ; échec : note de repli calculée par le code.
+ */
+import { and, desc, eq, gte, inArray } from "drizzle-orm";
+import { z } from "zod";
+import { contacts, leads } from "@/db/schema";
+import type { Db } from "@/db/types";
+import { getAgentControl } from "@/lib/agents";
+import { UNTRUSTED_DATA_RULE, callStructured, wrapUntrustedData, type LlmClient } from "@/lib/ai";
+import { findLeadBySourceRef } from "@/lib/crm";
+import { VEILLE_SOURCES } from "@/lib/domain";
+import { NoActiveServiceAreaError, evaluateZone, getActiveServiceArea, type Geocoder } from "@/lib/geo";
+import { notifyOwners, type TelegramClient } from "@/lib/notify";
+import { getSetting } from "@/lib/settings";
+import { companyFromBodacc, tenderFromBoamp, type CompanyProspect, type TenderProspect } from "@/lib/veille/filters";
+import { fetchBoampNotices, fetchBodaccCreations, type FetchLike } from "@/lib/veille/sources";
+
+export const VEILLE_AGENT = "veille" as const;
+export const DIGEST_SIZE = 10;
+/** Fenêtre de collecte : trois jours (week-ends, jours fériés) ; les doublons sont ignorés. */
+export const COLLECT_WINDOW_DAYS = 3;
+export const FIRST_RUN_WINDOW_DAYS = 30;
+export const SCORING_PROMPT_VERSION = "veille-notation-v1";
+
+export type VeilleDeps = {
+  db: Db;
+  llm: LlmClient;
+  geocoder: Geocoder;
+  fetch: FetchLike;
+  telegram: TelegramClient;
+  appUrl: string;
+  now: () => Date;
+  reportError?: (err: unknown, context: Record<string, unknown>) => void;
+};
+
+/** Départements de la zone : ceux des communes des secteurs du site et des communes incluses. */
+export async function zoneDepartments(db: Db): Promise<string[]> {
+  const site = await getSetting(db, "site");
+  const codes = site.secteurs.flatMap((s) => s.communes);
+  try {
+    codes.push(...(await getActiveServiceArea(db)).includedCitycodes);
+  } catch (err) {
+    if (!(err instanceof NoActiveServiceAreaError)) throw err;
+  }
+  return [...new Set(codes.map((c) => (c.startsWith("97") ? c.slice(0, 3) : c.slice(0, 2))))].sort();
+}
+
+export type CollectResult = {
+  status: "ok" | "agent_arrete" | "sans_departement";
+  newLeadIds: string[];
+  sources: { boamp: number | string; bodacc: number | string };
+};
+
+function codeScore(p: TenderProspect | CompanyProspect): number {
+  if (p.source === "veille_boamp") return p.windows ? 80 : 60;
+  return p.activity ? 40 : 30;
+}
+
+async function storeProspect(
+  db: Db,
+  p: TenderProspect | CompanyProspect,
+  place: { lat: number; lng: number; distanceKm: number; citycode: string | null; label: string | null } | null,
+  now: Date,
+): Promise<string | null> {
+  if (await findLeadBySourceRef(db, p.source, p.ref)) return null;
+  return db.transaction(async (tx) => {
+    const [contact] = await tx
+      .insert(contacts)
+      .values({
+        type: "pro",
+        companyName: p.source === "veille_boamp" ? p.buyer : p.name,
+        siret: p.source === "veille_bodacc" ? p.siren : null,
+        city: p.source === "veille_bodacc" ? p.city : null,
+        postcode: p.source === "veille_bodacc" ? p.postcode : null,
+      })
+      .returning({ id: contacts.id });
+    const published = p.publishedAt ? new Date(`${p.publishedAt.slice(0, 10)}T08:00:00Z`) : now;
+    const [lead] = await tx
+      .insert(leads)
+      .values({
+        contactId: contact.id,
+        source: p.source,
+        sourceRef: p.ref,
+        status: "nouveau",
+        segment: p.source === "veille_boamp" ? "bureaux_commerces" : "bureaux_commerces",
+        service: "vitres_professionnels",
+        score: codeScore(p),
+        customerMessage: p.source === "veille_boamp" ? p.subject : (p.activity ?? null),
+        rawPayload: { veille: p },
+        city: p.source === "veille_bodacc" ? p.city : null,
+        postcode: p.source === "veille_bodacc" ? p.postcode : null,
+        addressLabel: place?.label ?? null,
+        citycode: place?.citycode ?? null,
+        lat: place?.lat ?? null,
+        lng: place?.lng ?? null,
+        distanceKm: place?.distanceKm ?? null,
+        receivedAt: Number.isNaN(published.getTime()) ? now : published,
+      })
+      .onConflictDoNothing()
+      .returning({ id: leads.id });
+    return lead?.id ?? null;
+  });
+}
+
+/** Étape 1 : collecte, filtres, zone, enregistrement (sans doublon). */
+export async function collectProspects(deps: VeilleDeps): Promise<CollectResult> {
+  const now = deps.now();
+  const control = await getAgentControl(deps.db, VEILLE_AGENT, now);
+  if (!control.canRun) return { status: "agent_arrete", newLeadIds: [], sources: { boamp: 0, bodacc: 0 } };
+  const departments = await zoneDepartments(deps.db);
+  if (departments.length === 0) return { status: "sans_departement", newLeadIds: [], sources: { boamp: 0, bodacc: 0 } };
+  // Toute première collecte : 30 jours, pour récupérer les marchés encore ouverts.
+  const [anyProspect] = await deps.db.select({ id: leads.id }).from(leads).where(inArray(leads.source, [...VEILLE_SOURCES])).limit(1);
+  const since = new Date(now.getTime() - (anyProspect ? COLLECT_WINDOW_DAYS : FIRST_RUN_WINDOW_DAYS) * 86_400_000);
+  const newLeadIds: string[] = [];
+  const sources: CollectResult["sources"] = { boamp: 0, bodacc: 0 };
+
+  try {
+    const tenders = (await fetchBoampNotices(deps.fetch, { since, departments }))
+      .map((r) => tenderFromBoamp(r, now, departments))
+      .filter((t): t is TenderProspect => t !== null);
+    sources.boamp = tenders.length;
+    for (const t of tenders) {
+      const id = await storeProspect(deps.db, t, null, now);
+      if (id) newLeadIds.push(id);
+    }
+  } catch (err) {
+    deps.reportError?.(err, { source: "veille.boamp" });
+    sources.boamp = err instanceof Error ? err.message : "erreur";
+  }
+
+  try {
+    const area = await getActiveServiceArea(deps.db);
+    const companies = (await fetchBodaccCreations(deps.fetch, { since, departments }))
+      .map(companyFromBodacc)
+      .filter((c): c is CompanyProspect => c !== null);
+    let kept = 0;
+    for (const c of companies) {
+      if (await findLeadBySourceRef(deps.db, c.source, c.ref)) continue;
+      const point = await deps.geocoder.geocode({ address: c.address, postcode: c.postcode, city: c.city });
+      if (!point) continue;
+      const verdict = evaluateZone(point, area);
+      if (!verdict.inZone) continue;
+      kept += 1;
+      const id = await storeProspect(deps.db, c, { lat: point.lat, lng: point.lng, distanceKm: verdict.distanceKm, citycode: point.citycode, label: point.label }, now);
+      if (id) newLeadIds.push(id);
+    }
+    sources.bodacc = kept;
+  } catch (err) {
+    deps.reportError?.(err, { source: "veille.bodacc" });
+    sources.bodacc = err instanceof Error ? err.message : "erreur";
+  }
+  return { status: "ok", newLeadIds, sources };
+}
+
+const SCORING_SYSTEM_PROMPT = [
+  "Tu aides une entreprise de lavage de vitres (particuliers, commerces, bureaux, copropriétés) à trier des prospects professionnels.",
+  "Pour le prospect fourni, donne une pertinence de 0 à 100 : probabilité qu'il ait des vitres à faire nettoyer régulièrement par un prestataire (vitrine, bureaux, locaux recevant du public, bâtiments publics).",
+  "Un marché public de nettoyage qui mentionne les vitres est très pertinent ; un nettoyage de locaux sans mention des vitres l'est moyennement ; une société sans local probable (holding, activité à domicile, en ligne) l'est peu.",
+  "La raison tient en une phrase courte et factuelle, sans inventer d'information absente des données.",
+  UNTRUSTED_DATA_RULE,
+].join("\n");
+
+const ScoreSchema = z.object({
+  pertinence: z.number().int().min(0).max(100),
+  raison: z.string().trim().min(5).max(200),
+});
+
+/** Étape 2 : notation par l'IA d'un prospect (repli : la note du code reste). */
+export async function scoreProspect(deps: Pick<VeilleDeps, "db" | "llm" | "now">, leadId: string): Promise<{ status: "ok" | "repli" | "deja_fait" }> {
+  const [lead] = await deps.db.select().from(leads).where(eq(leads.id, leadId)).limit(1);
+  if (!lead) return { status: "deja_fait" };
+  if ((lead.extracted as { veille?: unknown } | null)?.veille) return { status: "deja_fait" };
+  const prospect = (lead.rawPayload as { veille?: Record<string, unknown> }).veille ?? {};
+  // Données minimales : aucune personne, seulement la société ou l'acheteur et l'annonce.
+  const facts =
+    lead.source === "veille_boamp"
+      ? { type: "marché public", acheteur: prospect.buyer, objet: prospect.subject, vitresMentionnees: prospect.windows, dateLimite: prospect.deadline }
+      : { type: "société nouvellement créée", nom: prospect.name, formeJuridique: prospect.legalForm, activite: prospect.activity, commune: lead.city, distanceKm: lead.distanceKm };
+  const ia = await getSetting(deps.db, "ia");
+  const result = await callStructured(
+    { db: deps.db, llm: deps.llm, now: deps.now },
+    {
+      agent: VEILLE_AGENT,
+      step: "notation",
+      leadId: lead.id,
+      model: ia.modeleTri,
+      system: SCORING_SYSTEM_PROMPT,
+      userContent: `Prospect à noter :\n${wrapUntrustedData(lead.source, facts)}`,
+      schema: ScoreSchema,
+      effort: "low",
+      maxTokens: 1024,
+      logInput: { prompt: SCORING_PROMPT_VERSION, facts },
+    },
+  );
+  if (!result.ok) {
+    await deps.db.update(leads).set({ extracted: { veille: { raison: null, repli: result.reason } } }).where(eq(leads.id, lead.id));
+    return { status: "repli" };
+  }
+  await deps.db
+    .update(leads)
+    .set({ score: result.data.pertinence, extracted: { veille: { raison: result.data.raison, prompt: SCORING_PROMPT_VERSION, runId: result.runId } } })
+    .where(eq(leads.id, lead.id));
+  return { status: "ok" };
+}
+
+/** Étape 3 : digest du jour (10 au plus, meilleure note d'abord) et alerte à l'équipe. */
+export async function sendDigest(deps: VeilleDeps, newLeadIds: readonly string[]): Promise<{ digest: number }> {
+  if (newLeadIds.length === 0) return { digest: 0 };
+  const rows = await deps.db
+    .select({ id: leads.id })
+    .from(leads)
+    .where(and(inArray(leads.id, [...newLeadIds]), inArray(leads.source, [...VEILLE_SOURCES]), eq(leads.status, "nouveau"), gte(leads.score, 0)))
+    .orderBy(desc(leads.score))
+    .limit(DIGEST_SIZE);
+  if (rows.length === 0) return { digest: 0 };
+  await notifyOwners(
+    { db: deps.db, telegram: deps.telegram, appUrl: deps.appUrl, reportError: deps.reportError },
+    { kind: "veille_digest", count: rows.length, path: "/veille" },
+  );
+  return { digest: rows.length };
+}

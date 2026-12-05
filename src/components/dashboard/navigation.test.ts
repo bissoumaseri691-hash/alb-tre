@@ -9,6 +9,7 @@ describe("navigation du tableau de bord", () => {
       "/pipeline",
       "/interventions",
       "/contacts",
+      "/veille",
       "/indicateurs",
       "/agents",
       "/reglages",
@@ -27,7 +28,7 @@ describe("navigation du tableau de bord", () => {
   it("barre du bas : 5 cases au plus, le reste dans « Plus »", () => {
     const owner = splitBottomBar(navigationFor(ROLE_PERMISSIONS.proprietaire));
     expect(owner.visible.map((i) => i.href)).toEqual(["/a-valider", "/pipeline", "/interventions", "/contacts"]);
-    expect(owner.more.map((i) => i.href)).toEqual(["/indicateurs", "/agents", "/reglages"]);
+    expect(owner.more.map((i) => i.href)).toEqual(["/veille", "/indicateurs", "/agents", "/reglages"]);
     expect(splitBottomBar(navigationFor(ROLE_PERMISSIONS.employe)).more).toEqual([]);
   });
 

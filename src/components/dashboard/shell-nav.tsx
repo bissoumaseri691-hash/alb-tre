@@ -10,6 +10,7 @@ import {
   IconCpu,
   IconInbox,
   IconMoreHorizontal,
+  IconSearch,
   IconSliders,
   IconUsers,
 } from "@/components/ui/icons";
@@ -23,6 +24,7 @@ const ICONS: Record<NavIcon, typeof IconInbox> = {
   chart: IconBarChart,
   cpu: IconCpu,
   sliders: IconSliders,
+  search: IconSearch,
 };
 
 type NavProps = { permissions: Permission[]; pendingApprovals: number };

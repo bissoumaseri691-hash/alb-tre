@@ -33,6 +33,8 @@ export const NOTIFICATION_KINDS = [
   "dernier_appel",
   /** Agent 3 : demande d'avis impossible, lien d'avis Google pas encore réglé. */
   "avis_sans_lien",
+  /** Agent 5 : digest quotidien de la veille B2B. */
+  "veille_digest",
 ] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 
@@ -51,6 +53,8 @@ export type InternalNotification = {
   city?: string | null;
   /** Minutes écoulées depuis la réception (relance de rappel). */
   minutes?: number | null;
+  /** Nombre d'éléments (digest de la veille). */
+  count?: number | null;
 };
 
 export const NOTIFICATION_KIND_LABELS: Record<NotificationKind, string> = {
@@ -69,6 +73,7 @@ export const NOTIFICATION_KIND_LABELS: Record<NotificationKind, string> = {
   devis_visite: "Visite à proposer (pas de prix automatique)",
   dernier_appel: "Devis sans réponse : dernier appel à passer",
   avis_sans_lien: "Demande d'avis en attente : réglez le lien d'avis Google (Réglages > Société)",
+  veille_digest: "Veille B2B : prospects du jour",
 };
 
 /** Alertes qui concernent une vraie personne à rappeler : jamais préfixées « [SIMULATION] ». */
@@ -87,6 +92,7 @@ const NotificationSchema = z.object({
   amountCents: z.number().int().min(0).max(1_000_000_000).nullish(),
   city: z.string().max(200).nullish(),
   minutes: z.number().int().min(0).max(100_000).nullish(),
+  count: z.number().int().min(0).max(10_000).nullish(),
   path: z
     .string()
     .max(500)
@@ -125,6 +131,7 @@ export function formatTelegramMessage(
   if (city) lines.push(`Ville : ${city}`);
   if (typeof data.minutes === "number") lines.push(`Reçue il y a ${data.minutes} min`);
   if (typeof data.amountCents === "number") lines.push(`Montant : ${formatAmountEur(data.amountCents)}`);
+  if (typeof data.count === "number") lines.push(`Nombre : ${data.count}`);
   lines.push(`${base}${data.path}`);
   return lines.join("\n");
 }

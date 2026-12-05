@@ -1,4 +1,5 @@
-import { and, asc, count, eq, gte, inArray, lt, sql } from "drizzle-orm";
+import { VEILLE_SOURCES } from "@/lib/domain";
+import { and, asc, count, eq, gte, inArray, lt, notInArray, sql } from "drizzle-orm";
 import { agentRuns, contacts, leadEvents, leads } from "@/db/schema";
 import type { DbOrTx } from "@/db/types";
 import { getAiBudgetStatus } from "@/lib/agents";
@@ -57,7 +58,8 @@ export type MorningRecapData = {
 
 /** Demandes reçues dans [from, to[, les plus anciennes d'abord. */
 async function newLeadsBetween(db: DbOrTx, from: Date, to: Date): Promise<MorningRecapData["newLeads"]> {
-  const period = and(gte(leads.receivedAt, from), lt(leads.receivedAt, to));
+  // Prospects de la veille B2B exclus : ce ne sont pas des demandes de clients.
+  const period = and(gte(leads.receivedAt, from), lt(leads.receivedAt, to), notInArray(leads.source, [...VEILLE_SOURCES]));
   const [items, [total]] = await Promise.all([
     db
       .select({

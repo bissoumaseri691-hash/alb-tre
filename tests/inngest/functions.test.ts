@@ -34,6 +34,7 @@ import { createLazyLlmClient, emitCollecteEvent, toInngestEvent } from "@/innges
 import { functions } from "@/inngest/functions";
 import { DEVIS_FUNCTION_IDS, QUOTE_SURVEILLANCE_CRON } from "@/agents/devis/functions";
 import { RELANCES_CRON, RELANCES_FUNCTION_ID, REVIEWS_CRON, REVIEWS_FUNCTION_ID } from "@/agents/relances/functions";
+import { VEILLE_CRON, VEILLE_FUNCTION_ID } from "@/agents/veille/functions";
 import { CALLBACK_FUNCTION_ID } from "@/inngest/callback";
 import { RECAP_CRON, RECAP_FUNCTION_ID } from "@/inngest/recap";
 import { MAX_DEFERRALS, failFastOn, followDeferrals, type OutgoingEvent, type StepTools } from "@/inngest/steps";
@@ -170,13 +171,14 @@ describe("configuration des fonctions", () => {
   };
   const byId = new Map(functions.map((fn) => [(fn.opts as FnOpts).id, fn.opts as FnOpts]));
 
-  it("expose les douze fonctions, chacune avec son déclencheur, ses essais et son onFailure", () => {
+  it("expose les treize fonctions, chacune avec son déclencheur, ses essais et son onFailure", () => {
     expect([...byId.keys()].sort()).toEqual(
       [
         ...Object.values(COLLECTE_FUNCTION_IDS),
         ...Object.values(DEVIS_FUNCTION_IDS),
         RELANCES_FUNCTION_ID,
         REVIEWS_FUNCTION_ID,
+        VEILLE_FUNCTION_ID,
         VALIDATION_FUNCTION_ID,
         RECAP_FUNCTION_ID,
         CALLBACK_FUNCTION_ID,
@@ -185,6 +187,7 @@ describe("configuration des fonctions", () => {
     // Agent 3 : vérification horaire des devis envoyés.
     expect(byId.get(RELANCES_FUNCTION_ID)?.triggers).toEqual([{ cron: RELANCES_CRON }]);
     expect(byId.get(REVIEWS_FUNCTION_ID)?.triggers).toEqual([{ cron: REVIEWS_CRON }]);
+    expect(byId.get(VEILLE_FUNCTION_ID)?.triggers).toEqual([{ cron: VEILLE_CRON }]);
     // Agent 2 : sur chaque demande qualifiée, une exécution à la fois par demande ; filet toutes les 10 min.
     expect(byId.get(DEVIS_FUNCTION_IDS.preparer)?.triggers).toEqual([leadQualified]);
     expect(byId.get(DEVIS_FUNCTION_IDS.preparer)?.concurrency).toEqual({ limit: 1, key: "event.data.leadId" });
@@ -223,7 +226,7 @@ describe("configuration des fonctions", () => {
     vi.stubEnv("ANTHROPIC_API_KEY", "");
     __resetEnvForTests();
     const mod = await import("@/inngest/functions");
-    expect(mod.functions).toHaveLength(12);
+    expect(mod.functions).toHaveLength(13);
   });
 });
 

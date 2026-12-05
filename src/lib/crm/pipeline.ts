@@ -1,16 +1,8 @@
-import { and, desc, eq, inArray, sql, type SQL } from "drizzle-orm";
+import { type SQL, and, desc, eq, inArray, not, sql } from "drizzle-orm";
 import { z } from "zod";
 import { contacts, leads } from "@/db/schema";
 import type { DbOrTx } from "@/db/types";
-import {
-  LEAD_SOURCES,
-  LEAD_STATUSES,
-  SEGMENTS,
-  type LeadSource,
-  type LeadStatus,
-  type RejectionReason,
-  type Segment,
-} from "@/lib/domain";
+import { LEAD_SOURCES, LEAD_STATUSES, SEGMENTS, type LeadSource, type LeadStatus, type RejectionReason, type Segment, VEILLE_SOURCES } from "@/lib/domain";
 import { contactSearchCondition } from "./search";
 import { isUuid, parseOrThrow } from "./utils";
 
@@ -70,6 +62,8 @@ export async function listLeadsForPipeline(db: DbOrTx, filters: PipelineFilters 
   const f = parseOrThrow(FiltersSchema, filters, "Filtres du pipeline");
   const where: Array<SQL | undefined> = [];
   if (f.source) where.push(eq(leads.source, f.source));
+  // Prospects de la veille encore « nouveaux » : dans l'écran Veille, pas dans le pipeline.
+  where.push(not(and(inArray(leads.source, [...VEILLE_SOURCES]), eq(leads.status, "nouveau"))!));
   if (f.segment) where.push(eq(leads.segment, f.segment));
   if (f.assignedTo) where.push(eq(leads.assignedTo, f.assignedTo));
   if (f.statuses && f.statuses.length > 0) where.push(inArray(leads.status, f.statuses));

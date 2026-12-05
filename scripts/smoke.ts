@@ -215,6 +215,8 @@ async function ownerChecks(base: string, seeded: DemoSeedResult, remote: Db) {
     status: 200,
     contains: ["Camille Durand (démo)", "pnpm user:create-owner", "Vous ne pouvez pas désactiver votre propre compte", "Compte actif"],
   });
+  // Veille B2B (agent 5) : écran des prospects (vide dans la démo, agent éteint).
+  await check(base, "propriétaire", "/veille", { status: 200, contains: ["Veille B2B", "Aucun prospect en attente"] });
   // Site et prestations : prestations proposées, zone du site, check-list des interventions.
   await check(base, "propriétaire", "/reglages?onglet=site", {
     status: 200,

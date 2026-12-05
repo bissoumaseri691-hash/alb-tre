@@ -7,9 +7,10 @@
  * personne, ne reçoit pas de pré-devis automatique (et la mise en service de l'agent ne chiffre
  * pas tout l'historique).
  */
-import { and, eq, gte, lte, notExists, sql } from "drizzle-orm";
+import { and, eq, gte, lte, notExists, notInArray, sql } from "drizzle-orm";
 import { leadEvents, leads, quotes } from "@/db/schema";
 import type { DbOrTx } from "@/db/types";
+import { VEILLE_SOURCES } from "@/lib/domain";
 import { recordDevisEventOnce } from "./journal";
 
 export const QUOTE_SAFETY_WINDOW_HOURS = 24;
@@ -31,6 +32,8 @@ export async function findQualifiedLeadsWithoutQuote(
     .where(
       and(
         eq(leads.status, "qualifie"),
+        // Prospects de la veille B2B passés « à appeler » : pas de pré-devis automatique.
+        notInArray(leads.source, [...VEILLE_SOURCES]),
         gte(leads.qualifiedAt, after),
         lte(leads.qualifiedAt, before),
         notExists(deps.db.select({ one: sql`1` }).from(quotes).where(eq(quotes.leadId, leads.id))),
