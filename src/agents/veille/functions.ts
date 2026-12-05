@@ -1,5 +1,5 @@
 /**
- * Câblage Inngest de l'agent 5 : chaque matin (6 h 30, heure de Paris), collecte, une étape de
+ * Câblage Inngest de l'agent 5 : chaque matin (5 h 30 UTC), collecte, une étape de
  * notation par nouveau prospect, puis digest. Sorties d'étapes : identifiants et compteurs.
  */
 import { createRuntimeDeps, type RuntimeDeps } from "@/inngest/deps";
@@ -9,7 +9,12 @@ import { captureError } from "@/lib/observability";
 import { collectProspects, scoreProspect, sendDigest, type VeilleDeps } from "./run";
 
 export const VEILLE_FUNCTION_ID = "veille-quotidienne";
-export const VEILLE_CRON = "TZ=Europe/Paris 30 6 * * *";
+/**
+ * 5 h 30 UTC : 6 h 30 l'hiver, 7 h 30 l'été à Paris. Volontairement sans préfixe de fuseau
+ * (« TZ=… ») : sa prise en charge par Inngest n'a pas pu être vérifiée, et une syntaxe refusée
+ * bloquerait la synchronisation de toutes les fonctions.
+ */
+export const VEILLE_CRON = "30 5 * * *";
 
 export async function handleDailyVeille(p: { step: StepTools; deps: VeilleDeps }) {
   const collected = await p.step.run("collecte", () => collectProspects(p.deps));
