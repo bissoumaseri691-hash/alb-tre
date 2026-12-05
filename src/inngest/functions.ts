@@ -4,6 +4,7 @@ import { createRelancesFunction, createReviewsFunction } from "@/agents/relances
 import { createCoprosFunction, createVeilleFunction } from "@/agents/veille/functions";
 import { createCallbackFunction } from "./callback";
 import { createRecapFunction } from "./recap";
+import { createRgpdPurgeFunction } from "./rgpd";
 import { createValidationFunction } from "./validation";
 
 /**
@@ -20,4 +21,5 @@ export const functions = [
   createValidationFunction(),
   createRecapFunction(),
   createCallbackFunction(),
+  createRgpdPurgeFunction(),
 ];

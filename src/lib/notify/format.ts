@@ -35,6 +35,8 @@ export const NOTIFICATION_KINDS = [
   "avis_sans_lien",
   /** Agent 5 : digest quotidien de la veille B2B. */
   "veille_digest",
+  /** Purge RGPD mensuelle : nombre de contacts supprimés ou anonymisés. */
+  "purge_rgpd",
 ] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 
@@ -74,6 +76,7 @@ export const NOTIFICATION_KIND_LABELS: Record<NotificationKind, string> = {
   dernier_appel: "Devis sans réponse : dernier appel à passer",
   avis_sans_lien: "Demande d'avis en attente : réglez le lien d'avis Google (Réglages > Société)",
   veille_digest: "Veille B2B : prospects du jour",
+  purge_rgpd: "Purge RGPD du mois : contacts anciens supprimés ou anonymisés",
 };
 
 /** Alertes qui concernent une vraie personne à rappeler : jamais préfixées « [SIMULATION] ». */

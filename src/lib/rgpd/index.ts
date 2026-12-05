@@ -122,7 +122,7 @@ export type ContactDataSummary = {
   photos: number;
 };
 
-type Inventory = {
+export type Inventory = {
   leadIds: string[];
   messageIds: string[];
   quoteIds: string[];
@@ -133,7 +133,7 @@ type Inventory = {
   documentPaths: string[];
 };
 
-async function inventory(db: DbOrTx, contactId: string): Promise<Inventory> {
+export async function inventory(db: DbOrTx, contactId: string): Promise<Inventory> {
   const leadRows = await db.select({ id: leads.id, photos: leads.photos }).from(leads).where(eq(leads.contactId, contactId));
   const leadIds = leadRows.map((l) => l.id);
   const [messageRows, quoteRows, jobRows] = await Promise.all([
@@ -290,18 +290,25 @@ export async function eraseContact(
   if (typeof input.confirm !== "string" || input.confirm.trim() !== DELETE_CONFIRMATION_WORD) {
     return { ok: false, error: ERASE_MESSAGES.confirm, field: "confirm" };
   }
+  return eraseContactData(deps, input.contactId);
+}
 
-  const before = await inventory(deps.db, input.contactId);
+/**
+ * Stockage puis base, sans contrôle de droit : appelé par `eraseContact` (après le droit et la
+ * confirmation) et par la purge automatique (`./purge`).
+ */
+export async function eraseContactData(deps: EraseDeps, contactId: string): Promise<EraseResult> {
+  const before = await inventory(deps.db, contactId);
   if (deps.storage.configured && before.photoPaths.length > 0) {
     try {
       await deps.storage.remove(before.photoPaths);
     } catch (err) {
-      deps.report(err, { source: "rgpd.suppression.photos", contactId: input.contactId });
+      deps.report(err, { source: "rgpd.suppression.photos", contactId });
       return { ok: false, error: ERASE_MESSAGES.storage };
     }
   }
 
-  const deletion = await deleteContactData(deps.db, input.contactId);
+  const deletion = await deleteContactData(deps.db, contactId);
   if (!deletion) return { ok: false, error: ERASE_MESSAGES.notFound };
 
   let warning: string | null = null;

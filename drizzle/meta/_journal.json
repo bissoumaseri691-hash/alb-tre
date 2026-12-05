@@ -22,6 +22,13 @@
       "when": 1796492628155,
       "tag": "0002_lead_source_veille_rnic",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796504934842,
+      "tag": "0003_contact_anonymized_at",
+      "breakpoints": true
     }
   ]
 }

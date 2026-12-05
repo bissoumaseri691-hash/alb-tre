@@ -136,6 +136,11 @@ export const contacts = pgTable(
     oppositionAt: timestamp("opposition_at", { withTimezone: true }),
     /** Dernier contact : base de la purge RGPD (prospects : 3 ans). */
     lastContactAt: timestamp("last_contact_at", { withTimezone: true }),
+    /**
+     * Purge RGPD : client inactif depuis 3 ans dont un devis numéroté est gardé pour la
+     * continuité de la numérotation et les statistiques de prix. Plus aucune donnée identifiante.
+     */
+    anonymizedAt: timestamp("anonymized_at", { withTimezone: true }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },

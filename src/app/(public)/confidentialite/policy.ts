@@ -119,7 +119,7 @@ export const RETENTION: readonly Retention[] = [
   {
     category: "Client (devis signé, intervention réalisée)",
     duration:
-      "Pendant la relation commerciale, puis 3 ans à compter du dernier contact pour les communications commerciales.",
+      "Pendant la relation commerciale, puis 3 ans à compter du dernier contact. Ensuite, vos nom, coordonnées, adresse, messages et photos sont effacés ; seuls le numéro et les montants du devis sont gardés, sans rien qui permette de vous identifier.",
   },
   {
     category: "Devis acceptés et pièces comptables",
@@ -142,8 +142,8 @@ export const RETENTION: readonly Retention[] = [
     duration: "12 mois.",
   },
   {
-    category: "Candidatures d'emploi reçues par erreur via le formulaire",
-    duration: "Non traitées comme des demandes ; supprimées à bref délai (durée à définir).",
+    category: "Candidatures d'emploi et messages indésirables reçus via le formulaire",
+    duration: "Non traités comme des demandes ; supprimés automatiquement un mois après leur classement.",
   },
 ];
 

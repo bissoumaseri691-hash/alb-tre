@@ -78,7 +78,9 @@ export default async function LeadPage({ params, searchParams }: Props) {
   const { lead, contact } = view;
   const photos = await loadLeadPhotos(lead.photos, isPhotoStorageConfigured() ? (paths) => getSignedPhotoUrls(paths) : null, captureError);
   const now = new Date();
-  const fullName = [contact.firstName, contact.lastName].filter(Boolean).join(" ") || "Sans nom";
+  const fullName = contact.anonymizedAt
+    ? "Contact anonymisé"
+    : [contact.firstName, contact.lastName].filter(Boolean).join(" ") || "Sans nom";
 
   return (
     <div className="page-container">
@@ -91,6 +93,12 @@ export default async function LeadPage({ params, searchParams }: Props) {
       />
 
       {created ? <CreatedNotice notice={created} canSeeAll={view.canAssign} /> : null}
+      {contact.anonymizedAt ? (
+        <Alert tone="info" className="mb-4" title={`Anonymisé le ${formatDate(contact.anonymizedAt)} (purge RGPD)`}>
+          Aucune activité depuis 3 ans : nom, coordonnées, messages, historique et photos ont été effacés. Le devis numéroté et
+          ses montants sont gardés pour la numérotation et les statistiques de prix.
+        </Alert>
+      ) : null}
       {lead.status === "rejete" && lead.rejectionReason ? (
         <Alert tone="danger" className="mb-4" title={`Rejetée : ${REJECTION_REASON_LABELS[lead.rejectionReason]}`}>
           {lead.statusReasonDetail}

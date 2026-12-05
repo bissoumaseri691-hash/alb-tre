@@ -37,7 +37,7 @@ Les sous-traitants cités sont détaillés dans [sous-traitants.md](sous-traitan
 | Destinataires internes | Dirigeant ; employé assigné à la demande |
 | Sous-traitants | Supabase, Vercel, Inngest (identifiants seulement), Anthropic (extraction, sans email ni téléphone complets), Meta (formulaire), Telegram (prénom, service, montant, lien) |
 | Transferts hors UE | Anthropic, Inngest, Telegram, Vercel (société américaine) : garanties à vérifier (DPF / clauses contractuelles types) |
-| Durée | Prospect : 3 ans après le dernier contact puis suppression (purge mensuelle, phase 6) ; client : durée de la relation + 3 ans |
+| Durée | Prospect : 3 ans après le dernier contact puis suppression (purge automatique le 1er de chaque mois, `src/lib/rgpd/purge.ts`) ; client : durée de la relation + 3 ans, puis anonymisation (numéro et montants des devis gardés, plus rien d'identifiant) ; candidatures d'emploi et spams : supprimés un mois après le rejet |
 | Décision automatisée | Tri automatique (hors zone, hors service, candidature, spam) avec possibilité de réexamen humain ; aucune décision contractuelle sans humain |
 
 ## 2. Messages automatiques liés à la demande
