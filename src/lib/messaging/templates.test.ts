@@ -30,6 +30,7 @@ const WORST_CASE = {
   telephone_societe: "01 64 00 00 00",
   lien_desinscription: "https://app.exemple-nettoyage.fr/desinscription?t=eyJwIjoiZGVzaW5zY3JpcHRpb24ifQ.abc.def",
   numero_devis: "D2026-0001",
+  lien_avis: "https://g.page/r/CQx1234567890abcdEBM/review",
   message_devis: "Nous vous remercions de votre demande et vous prions de trouver ci-joint notre devis.",
 };
 

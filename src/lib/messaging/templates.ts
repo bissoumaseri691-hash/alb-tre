@@ -23,6 +23,8 @@ export const TEMPLATE_KEYS = [
   "relance_devis_1",
   "relance_devis_2",
   "relance_devis_3",
+  "avis_demande",
+  "avis_relance",
 ] as const;
 export type TemplateKey = (typeof TEMPLATE_KEYS)[number];
 
@@ -37,6 +39,8 @@ export const TEMPLATE_VARIABLES = [
   /** Envoi du devis (phase 2d) : numéro et message d'accompagnement validé. */
   "numero_devis",
   "message_devis",
+  /** Demande d'avis (phase 3c) : lien d'avis Google de Réglages > Société. */
+  "lien_avis",
 ] as const;
 export type TemplateVariable = (typeof TEMPLATE_VARIABLES)[number];
 
@@ -52,6 +56,8 @@ export const TEMPLATE_LABELS: Record<TemplateKey, string> = {
   relance_devis_1: "Relance du devis (J+2)",
   relance_devis_2: "Relance du devis (J+7)",
   relance_devis_3: "Dernière relance du devis (J+14)",
+  avis_demande: "Demande d'avis (J+1)",
+  avis_relance: "Relance de la demande d'avis (J+5)",
 };
 
 /** Modèles sans version SMS (pièce jointe : email seulement). */
@@ -284,6 +290,59 @@ export const DEFAULT_TEMPLATES: readonly DefaultTemplate[] = [
       "Nous restons à votre disposition : {{telephone_societe}}.",
     variables: ["prenom", "nom_societe", "telephone_societe", "lien_desinscription", "numero_devis"],
     description: "Dernière relance, deux semaines après l'envoi du devis (SMS).",
+  },
+  // --- Demande d'avis après une intervention (agent 3) : J+1, une relance à J+5 ---------
+  // Règles Google : demandée à TOUS les clients, sans tri selon la satisfaction, sans contrepartie.
+  {
+    key: "avis_demande",
+    channel: "email",
+    subject: "Votre avis compte pour nous – {{nom_societe}}",
+    body: [
+      "Assistant automatique de {{nom_societe}} : bonjour {{prenom}},",
+      "",
+      "Merci de nous avoir fait confiance pour votre intervention.",
+      "Si vous avez un instant, votre avis sur Google aide d'autres clients à nous connaître :",
+      "{{lien_avis}}",
+      "",
+      "Bien cordialement,",
+      "L'équipe {{nom_societe}}",
+    ].join("\n"),
+    variables: ["prenom", "nom_societe", "telephone_societe", "lien_desinscription", "lien_avis"],
+    description: "Demande d'avis Google, le lendemain d'une intervention terminée.",
+  },
+  {
+    key: "avis_demande",
+    channel: "sms",
+    subject: null,
+    body:
+      "Assistant automatique de {{nom_societe}} : bonjour {{prenom}}, merci pour votre confiance. " +
+      "Votre avis sur Google nous aide beaucoup : {{lien_avis}}",
+    variables: ["prenom", "nom_societe", "telephone_societe", "lien_desinscription", "lien_avis"],
+    description: "Demande d'avis Google, le lendemain d'une intervention terminée (SMS).",
+  },
+  {
+    key: "avis_relance",
+    channel: "email",
+    subject: "Un petit avis sur notre intervention ? – {{nom_societe}}",
+    body: [
+      "Assistant automatique de {{nom_societe}} : bonjour {{prenom}},",
+      "",
+      "Nous nous permettons un dernier message : si vous avez une minute, votre avis sur Google nous serait précieux.",
+      "{{lien_avis}}",
+      "",
+      "Merci, et à bientôt.",
+      "L'équipe {{nom_societe}}",
+    ].join("\n"),
+    variables: ["prenom", "nom_societe", "telephone_societe", "lien_desinscription", "lien_avis"],
+    description: "Unique relance de la demande d'avis, cinq jours après l'intervention.",
+  },
+  {
+    key: "avis_relance",
+    channel: "sms",
+    subject: null,
+    body: "Assistant automatique de {{nom_societe}} : bonjour {{prenom}}, un avis sur Google nous aiderait beaucoup : {{lien_avis}} Merci !",
+    variables: ["prenom", "nom_societe", "telephone_societe", "lien_desinscription", "lien_avis"],
+    description: "Unique relance de la demande d'avis, cinq jours après l'intervention (SMS).",
   },
 ];
 

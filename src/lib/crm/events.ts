@@ -70,6 +70,8 @@ export const LEAD_EVENT_LABELS: Record<string, string> = {
   intervention_planifiee: "Intervention planifiée",
   intervention_terminee: "Intervention terminée",
   intervention_annulee: "Intervention annulée",
+  avis_demande: "Demande d'avis Google",
+  avis_arretees: "Demandes d'avis arrêtées",
 };
 
 export type RecordLeadEventInput = {

@@ -31,6 +31,8 @@ export const NOTIFICATION_KINDS = [
   "devis_visite",
   /** Agent 3 : devis sans réponse depuis 14 jours, dernier appel à passer. */
   "dernier_appel",
+  /** Agent 3 : demande d'avis impossible, lien d'avis Google pas encore réglé. */
+  "avis_sans_lien",
 ] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 
@@ -66,6 +68,7 @@ export const NOTIFICATION_KIND_LABELS: Record<NotificationKind, string> = {
   devis_a_valider: "Pré-devis à valider",
   devis_visite: "Visite à proposer (pas de prix automatique)",
   dernier_appel: "Devis sans réponse : dernier appel à passer",
+  avis_sans_lien: "Demande d'avis en attente : réglez le lien d'avis Google (Réglages > Société)",
 };
 
 /** Alertes qui concernent une vraie personne à rappeler : jamais préfixées « [SIMULATION] ». */
