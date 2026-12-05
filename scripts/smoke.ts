@@ -172,7 +172,7 @@ async function ownerChecks(base: string, seeded: DemoSeedResult, remote: Db) {
   });
   await check(base, "propriétaire", "/indicateurs?source=site", { status: 200, contains: ["Par mois (Site web)", 'aria-current="page"'] });
   await check(base, "propriétaire", "/indicateurs?source=inconnue", { status: 200, contains: ["Par mois (toutes sources)"] });
-  await check(base, "propriétaire", "/interventions", { status: 200, contains: ["Bientôt disponible"] });
+  await check(base, "propriétaire", "/interventions", { status: 200, contains: ["Interventions", "Planning, check-list et photos"] });
   await check(base, "propriétaire", "/contacts", {
     status: 200,
     contains: ["Contacts", "Sarah Petit", "2 (dont 1 en cours)", "Syndic Les Tilleuls (fictif)", "Hugo Lambert"],
@@ -215,10 +215,11 @@ async function ownerChecks(base: string, seeded: DemoSeedResult, remote: Db) {
     status: 200,
     contains: ["Camille Durand (démo)", "pnpm user:create-owner", "Vous ne pouvez pas désactiver votre propre compte", "Compte actif"],
   });
-  // Grille tarifaire (phase 2) : vide au départ, rien n'est inventé ; simulateur présent.
+  // Grille tarifaire (phase 2) : grille d'exemple pour les logements dans la démo, les autres à remplir ;
+  // simulateur, conditions de paiement et numérotation des devis (2d).
   await check(base, "propriétaire", "/reglages?onglet=grille", {
     status: 200,
-    contains: ["Grille à remplir", "Frais de déplacement", "Grille : Lavage de vitres (logement)", "Essayer un calcul", "Visite nécessaire"],
+    contains: ["Grille à remplir", "Frais de déplacement", "Grille : Lavage de vitres (logement)", "Essayer un calcul", "Conditions de paiement", "Numérotation des devis"],
   });
   await check(base, "propriétaire", "/reglages?onglet=inconnu", { status: 200, contains: ["Nom commercial"] });
 

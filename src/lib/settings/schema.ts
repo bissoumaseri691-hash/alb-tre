@@ -213,6 +213,11 @@ export const NumerotationSettingsSchema = z.object({
   dernier: z.number().int().min(0).max(999_999),
 });
 
+/** Interventions (phase 3) : check-list proposée à chaque nouvelle intervention. */
+export const InterventionsSettingsSchema = z.object({
+  checklist: z.array(z.string().trim().min(1).max(120)).max(20),
+});
+
 export const SETTINGS_SCHEMAS = {
   societe: CompanySettingsSchema,
   agents: AgentsSettingsSchema,
@@ -223,6 +228,7 @@ export const SETTINGS_SCHEMAS = {
   site: SiteSettingsSchema,
   devis: DevisSettingsSchema,
   numerotation: NumerotationSettingsSchema,
+  interventions: InterventionsSettingsSchema,
 } as const;
 
 export type SettingKey = keyof typeof SETTINGS_SCHEMAS;
@@ -339,4 +345,14 @@ export const SETTINGS_DEFAULTS: { [K in SettingKey]: SettingValue<K> } = {
     conditionsPaiement: "",
   },
   numerotation: { prefixe: "D", annee: null, dernier: 0 },
+  // Point de départ pour le lavage de vitres ; à adapter par le dirigeant.
+  interventions: {
+    checklist: [
+      "Protéger les sols et le mobilier",
+      "Vitres : côté intérieur",
+      "Vitres : côté extérieur",
+      "Cadres, rebords et joints",
+      "Tour de contrôle avec le client",
+    ],
+  },
 };

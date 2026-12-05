@@ -14,13 +14,17 @@ import {
   type CollecteDeps,
   type Extraction,
 } from "@/agents/collecte";
-import { leadEvents, leads, templates, users } from "@/db/schema";
+import { prepareQuoteForLead } from "@/agents/devis";
+import { contacts, leadEvents, leads, quotes, templates, users } from "@/db/schema";
 import type { Db } from "@/db/types";
 import { createFakeLlmClient } from "@/lib/ai";
 import { addLeadNote, changeLeadStatus, findLeadBySourceRef, ingestIncomingLead, type IncomingLead } from "@/lib/crm";
 import { createFakeGeocoder, seedDefaultServiceArea, type GeocodeQuery, type GeocodeResult } from "@/lib/geo";
 import { createFakeEmailProvider, createFakeSmsProvider, seedDefaultTemplates } from "@/lib/messaging";
 import { createFakeTelegramClient } from "@/lib/notify";
+import { createJob } from "@/lib/jobs";
+import { loadWindowGrid, saveWindowGrid, type WindowGrid } from "@/lib/pricing";
+import { createQuoteAttachmentResolver, sendQuoteToClient, validateQuote } from "@/lib/quotes";
 import { getSetting, seedDefaultSettings, setSetting } from "@/lib/settings";
 import type { LeadStatus, LossReason, ServiceKey } from "@/lib/domain";
 
@@ -457,7 +461,114 @@ export async function seedDemo(db: Db, opts: { now?: Date; appUrl?: string } = {
 
   // Comme à la livraison : modèles non pré-approuvés (chaque message passe par « À valider »).
   if (result.created > 0) await setTemplatesApproved(db, false, now);
+  await seedDemoQuotes(db, now, opts.appUrl ?? "http://127.0.0.1:3000");
   return result;
+}
+
+/** Grille d'EXEMPLE de la démo (jamais celle du dirigeant). */
+const DEMO_GRID: WindowGrid = {
+  articles: {
+    fenetres: { prixCents: 800, minutes: 6 },
+    portesFenetres: { prixCents: 1200, minutes: 8 },
+    baies: { prixCents: 2200, minutes: 12 },
+    fenetresToit: { prixCents: 1500, minutes: 10 },
+    vitrines: null,
+    portesVitrees: null,
+    entrees: null,
+  },
+  cotesBp: { les_deux: 10000, exterieur: 6000, interieur: 5000 },
+  salissureBp: { leger: 10000, standard: 10000, tres_sale: 13000 },
+  petitsCarreauxBp: 5000,
+  encadrementsBp: 2000,
+  veranda: null,
+  hauteurBp: { plain_pied: 0, un_etage: 1000, plusieurs_etages: null },
+  etageSansAscenseur: { aPartirDe: 3, parEtageCents: 300 },
+  frequenceRemiseBp: { une_fois: 0, mensuel: 1500, trimestriel: 1000, semestriel: 500 },
+  visiteAuDelaDeVitres: null,
+};
+
+/**
+ * Phases 2 et 3 dans la démo : un pré-devis de vitres à valider (Nadia) et un devis validé,
+ * envoyé (simulation), signé, avec une intervention planifiée demain (Bruno). Rejouable.
+ */
+async function seedDemoQuotes(db: Db, now: Date, appUrl: string): Promise<void> {
+  if (await findLeadBySourceRef(db, "site", "demo-vitres-nadia")) return;
+  if (!(await loadWindowGrid(db, "vitres"))) await saveWindowGrid(db, "vitres", DEMO_GRID, 6000);
+
+  const make = async (key: string, person: { firstName: string; lastName: string; email: string; phone: string }, vitres: Record<string, unknown>, quantity: number) => {
+    const [contact] = await db
+      .insert(contacts)
+      .values({
+        firstName: person.firstName,
+        lastName: person.lastName,
+        email: person.email,
+        emailNormalized: person.email,
+        phone: person.phone,
+        phoneE164: `+33${person.phone.replace(/\s/g, "").slice(1)}`,
+        type: "particulier",
+        consentAt: now,
+        consentText: "J'accepte d'être recontacté au sujet de ma demande (démo).",
+        consentChannel: "site",
+      })
+      .returning();
+    const [lead] = await db
+      .insert(leads)
+      .values({
+        contactId: contact.id,
+        source: "site",
+        sourceRef: `demo-vitres-${key}`,
+        status: "qualifie",
+        service: "vitres",
+        quantity,
+        options: { vitres },
+        city: "Melun",
+        postcode: "77000",
+        addressLabel: "8 Rue de l'Exemple 77000 Melun",
+        distanceKm: 3,
+        receivedAt: new Date(now.getTime() - 3 * 3_600_000),
+        qualifiedAt: new Date(now.getTime() - 2 * 3_600_000),
+      })
+      .returning();
+    return lead;
+  };
+  const llm = createFakeLlmClient([
+    JSON.stringify({
+      descriptif: "Lavage des vitres d'une maison, intérieur et extérieur : 6 fenêtres, 2 portes-fenêtres et 1 baie vitrée, cadres et rebords compris.",
+      message: "Nous vous remercions de votre demande. Vous trouverez ci-joint notre proposition pour le lavage des vitres de votre maison.",
+    }),
+    JSON.stringify({
+      descriptif: "Lavage des vitres d'une maison, intérieur et extérieur : 8 fenêtres, passage tous les trois mois.",
+      message: "Merci pour votre confiance. Voici notre devis pour l'entretien régulier de vos vitres, avec la remise de passage trimestriel.",
+    }),
+  ]);
+  const deps = { db, llm, telegram: createFakeTelegramClient(), appUrl, now: () => now };
+
+  const nadia = await make(
+    "nadia",
+    { firstName: "Nadia", lastName: "Roux", email: "nadia.roux@example.fr", phone: "06 39 98 10 30" },
+    { lieu: "maison", quantites: { fenetres: 6, portesFenetres: 2, baies: 1 }, cotes: "les_deux", hauteur: "un_etage", options: ["encadrements"] },
+    9,
+  );
+  await prepareQuoteForLead(deps, nadia.id);
+
+  const bruno = await make(
+    "bruno",
+    { firstName: "Bruno", lastName: "Faure", email: "bruno.faure@example.fr", phone: "06 39 98 10 31" },
+    { lieu: "maison", quantites: { fenetres: 8 }, cotes: "les_deux", frequence: "trimestriel", options: [] },
+    8,
+  );
+  await prepareQuoteForLead(deps, bruno.id);
+  const [quote] = await db.select().from(quotes).where(eq(quotes.leadId, bruno.id));
+  if (!quote) return;
+  await validateQuote(db, { quoteId: quote.id, userId: DEMO_OWNER_ID, now });
+  await sendQuoteToClient(
+    { db, email: createFakeEmailProvider(), sms: createFakeSmsProvider(), now: () => now, attachmentsFor: createQuoteAttachmentResolver(db) },
+    { quoteId: quote.id, userId: DEMO_OWNER_ID },
+  );
+  await changeLeadStatus(db, { leadId: bruno.id, to: "signe", actorType: "humain", actorId: DEMO_OWNER_ID, now });
+  const tomorrow = new Date(now.getTime() + 86_400_000);
+  tomorrow.setUTCHours(8, 0, 0, 0);
+  await createJob(db, { leadId: bruno.id, scheduledAt: tomorrow, teamUserIds: [DEMO_EMPLOYEE_ID], userId: DEMO_OWNER_ID, now });
 }
 
 /** Demandes assignées à l'employé de démonstration (pour vérifier ses droits). */

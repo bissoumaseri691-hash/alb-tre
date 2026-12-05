@@ -1,6 +1,6 @@
 import "server-only";
 import { asc } from "drizzle-orm";
-import { users, type Contact, type Lead } from "@/db/schema";
+import { users, type Contact, type Job, type Lead } from "@/db/schema";
 import type { DbOrTx } from "@/db/types";
 import { can, canEditLead, type CurrentUser } from "@/lib/auth";
 import { allowedNextStatuses, getLeadDetail } from "@/lib/crm";
@@ -11,6 +11,7 @@ import { callPolicy, describeEvent, stillMissing, RELAUNCHABLE_STATUSES, type Ca
 import { findAccessibleLead } from "./context";
 import { loadOtherLeads, type OtherLeadView } from "./contacts";
 import { toQuoteView, type QuoteView } from "./quote-view";
+import { listLeadJobs } from "@/lib/jobs";
 
 export type MessageView = {
   id: string;
@@ -40,6 +41,10 @@ export type LeadView = {
   latestQuote: QuoteView | null;
   /** Valider, modifier ou refuser un devis (propriétaire). */
   canDecideQuotes: boolean;
+  /** Interventions de la demande (la plus récente d'abord). */
+  jobs: Array<{ id: string; scheduledAt: Date | null; status: Job["status"] }>;
+  /** Planifier une intervention : `jobs:manage` et droit de modifier la demande. */
+  canPlanJobs: boolean;
   canEdit: boolean;
   canAssign: boolean;
   canRelaunch: boolean;
@@ -109,6 +114,8 @@ export async function loadLeadView(
     canEdit,
     canAssign: can(user, "leads:assign"),
     canDecideQuotes: can(user, "approvals:decide"),
+    jobs: (await listLeadJobs(db, lead.id)).map((j) => ({ id: j.id, scheduledAt: j.scheduledAt, status: j.status })),
+    canPlanJobs: canEdit && can(user, "jobs:manage"),
     // L'agent 1 ne traite que les demandes des formulaires : rien à relancer pour une saisie manuelle.
     canRelaunch: can(user, "agents:toggle") && COLLECTE_SOURCES.includes(lead.source) && RELAUNCHABLE_STATUSES.includes(lead.status),
     targets: canEdit ? allowedNextStatuses(lead.status, "humain") : [],

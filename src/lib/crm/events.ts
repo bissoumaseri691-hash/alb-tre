@@ -66,6 +66,10 @@ export const LEAD_EVENT_LABELS: Record<string, string> = {
   relance_devis: "Relance du devis",
   relances_arretees: "Relances arrêtées",
   dernier_appel: "Dernier appel à passer",
+  // Interventions (src/lib/jobs)
+  intervention_planifiee: "Intervention planifiée",
+  intervention_terminee: "Intervention terminée",
+  intervention_annulee: "Intervention annulée",
 };
 
 export type RecordLeadEventInput = {

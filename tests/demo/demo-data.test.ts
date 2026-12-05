@@ -4,7 +4,7 @@
  */
 import { count, eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { agentRuns, approvals, contacts, leads, messages, templates } from "@/db/schema";
+import { agentRuns, approvals, contacts, jobs, leads, messages, quotes, templates } from "@/db/schema";
 import { createTestDb, type TestDb } from "@/db/testing";
 import { __resetEnvForTests } from "@/lib/env";
 import { getSetting } from "@/lib/settings";
@@ -36,8 +36,14 @@ describe("données de démonstration", () => {
       expect(statuses, s).toContain(s);
     }
 
+    // Deux messages à valider (agent 1) et un pré-devis (agent 2, Nadia).
     const pending = await t.db.select().from(approvals).where(eq(approvals.status, "en_attente"));
-    expect(pending).toHaveLength(2);
+    expect(pending.map((a) => a.type).sort()).toEqual(["devis", "message", "message"]);
+    // Phases 2 et 3 : un devis validé et numéroté (Bruno), son intervention planifiée.
+    const allQuotes = await t.db.select().from(quotes);
+    expect(allQuotes.map((q) => q.status).sort()).toEqual(["a_valider", "valide"]);
+    expect(allQuotes.find((q) => q.status === "valide")?.number).toMatch(/^D2026-\d{4}$/);
+    expect((await t.db.select().from(jobs)).map((j) => j.status)).toEqual(["planifie"]);
     expect((await t.db.select().from(messages)).some((m) => m.status === "simule")).toBe(true);
     expect((await t.db.select().from(agentRuns)).some((r) => r.status === "erreur")).toBe(true);
     expect((await t.db.select().from(templates)).every((tpl) => tpl.approvedAt === null)).toBe(true);
@@ -50,7 +56,8 @@ describe("données de démonstration", () => {
     expect(again.created).toBe(0);
     expect(again.leads).toEqual(first.leads);
     const [{ n }] = await t.db.select({ n: count() }).from(leads);
-    expect(n).toBe(DEMO_LEADS.length);
+    // + Nadia et Bruno (vitres : pré-devis, devis validé et intervention).
+    expect(n).toBe(DEMO_LEADS.length + 2);
   });
 
   it("coordonnées fictives uniquement (emails example.fr, numéros des tranches réservées)", async () => {
