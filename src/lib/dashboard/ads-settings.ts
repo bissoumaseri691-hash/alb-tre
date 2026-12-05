@@ -1,7 +1,8 @@
 import "server-only";
 /**
  * Réglages > « Publicité » (agent 4) : compte publicitaire, plafond quotidien, seuils d'alerte et
- * de coupure, heure du rapport. Propriétaire uniquement (`settings:edit`), revérifié ici.
+ * de coupure, heure du rapport, pixel, écriture chez Meta autorisée ou non (phase 4d).
+ * Propriétaire uniquement (`settings:edit`), revérifié ici.
  */
 import type { Db } from "@/db/types";
 import { can } from "@/lib/auth/roles";
@@ -46,6 +47,8 @@ export async function saveAdsSettings(db: Db, actor: Actor, form: FormData): Pro
     minLeadsAvantCoupure: minLeads,
     heureRapport: hour,
     pixelId,
+    // Case non cochée : absente du formulaire → écriture coupée.
+    ecritureMeta: form.get("ecritureMeta") === "on",
   }));
   return actionOk("Réglages de la publicité enregistrés.");
 }

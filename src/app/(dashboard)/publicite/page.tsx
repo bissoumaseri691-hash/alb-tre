@@ -2,9 +2,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { getDb } from "@/db";
+import { ActionForm } from "@/components/ui/action-form";
+import { Badge, type BadgeTone } from "@/components/ui/badge";
 import { Alert } from "@/components/ui/feedback";
 import { Card, EmptyState, PageHeader } from "@/components/ui/page";
-import { costPer, loadAdsOverview, type AdLine } from "@/lib/dashboard/ads";
+import type { ApplicationStatus } from "@/agents/pub/apply";
+import { costPer, listAdDecisions, loadAdsOverview, type AdDecisionRow, type AdLine } from "@/lib/dashboard/ads";
 import { requirePermission } from "@/lib/dashboard/context";
 import { EMPTY_VALUE, formatDate, formatDateTime, formatEuros, formatNumber } from "@/lib/dashboard/format";
 import { capiSummary } from "@/agents/pub/conversions";
@@ -12,21 +15,23 @@ import { isMetaAdsConfigured } from "@/lib/meta/ads";
 import { CRM_STAGES, CRM_STAGE_ORDER, isMetaCapiConfigured } from "@/lib/meta/capi";
 import { getSetting } from "@/lib/settings";
 import { NOTIFICATION_KIND_LABELS, type NotificationKind } from "@/lib/notify";
+import { activateAdAction } from "./actions";
 
 export const metadata: Metadata = { title: "Publicité" };
 
 /**
- * Agent 4 (propriétaire) : résultats Meta des 30 derniers jours, croisés avec le CRM. Lecture
- * seule : l'agent ne crée, n'active et ne dépense rien.
+ * Agent 4 (propriétaire) : résultats Meta des 30 derniers jours, croisés avec le CRM, puis les
+ * décisions validées et leur suite chez Meta (phase 4d) : pubs créées en pause, activées d'un clic.
  */
 export default async function PublicitePage() {
   await requirePermission("ads:decide");
   const db = getDb();
   const now = new Date();
-  const [o, capi, { pixelId }] = await Promise.all([
+  const [o, capi, { pixelId, ecritureMeta }, decisions] = await Promise.all([
     loadAdsOverview(db, { now, tokenConfigured: isMetaAdsConfigured() }),
     capiSummary(db, new Date(now.getTime() - 30 * 86_400_000)),
     getSetting(db, "publicite"),
+    listAdDecisions(db, { now }),
   ]);
   const capiReady = pixelId !== "" && isMetaCapiConfigured();
   const t = o.totals;
@@ -36,7 +41,7 @@ export default async function PublicitePage() {
     <div className="page-container">
       <PageHeader
         title="Publicité Meta"
-        description={`Du ${formatDate(o.from)} au ${formatDate(o.to)}. L'agent lit les résultats chaque heure ; il ne crée, n'active et ne dépense rien.`}
+        description={`Du ${formatDate(o.from)} au ${formatDate(o.to)}. L'agent lit les résultats chaque heure ; il n'écrit chez Meta qu'après votre validation, et c'est vous qui activez.`}
       />
 
       {!ready ? (
@@ -110,6 +115,26 @@ export default async function PublicitePage() {
       </section>
 
       <Card
+        title="Décisions et suite chez Meta"
+        description={
+          ecritureMeta
+            ? "Vos décisions validées sont appliquées chez Meta : pub coupée mise en pause, variantes créées EN PAUSE. Vous les activez ici, si le budget par jour ne dépasse pas le plafond."
+            : "Écriture chez Meta non autorisée (Réglages > Publicité) : appliquez vos décisions dans le Gestionnaire de publicités."
+        }
+        className="mb-6"
+      >
+        {decisions.length === 0 ? (
+          <p className="text-sm text-muted-foreground">Aucune proposition tranchée depuis 60 jours.</p>
+        ) : (
+          <ul className="flex flex-col gap-4">
+            {decisions.map((d) => (
+              <DecisionItem key={d.approvalId} row={d} />
+            ))}
+          </ul>
+        )}
+      </Card>
+
+      <Card
         title="Étapes renvoyées à Meta (30 jours)"
         description="API Conversions pour le CRM : Meta apprend quels leads deviennent des clients. Envoyées chaque heure, jamais en simulation."
         className="mb-6"
@@ -141,6 +166,53 @@ export default async function PublicitePage() {
         )}
       </Card>
     </div>
+  );
+}
+
+const APPLICATION_LABELS: Record<ApplicationStatus, { label: string; tone: BadgeTone }> = {
+  applique: { label: "Appliquée chez Meta", tone: "success" },
+  simule: { label: "Simulation", tone: "info" },
+  a_faire_a_la_main: { label: "À faire à la main", tone: "warning" },
+  erreur: { label: "Erreur", tone: "danger" },
+};
+
+function DecisionItem({ row: d }: { row: AdDecisionRow }) {
+  const app = d.application;
+  const badge = d.decision === "refuse" ? { label: "Refusée", tone: "neutral" as const } : app ? APPLICATION_LABELS[app.status] : { label: "En cours", tone: "neutral" as const };
+  return (
+    <li className="border-b border-border pb-3 text-sm last:border-b-0 last:pb-0">
+      <p className="flex flex-wrap items-center gap-2">
+        <Badge tone={badge.tone}>{badge.label}</Badge>
+        <span className="font-medium">{d.summary}</span>
+      </p>
+      <p className="mt-1 text-xs text-muted-foreground">
+        {d.kind === "couper" ? "Couper une pub" : "Variantes de texte"}
+        {d.decidedAt ? ` · décidée le ${formatDateTime(d.decidedAt)}` : ""}
+      </p>
+      {app && d.decision !== "refuse" ? <p className="mt-1">{app.message}</p> : null}
+      {app?.status === "applique" && app.ads?.length ? (
+        <ul className="mt-2 flex flex-col gap-2">
+          {app.ads.map((ad) => (
+            <li key={ad.adId} className="flex flex-wrap items-center justify-between gap-2 rounded-card border border-border p-2">
+              <span>
+                {ad.name}
+                <span className="block text-xs text-muted-foreground">
+                  {ad.activatedAt ? `Activée le ${formatDateTime(new Date(ad.activatedAt))}` : "En pause chez Meta"}
+                </span>
+              </span>
+              {ad.activatedAt ? (
+                <Badge tone="success">Active</Badge>
+              ) : (
+                <ActionForm action={activateAdAction} submitLabel="Activer" pendingLabel="Vérification du budget…" submitVariant="secondary">
+                  <input type="hidden" name="approvalId" value={d.approvalId} />
+                  <input type="hidden" name="adId" value={ad.adId} />
+                </ActionForm>
+              )}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </li>
   );
 }
 

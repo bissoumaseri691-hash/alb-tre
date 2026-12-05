@@ -175,8 +175,8 @@ async function ownerChecks(base: string, seeded: DemoSeedResult, remote: Db) {
   await check(base, "propriétaire", "/indicateurs", { status: 200, contains: ["Avec un devis validé", "Chiffre d&#x27;affaires signé (HT)", "Écarts de prix et motifs de perte du mois"] });
   await check(base, "propriétaire", "/indicateurs/ecarts", { status: 200, contains: ["Écarts de prix", "Propositions pour la grille", "Devis validés", "Motifs de perte"] });
   await check(base, "propriétaire", "/indicateurs/ecarts?mois=2099-01", { status: 200, contains: ["Écarts de prix"] });
-  await check(base, "propriétaire", "/publicite", { status: 200, contains: ["Publicité Meta", "Agent 4 pas encore en service", "Par pub", "Alertes et rapports", "Étapes renvoyées à Meta (30 jours)"] });
-  await check(base, "propriétaire", "/reglages?onglet=publicite", { status: 200, contains: ["Compte publicitaire", "Plafond de budget par jour", "Pixel pour les étapes du CRM"] });
+  await check(base, "propriétaire", "/publicite", { status: 200, contains: ["Publicité Meta", "Agent 4 pas encore en service", "Par pub", "Alertes et rapports", "Étapes renvoyées à Meta (30 jours)", "Décisions et suite chez Meta"] });
+  await check(base, "propriétaire", "/reglages?onglet=publicite", { status: 200, contains: ["Compte publicitaire", "Plafond de budget par jour", "Pixel pour les étapes du CRM", "Appliquer mes décisions chez Meta"] });
   await check(base, "propriétaire", "/agents", { status: 200, absent: ["pas encore construit"] });
   await check(base, "propriétaire", "/interventions", { status: 200, contains: ["Interventions", "Planning, check-list et photos"] });
   await check(base, "propriétaire", "/contacts", {

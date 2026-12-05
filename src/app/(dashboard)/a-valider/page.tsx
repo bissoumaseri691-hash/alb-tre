@@ -133,7 +133,7 @@ function PendingCard({ item, now }: { item: ApprovalCard; now: Date }) {
   );
 }
 
-/** Proposition de l'agent 4 : rien n'est appliqué chez Meta, la décision est notée et une personne agit. */
+/** Proposition de l'agent 4 : rien n'est appliqué avant la décision ; ensuite, suite chez Meta (phase 4d) ou à la main. */
 function AdPreviewBox({ ad }: { ad: NonNullable<ApprovalCard["ad"]> }) {
   if (ad.kind === "couper") {
     return (
@@ -146,7 +146,10 @@ function AdPreviewBox({ ad }: { ad: NonNullable<ApprovalCard["ad"]> }) {
           {`${capitalizeFirst(ad.period)} : ${ad.spend} dépensés, ${ad.crmLeads} demande(s), ${ad.quoted} devis validé(s), ${ad.signed} signé(s).`}
         </p>
         <p>{`Coût par devis validé : ${ad.costPerQuote} (seuil : ${ad.threshold}).`}</p>
-        <p className="mt-2 text-xs text-muted-foreground">Après validation : mettez la pub en pause dans le Gestionnaire de publicités (la mise en pause automatique viendra plus tard).</p>
+        <p className="mt-2 text-xs text-muted-foreground">
+          Après validation : mise en pause chez Meta si l&apos;écriture est autorisée (Réglages &gt; Publicité), sinon à faire dans le
+          Gestionnaire de publicités. Suite visible sur l&apos;écran Publicité.
+        </p>
       </div>
     );
   }
@@ -162,6 +165,11 @@ function AdPreviewBox({ ad }: { ad: NonNullable<ApprovalCard["ad"]> }) {
           </li>
         ))}
       </ol>
+      <p className="mt-2 text-xs text-muted-foreground">
+        Après validation : une pub EN PAUSE par variante (même image, même lien, même formulaire que la pub source) si l&apos;écriture
+        chez Meta est autorisée ; vous l&apos;activez ensuite d&apos;un clic sur l&apos;écran Publicité. En modifiant, gardez la forme
+        « Variante N / Titre : / Texte : / Description : ».
+      </p>
       <p className="mt-2 text-xs text-muted-foreground">
         {ad.reusablePhotoJobs > 0
           ? `Visuels : ${ad.reusablePhotoJobs} intervention(s) avec photos avant/après et accord du client, à choisir dans Interventions.`

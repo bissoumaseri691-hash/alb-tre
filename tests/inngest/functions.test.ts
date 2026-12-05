@@ -672,6 +672,29 @@ describe("validation-traiter-decision", () => {
     expect(h.sms.sent.length + h.email.sent.length).toBe(0);
   });
 
+  it("proposition de l'agent 4 validée : appliquée chez Meta dans une seconde étape (message : jamais)", async () => {
+    await setup({ approveTemplates: false });
+    const { approvalId: messageApproval, ownerId } = await pendingApproval();
+    await decideApproval(h.db, { approvalId: messageApproval, decision: "valide", userId: ownerId });
+    const applied: string[] = [];
+    const applyAd = async (id: string) => {
+      applied.push(id);
+      return { outcome: "applique" as const, message: "Pub mise en pause chez Meta." };
+    };
+    const deps = { db: h.db, messaging: h.deps.messaging };
+    expect((await handleApprovalDecided({ approvalId: messageApproval, step: createFakeStep(), deps, applyAd })).outcome).toBe("envoye");
+    expect(applied).toEqual([]);
+
+    const [pub] = await h.db
+      .insert(approvals)
+      .values({ type: "pub", objectType: "pub_pause", objectId: "120005", summary: "Couper", proposedBy: "pub", status: "valide", decidedBy: ownerId, decidedAt: new Date() })
+      .returning({ id: approvals.id });
+    const step = createFakeStep();
+    const result = await handleApprovalDecided({ approvalId: pub.id, step, deps, applyAd });
+    expect(result).toMatchObject({ outcome: "ignore", pub: { outcome: "applique" } });
+    expect(applied).toEqual([pub.id]);
+  });
+
   it("validation introuvable : erreur définitive", async () => {
     await setup();
     await expect(

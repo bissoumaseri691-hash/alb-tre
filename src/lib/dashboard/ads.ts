@@ -1,7 +1,8 @@
 import "server-only";
-import { and, desc, eq, inArray } from "drizzle-orm";
-import { agentRuns } from "@/db/schema";
+import { and, desc, eq, gte, inArray } from "drizzle-orm";
+import { agentRuns, approvals } from "@/db/schema";
 import type { DbOrTx } from "@/db/types";
+import type { AdApplication } from "@/agents/pub/apply";
 import { PUB_AGENT, addDays, localDate } from "@/agents/pub/monitor";
 import { adPerformance, type AdLine } from "@/agents/pub/performance";
 import { getAgentControl } from "@/lib/agents/control";
@@ -12,7 +13,7 @@ export { costPer, type AdLine } from "@/agents/pub/performance";
 /**
  * Écran « Publicité » (agent 4) : résultats des 30 derniers jours par pub, croisés avec le CRM
  * (leads Meta reçus, qualifiés, avec devis validé, signés) — l'indicateur de pilotage est le
- * coût par devis SIGNÉ (SPEC). Lecture seule.
+ * coût par devis SIGNÉ (SPEC). Plus les décisions validées et leur suite chez Meta (phase 4d).
  */
 
 export const ADS_WINDOW_DAYS = 30;
@@ -75,4 +76,38 @@ export async function loadAdsOverview(db: DbOrTx, opts: { now: Date; tokenConfig
       .slice(0, 10)
       .map((r) => ({ at: r.createdAt, kind: String((r.output as { type?: unknown } | null)?.type ?? "alerte") })),
   };
+}
+
+export const AD_DECISIONS_WINDOW_DAYS = 60;
+
+export type AdDecisionRow = {
+  approvalId: string;
+  kind: "couper" | "variantes";
+  summary: string;
+  decision: "valide" | "modifie" | "refuse";
+  decidedAt: Date | null;
+  /** Suite chez Meta ; null : pas encore traitée (ou refusée). */
+  application: AdApplication | null;
+};
+
+/** Propositions de l'agent 4 tranchées depuis 60 jours, avec leur suite chez Meta (pubs créées à activer). */
+export async function listAdDecisions(db: DbOrTx, opts: { now: Date }): Promise<AdDecisionRow[]> {
+  const since = new Date(opts.now.getTime() - AD_DECISIONS_WINDOW_DAYS * 86_400_000);
+  const rows = await db
+    .select({ id: approvals.id, objectType: approvals.objectType, summary: approvals.summary, status: approvals.status, decidedAt: approvals.decidedAt, preview: approvals.preview })
+    .from(approvals)
+    .where(and(eq(approvals.type, "pub"), inArray(approvals.status, ["valide", "modifie", "refuse"]), gte(approvals.decidedAt, since)))
+    .orderBy(desc(approvals.decidedAt))
+    .limit(30);
+  return rows.map((r) => {
+    const app = r.preview.application as AdApplication | undefined;
+    return {
+      approvalId: r.id,
+      kind: r.objectType === "pub_pause" ? "couper" : "variantes",
+      summary: r.summary,
+      decision: r.status as AdDecisionRow["decision"],
+      decidedAt: r.decidedAt,
+      application: app && typeof app === "object" && typeof app.status === "string" ? app : null,
+    };
+  });
 }

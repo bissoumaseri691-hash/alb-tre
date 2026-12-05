@@ -1,7 +1,7 @@
 /**
  * Agent 4 — propositions de la semaine dans « À valider » (SPEC « Agent 4 », phase 4c). Rien
- * n'est appliqué chez Meta : la décision est enregistrée, c'est une personne qui agit (la mise en
- * pause et la création de pubs en pause par l'API viendront avec la phase 4d).
+ * n'est appliqué avant la décision humaine ; une fois validée, la proposition est appliquée chez
+ * Meta par `apply.ts` (phase 4d) si l'écriture est autorisée, sinon une personne agit.
  *
  * 1. Couper : pub ACTIVE, au moins N demandes reçues (réglage), coût par devis validé au-dessus
  *    du seuil (ou aucun devis pour une dépense au-dessus du seuil). Calcul par le code. Une pub
@@ -67,7 +67,7 @@ export function adCopyProblems(text: string): string[] {
   return FORBIDDEN.filter(([re]) => re.test(text)).map(([, why]) => why);
 }
 
-const VariantSchema = z.object({
+export const VariantSchema = z.object({
   titre: z.string().trim().min(3).max(40),
   texte: z.string().trim().min(20).max(300),
   description: z.string().trim().max(60).nullish(),

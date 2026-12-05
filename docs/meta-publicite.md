@@ -1,6 +1,7 @@
 # Agent 4 — publicité Meta : mise en service
 
-L'agent 4 **lit** les résultats publicitaires (phase 4a). Il ne crée, n'active et ne dépense rien.
+L'agent 4 **lit** les résultats publicitaires (phase 4a) et propose (4c). Il n'écrit chez Meta qu'après votre
+validation et si vous l'avez autorisé (4d) : mise en pause, pubs créées EN PAUSE ; l'activation est votre clic.
 Documentation Meta vérifiée le 5 décembre 2026 (API Marketing v27.0, 4 novembre 2026) :
 `/act_{id}/insights` au niveau `ad`, un jour par ligne, leads des formulaires instantanés
 (`leadgen_grouped`), statut des pubs (`effective_status` : `DISAPPROVED`, `WITH_ISSUES`).
@@ -25,7 +26,7 @@ par mois.
    créer un utilisateur système, lui donner accès au **compte publicitaire** (lecture suffit pour l'instant)
    et à l'application Meta.
 2. Générer un **jeton** pour cet utilisateur système avec la permission **`ads_read`**
-   (`ads_management` seulement plus tard, pour la création de pubs en pause).
+   (`ads_management` en plus pour appliquer vos décisions chez Meta, voir 4d plus bas).
 3. Vercel > Settings > Environment Variables : `META_ADS_ACCESS_TOKEN` = ce jeton (Production), puis redéployer.
 4. Tableau de bord > **Réglages > Publicité** : identifiant du compte publicitaire (chiffres ; « act_ » accepté),
    plafond par jour, seuil d'alerte de dépense, heure du rapport.
@@ -59,8 +60,9 @@ Une étape part une seule fois (table `capi_events`) ; rien ne part en simulatio
 Le lundi matin, dans « À valider » : couper une pub trop chère (coût par devis validé au-dessus du seuil après
 le nombre de demandes réglé) et 3 à 5 variantes de texte inspirées de la pub la plus rentable (aucun prix,
 aucun pourcentage, aucune promesse invérifiable : contrôlé par le code). Valider enregistre la décision ;
-c'est vous qui appliquez dans le Gestionnaire de publicités. Visuels : seulement de vraies photos avant/après
-d'interventions dont le client a donné son accord.
+elle est ensuite appliquée chez Meta si vous l'avez autorisé (4d, ci-dessous), sinon c'est vous qui appliquez
+dans le Gestionnaire de publicités. Visuels : seulement de vraies photos avant/après d'interventions dont le
+client a donné son accord.
 
 ## Pixel du site et bandeau cookies (4e)
 
@@ -68,6 +70,38 @@ Dès qu'un identifiant de pixel est saisi dans Réglages > Publicité, le site a
 Sans accord, le script de Meta n'est pas chargé ; avec accord : « PageView » sur chaque page et « Lead » après
 l'envoi d'une demande. Le visiteur peut changer d'avis par le lien « Cookies » en bas de page.
 
-## Pas encore fait (suite de la phase 4)
+## Appliquer vos décisions chez Meta (4d)
 
-- 4d : création des pubs en pause après validation, activation par un clic.
+**Désactivé par défaut.** Réglages > Publicité > « Appliquer mes décisions chez Meta ». Une fois coché, et
+seulement après votre validation dans « À valider » :
+
+- **Couper** → la pub est mise en pause chez Meta.
+- **Variantes** → une pub **EN PAUSE** par variante, dans le même ensemble de pubs que la pub source, avec la
+  même image, le même lien et le même formulaire instantané ; seuls le texte, le titre et la description
+  changent. Si vous modifiez les textes, gardez la forme « Variante N / Titre : / Texte : / Description : » ;
+  ils sont recontrôlés (aucun prix, pourcentage, « garanti »…) et un seul texte refusé bloque tout. Pub source
+  vidéo, carrousel ou à création dynamique : à faire à la main (l'écran le dit).
+- **Activer** (écran Publicité, bouton « Activer », propriétaire) : l'application lit le budget quotidien de
+  l'ensemble de pubs (ou de la campagne) chez Meta et **refuse au-dessus du plafond** de Réglages > Publicité,
+  ou s'il n'y a qu'un budget total. Meta examine ensuite la pub avant diffusion.
+
+Jamais de campagne, de budget ni de moyen de paiement touchés par l'application. Les campagnes et ensembles
+de pubs se créent dans le Gestionnaire de publicités.
+
+**Simulation** (agent 4 ou globale) : rien n'est changé chez Meta. Pour les variantes, Meta **vérifie** chaque
+pub sans la créer (option `validate_only`) : c'est la bonne façon de tester la configuration.
+
+Résultat de chaque décision : écran Publicité, carte « Décisions et suite chez Meta » (appliquée, simulation,
+à faire à la main, erreur) ; les erreurs apparaissent aussi en rouge dans l'écran Agents.
+
+À faire par le dirigeant :
+
+1. Donner au jeton d'utilisateur système (`META_ADS_ACCESS_TOKEN`) la permission **`ads_management`** en plus
+   de `ads_read`, et à l'utilisateur système un accès « gérer » au compte publicitaire.
+2. **Premier essai sur un compte publicitaire de test**, agent 4 en simulation : valider des variantes, vérifier
+   sur l'écran Publicité que Meta les accepte. Puis couper la simulation, valider une proposition « couper » sur
+   une pub de test et vérifier la mise en pause dans le Gestionnaire.
+   Deux points à confirmer à cet essai (la documentation de Meta n'est pas explicite) : le paramètre de statut
+   (`status`) accepté en mise à jour, et les budgets lus en centimes.
+3. Régler le **plafond de budget par jour** (Réglages > Publicité) et le plafond de dépenses du compte dans Meta.
+4. Cocher « Appliquer mes décisions chez Meta ».

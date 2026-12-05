@@ -237,6 +237,11 @@ export const PubliciteSettingsSchema = z.object({
   heureRapport: z.number().int().min(0).max(23),
   /** Pixel (jeu de données) qui reçoit les étapes du CRM par l'API Conversions. Vide : rien n'est envoyé. */
   pixelId: z.string().trim().regex(/^\d{0,25}$/, "Identifiant du pixel : chiffres seulement").default(""),
+  /**
+   * Phase 4d : autoriser l'application à écrire chez Meta APRÈS une décision humaine (mettre en
+   * pause une pub, créer des pubs en pause, activer d'un clic). Désactivé par défaut.
+   */
+  ecritureMeta: z.boolean().default(false),
 });
 
 export const SETTINGS_SCHEMAS = {
@@ -386,5 +391,6 @@ export const SETTINGS_DEFAULTS: { [K in SettingKey]: SettingValue<K> } = {
     minLeadsAvantCoupure: 10,
     heureRapport: 7,
     pixelId: "",
+    ecritureMeta: false,
   },
 };

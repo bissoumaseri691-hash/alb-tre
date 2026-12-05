@@ -1,12 +1,15 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { applyAdDecision } from "@/agents/pub/apply";
 import { getDb } from "@/db";
 import { approvalDecided, inngest } from "@/inngest/client";
 import { createRuntimeDeps } from "@/inngest/deps";
 import { processApprovalDecision } from "@/lib/approvals";
 import { runAction } from "@/lib/dashboard/actions";
 import { decideAndDispatch } from "@/lib/dashboard/approvals";
+import { isMetaAdsConfigured } from "@/lib/meta/ads";
+import { createMetaAdsWriter } from "@/lib/meta/ads-write";
 import { requirePermission, type ActionResult, type ActionState } from "@/lib/dashboard/context";
 import { captureError } from "@/lib/observability";
 
@@ -21,7 +24,11 @@ async function dispatchApproval(approvalId: string): Promise<void> {
   } catch (err) {
     captureError(err, { source: "a-valider", etape: "inngest" });
     const deps = createRuntimeDeps();
-    await processApprovalDecision({ db: deps.db, messaging: deps.messaging }, approvalId);
+    const result = await processApprovalDecision({ db: deps.db, messaging: deps.messaging }, approvalId);
+    // Proposition de l'agent 4 : appliquée chez Meta (même logique, rejouable).
+    if (result.outcome === "ignore") {
+      await applyAdDecision({ db: deps.db, writer: createMetaAdsWriter(), writerConfigured: isMetaAdsConfigured(), now: deps.now }, approvalId);
+    }
   }
 }
 

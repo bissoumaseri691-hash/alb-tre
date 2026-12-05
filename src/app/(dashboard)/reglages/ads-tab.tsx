@@ -27,7 +27,7 @@ function Field({ name, label, value, hint, inputMode = "decimal" }: { name: stri
   );
 }
 
-/** Réglages de l'agent 4 : il lit et propose ; il ne crée, n'active et ne dépense rien. */
+/** Réglages de l'agent 4 : il lit et propose ; il n'écrit chez Meta qu'après votre décision, si vous l'autorisez. */
 export function AdsTab({ pub, tokenConfigured, capiConfigured }: { pub: SettingValue<"publicite">; tokenConfigured: boolean; capiConfigured: boolean }) {
   return (
     <div className="flex flex-col gap-4">
@@ -39,7 +39,7 @@ export function AdsTab({ pub, tokenConfigured, capiConfigured }: { pub: SettingV
       ) : null}
       <Card
         title="Publicité Meta"
-        description="L'agent 4 lit les résultats chaque heure, envoie le rapport du matin et les alertes sur Telegram. Il ne crée, n'active et ne dépense rien sans votre clic."
+        description="L'agent 4 lit les résultats chaque heure, envoie le rapport du matin et les alertes sur Telegram. Il ne met en pause, ne crée et n'active rien sans votre validation."
       >
         <ActionForm action={saveAdsAction} submitLabel="Enregistrer">
           <div className="grid gap-4 sm:grid-cols-2">
@@ -57,6 +57,17 @@ export function AdsTab({ pub, tokenConfigured, capiConfigured }: { pub: SettingV
               hint={`Gestionnaire d'événements. Les étapes (reçue, qualifiée, devis validé, signée) sont renvoyées à Meta${capiConfigured ? "" : " quand le jeton META_CAPI_ACCESS_TOKEN sera ajouté"}.`}
             />
           </div>
+          <label className="mt-4 flex items-start gap-3 text-sm">
+            <input type="checkbox" name="ecritureMeta" defaultChecked={pub.ecritureMeta} className="mt-1 size-4" />
+            <span>
+              <span className="font-medium">Appliquer mes décisions chez Meta</span>
+              <span className="field-hint block">
+                Après votre validation dans « À valider » : mettre en pause la pub à couper, créer les variantes de texte EN PAUSE. Vous les
+                activez ensuite d&apos;un clic (écran Publicité), seulement si le budget par jour ne dépasse pas le plafond. Demande la
+                permission ads_management sur le jeton. Décoché : rien n&apos;est écrit chez Meta, vous agissez dans le Gestionnaire.
+              </span>
+            </span>
+          </label>
         </ActionForm>
       </Card>
     </div>

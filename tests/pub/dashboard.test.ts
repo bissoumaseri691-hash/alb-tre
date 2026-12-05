@@ -84,7 +84,11 @@ describe("Réglages > Publicité", () => {
       minLeadsAvantCoupure: 8,
       heureRapport: 8,
       pixelId: "987654321",
+      // Case non cochée : écriture chez Meta coupée (phase 4d).
+      ecritureMeta: false,
     });
+    await saveAdsSettings(t.db, owner, form({ compteId: "1234567890", plafondJour: "25", seuilDepenseJour: "35,50", seuilCoutParDevis: "90", minLeadsAvantCoupure: "8", heureRapport: "8", pixelId: "", ecritureMeta: "on" }));
+    expect((await getSetting(t.db, "publicite")).ecritureMeta).toBe(true);
     const bad = { compteId: "123", plafondJour: "25", seuilDepenseJour: "35", seuilCoutParDevis: "90", minLeadsAvantCoupure: "8", heureRapport: "8" };
     expect((await saveAdsSettings(t.db, owner, form({ ...bad, compteId: "mon compte" }))).ok).toBe(false);
     expect((await saveAdsSettings(t.db, owner, form({ ...bad, plafondJour: "beaucoup" }))).ok).toBe(false);
