@@ -14,6 +14,7 @@ export const SETTINGS_TABS = [
   { key: "ia", label: "IA" },
   { key: "utilisateurs", label: "Utilisateurs" },
   { key: "grille", label: "Grille tarifaire" },
+  { key: "site", label: "Site et prestations" },
 ] as const;
 
 export type SettingsTab = (typeof SETTINGS_TABS)[number]["key"];

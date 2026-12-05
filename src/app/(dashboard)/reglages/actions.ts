@@ -15,6 +15,7 @@ import {
   saveZoneSettings,
 } from "@/lib/dashboard/settings";
 import { saveDevisSettings, saveNumberingSettings, saveTravelFees, saveWindowGridSettings } from "@/lib/dashboard/pricing-settings";
+import { saveChecklistSettings, saveOfferedServices, saveSiteSettings } from "@/lib/dashboard/site-settings";
 import { saveUser } from "@/lib/dashboard/users";
 import { createGeoplateformeGeocoder } from "@/lib/geo";
 
@@ -143,6 +144,39 @@ export async function saveTravelFeesAction(_prev: ActionState, form: FormData): 
   const user = await requirePermission("settings:edit");
   return runAction("reglages.deplacement", async () => {
     const result = await saveTravelFees(getDb(), user, form);
+    if (result.ok) revalidatePath("/reglages");
+    return result;
+  });
+}
+
+export async function saveOfferedServicesAction(_prev: ActionState, form: FormData): Promise<ActionResult> {
+  const user = await requirePermission("settings:edit");
+  return runAction("reglages.prestations", async () => {
+    const result = await saveOfferedServices(getDb(), user, form);
+    if (result.ok) {
+      revalidatePath("/reglages");
+      revalidatePath("/", "layout");
+    }
+    return result;
+  });
+}
+
+export async function saveSiteAction(_prev: ActionState, form: FormData): Promise<ActionResult> {
+  const user = await requirePermission("settings:edit");
+  return runAction("reglages.site", async () => {
+    const result = await saveSiteSettings(getDb(), user, form);
+    if (result.ok) {
+      revalidatePath("/reglages");
+      revalidatePath("/", "layout");
+    }
+    return result;
+  });
+}
+
+export async function saveChecklistAction(_prev: ActionState, form: FormData): Promise<ActionResult> {
+  const user = await requirePermission("settings:edit");
+  return runAction("reglages.checklist", async () => {
+    const result = await saveChecklistSettings(getDb(), user, form);
     if (result.ok) revalidatePath("/reglages");
     return result;
   });

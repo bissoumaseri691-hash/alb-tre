@@ -215,6 +215,11 @@ async function ownerChecks(base: string, seeded: DemoSeedResult, remote: Db) {
     status: 200,
     contains: ["Camille Durand (démo)", "pnpm user:create-owner", "Vous ne pouvez pas désactiver votre propre compte", "Compte actif"],
   });
+  // Site et prestations : prestations proposées, zone du site, check-list des interventions.
+  await check(base, "propriétaire", "/reglages?onglet=site", {
+    status: 200,
+    contains: ["Prestations proposées", "Zone présentée sur le site", "Check-list des interventions", "Secteur Fontainebleau"],
+  });
   // Grille tarifaire (phase 2) : grille d'exemple pour les logements dans la démo, les autres à remplir ;
   // simulateur, conditions de paiement et numérotation des devis (2d).
   await check(base, "propriétaire", "/reglages?onglet=grille", {

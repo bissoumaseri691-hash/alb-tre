@@ -52,6 +52,7 @@ import {
 import { WINDOW_SERVICES } from "@/lib/domain";
 import { loadPricingConfig, loadTravelFees, loadWindowGrid } from "@/lib/pricing";
 import { GridTab } from "./grid-tab";
+import { SiteTab } from "./site-tab";
 
 export const metadata: Metadata = { title: "Réglages" };
 
@@ -120,6 +121,13 @@ export default async function ReglagesPage({ searchParams }: Props) {
       WINDOW_SERVICES.map((service, i) => [service, stored[i] ? { grid: stored[i].grid, minimumCents: stored[i].minimumCents } : null]),
     );
     content = <GridTab offered={collecte.prestationsProposees} grids={grids} devis={devis} numbering={numbering} travelFees={travelFees} config={config} />;
+  } else if (tab === "site") {
+    const [collecte, site, interventions] = await Promise.all([
+      loadSettingsValue(db, "collecte"),
+      loadSettingsValue(db, "site"),
+      loadSettingsValue(db, "interventions"),
+    ]);
+    content = <SiteTab offered={collecte.prestationsProposees} site={site} checklist={interventions.checklist} />;
   } else {
     content = <EmptyState icon={<IconSliders />} title="Bientôt disponible" description={COMING[tab]} />;
   }
