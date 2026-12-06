@@ -58,10 +58,25 @@ export function sanitizeError(err: unknown, depth = 0): Error {
   safe.stack = source?.stack ? scrubText(source.stack) : undefined;
   const digest = (err as { digest?: unknown } | null)?.digest;
   if (typeof digest === "string") (safe as Error & { digest?: string }).digest = digest;
+  // Code technique court (ex. ECONNRESET, CONNECTION_CLOSED, 57P01) : jamais une donnée personnelle.
+  const code = (source as { code?: unknown } | null)?.code;
+  if (typeof code === "string" && /^[A-Za-z0-9_]{1,40}$/.test(code)) (safe as Error & { code?: string }).code = code;
   if (source && source.cause !== undefined && depth < MAX_CAUSE_DEPTH) {
     safe.cause = sanitizeError(source.cause, depth + 1);
   }
   return safe;
+}
+
+/** « Nom: message » de chaque cause (déjà masquée par `sanitizeError`), de la plus proche à la plus lointaine. */
+function causeChain(err: Error): string[] {
+  const out: string[] = [];
+  let current: unknown = err.cause;
+  while (current instanceof Error && out.length < MAX_CAUSE_DEPTH) {
+    const code = (current as Error & { code?: unknown }).code;
+    out.push(`${current.name}: ${current.message}${typeof code === "string" ? ` (${code})` : ""}`);
+    current = current.cause;
+  }
+  return out;
 }
 
 /**
@@ -87,8 +102,11 @@ export function createErrorReporter(deps: { sink: ErrorSink | null; logger: Erro
 
     try {
       const digest = (safeError as Error & { digest?: string }).digest;
+      const causes = causeChain(safeError);
       deps.logger.error(`[erreur] ${safeError.name}: ${safeError.message}`, {
         ...(digest ? { digest } : {}),
+        // Sans Sentry, la vraie raison (ex. connexion à la base coupée, sous « Failed query ») n'apparaît que là.
+        ...(causes.length > 0 ? { causes } : {}),
         ...(Object.keys(safeContext).length > 0 ? { contexte: safeContext } : {}),
         ...(safeError.stack ? { pile: safeError.stack } : {}),
       });

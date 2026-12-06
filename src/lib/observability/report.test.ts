@@ -99,6 +99,23 @@ describe("createErrorReporter", () => {
     expect(f.captured[0].context.extra).toEqual(details.contexte);
   });
 
+  it("écrit la chaîne de causes masquée et le code technique dans la ligne de journal", () => {
+    const f = fakes(false);
+    const driver = Object.assign(new Error("write CONNECTION_CLOSED db.example:6543"), { code: "CONNECTION_CLOSED" });
+    const query = new Error("Failed query: select 1", { cause: driver });
+    createErrorReporter({ sink: f.sink, logger: f.logger })(query);
+    const details = f.logged[0]?.[1] as Record<string, unknown>;
+    expect(details.causes).toEqual(["Error: write CONNECTION_CLOSED db.example:6543 (CONNECTION_CLOSED)"]);
+
+    const g = fakes(false);
+    createErrorReporter({ sink: g.sink, logger: g.logger })(new Error("sans cause", { cause: new Error("a@b.fr injoignable") }));
+    expect(JSON.stringify(g.logged)).not.toContain("a@b.fr");
+
+    const h = fakes(false);
+    createErrorReporter({ sink: h.sink, logger: h.logger })(new Error("seule"));
+    expect(h.logged[0]?.[1]).not.toHaveProperty("causes");
+  });
+
   it("n'envoie rien à Sentry sans DSN (SDK inactif) mais journalise", () => {
     const f = fakes(false);
     createErrorReporter({ sink: f.sink, logger: f.logger })(new Error("boom"));
