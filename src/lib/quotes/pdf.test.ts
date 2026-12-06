@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { quoteConditions } from "./pdf";
+import { addressLines, quoteConditions, quoteLegalLines } from "./pdf";
 
 const base = {
   validiteJours: 30,
@@ -25,5 +25,40 @@ describe("quoteConditions", () => {
 
   it("conditions de paiement vides : « [à compléter] » bien visible", () => {
     expect(quoteConditions({ ...base, conditionsPaiement: "  " })[1]).toBe("Conditions de paiement : [à compléter]");
+  });
+});
+
+describe("quoteLegalLines (pied de page)", () => {
+  const societe = {
+    nom: "Albâtre",
+    raisonSociale: "Seri BISSOUMA EI",
+    formeJuridique: "Entrepreneur individuel (micro-entreprise)",
+    siret: "918 771 320 00036",
+    rcs: "Inscrit au Registre national des entreprises (RNE), SIREN 918 771 320",
+    siteWeb: "https://alb-tre-nniinn.vercel.app/",
+  };
+
+  it("identité complète : raison sociale, forme, SIRET, immatriculation, site sans https", () => {
+    expect(quoteLegalLines(societe)).toEqual([
+      "Seri BISSOUMA EI · Entrepreneur individuel (micro-entreprise) · SIRET 918 771 320 00036",
+      "Inscrit au Registre national des entreprises (RNE), SIREN 918 771 320 · alb-tre-nniinn.vercel.app",
+    ]);
+  });
+
+  it("SIRET vide : « [à compléter] » ; sans raison sociale, le nom commercial", () => {
+    const lines = quoteLegalLines({ ...societe, raisonSociale: " ", siret: "", rcs: "", siteWeb: "" });
+    expect(lines).toEqual(["Albâtre · Entrepreneur individuel (micro-entreprise) · SIRET [à compléter]"]);
+  });
+});
+
+describe("addressLines", () => {
+  it("passe à la ligne avant le code postal", () => {
+    expect(addressLines("41G avenue de Corbeil, 77000 Melun")).toBe("41G avenue de Corbeil\n77000 Melun");
+    expect(addressLines("12 rue des Lilas, bâtiment B, 77000 Melun")).toBe("12 rue des Lilas, bâtiment B\n77000 Melun");
+  });
+
+  it("sans code postal précédé d'une virgule : inchangée", () => {
+    expect(addressLines("77300 Fontainebleau")).toBe("77300 Fontainebleau");
+    expect(addressLines("  ")).toBe("");
   });
 });
