@@ -22,6 +22,16 @@ Documentation officielle vérifiée le 5 décembre 2026 : [envoi de messages](ht
 
 ## 3. Créer les deux modèles (WhatsApp Manager > Modèles de message)
 
+> **Mise en service du 6 décembre 2026 (numéro de test de Meta)** : les modèles ont été créés par l'API (`POST /{waba-id}/message_templates`). Meta a **reclassé en MARKETING** les deux textes ci-dessous (probablement « le plus de chances de décrocher le devis » et la formulation de la relance) ; un message marketing peut être limité par WhatsApp, ce qui ne convient pas à une alerte. Modèles retenus, en **Utilitaire**, et réglés dans Réglages > Notifications :
+>
+> - `nouvelle_demande_recue` : « Nouvelle demande de devis reçue : {{1}}, {{2}} à {{3}}. Ouvrez la fiche pour rappeler le client. »
+> - `demande_en_attente_rappel` : « Demande de devis toujours en attente d’appel : {{1}}, {{2}} à {{3}}, reçue il y a {{4}} minutes. Ouvrez la fiche pour rappeler le client. »
+> - bouton des deux : « Ouvrir la fiche », URL `https://albatre-crm.vercel.app/leads/{{1}}`.
+>
+> Le jour d'un vrai numéro (compte WhatsApp différent), recréer ces deux modèles sur le nouveau compte : les modèles ne passent pas d'un compte à l'autre.
+
+Textes d'origine (reclassés en marketing, conservés pour mémoire) :
+
 Catégorie **Utilitaire**, langue **Français** (`fr`). Les noms doivent être exactement ceux-ci (sinon, les changer dans Réglages > Notifications).
 
 **Modèle `alerte_nouvelle_demande`**
