@@ -1,7 +1,9 @@
 import "server-only";
-import { drizzle } from "drizzle-orm/postgres-js";
-import postgres from "postgres";
+import { attachDatabasePool } from "@vercel/functions";
+import { drizzle } from "drizzle-orm/node-postgres";
+import { Pool } from "pg";
 import { env, requireEnv } from "@/lib/env";
+import { captureError } from "@/lib/observability";
 import { fullSchema } from "./full-schema";
 import type { Db } from "./types";
 
@@ -11,28 +13,38 @@ declare global {
 }
 
 /**
- * Connexion à la base (Supabase Postgres, région UE).
- * Le pooler Supabase en mode transaction n'accepte pas les requêtes préparées : prepare: false.
+ * Connexion à la base (Supabase Postgres, région UE), par le pooler Supabase en mode transaction.
  *
- * Vercel met l'instance en veille entre deux requêtes : une connexion restée ouverte peut être
- * coupée en silence pendant la veille, et la requête suivante attendait alors jusqu'à l'expiration
- * de la fonction (300 s, page qui ne se charge pas ; constaté le 6 décembre 2026). D'où :
- * - `idle_timeout` court : au réveil, le minuteur expiré ferme la connexion inactive avant
- *   qu'elle ne serve ; la requête en ouvre une neuve (le pooler est fait pour ça) ;
- * - `max_lifetime` : aucune connexion ne vit plus de 10 minutes ;
- * - `connect_timeout` : une ouverture qui n'aboutit pas échoue en 10 s au lieu de bloquer.
+ * Pilote `pg` (node-postgres) avec `attachDatabasePool` de Vercel, comme le recommandent Vercel
+ * (« Connection pooling with functions », mis à jour le 23 juillet 2026) et Supabase (« hanging
+ * queries in Vercel serverless functions », 4 novembre 2026). Raison, constatée le 6 décembre 2026
+ * avec `postgres` (postgres.js) : Vercel met l'instance en veille entre deux requêtes ; pendant la
+ * veille les minuteurs ne tournent pas, le pooler coupe la connexion inactive, et au réveil la
+ * requête partait sur une connexion morte → page bloquée jusqu'à l'expiration (300 s), lectures
+ * annulées par le délai de Postgres, automatismes en échec.
+ *
+ * - `attachDatabasePool` : après chaque requête, Vercel garde l'instance éveillée le temps que
+ *   `idleTimeoutMillis` ferme les connexions inactives, AVANT la mise en veille ;
+ * - `connectionTimeoutMillis` : ouvrir une connexion ou en attendre une libre échoue en 10 s ;
+ * - `query_timeout` : délai côté client ; une requête sans réponse échoue en 20 s au lieu de
+ *   bloquer (le pooler en mode transaction refuse `statement_timeout` comme paramètre de connexion) ;
+ * - aucune requête préparée nommée : le mode transaction ne les accepte pas, et drizzle n'en crée
+ *   pas (pas de `.prepare("nom")` dans le code).
  */
 export function getDb(): Db {
   if (!globalThis.__albatreDb) {
-    const client = postgres(requireEnv("DATABASE_URL"), {
-      prepare: false,
+    const pool = new Pool({
+      connectionString: requireEnv("DATABASE_URL"),
       max: env().DATABASE_POOL_MAX ?? 5,
-      fetch_types: env().DATABASE_FETCH_TYPES !== "0",
-      idle_timeout: 5,
-      max_lifetime: 60 * 10,
-      connect_timeout: 10,
+      idleTimeoutMillis: 5_000,
+      connectionTimeoutMillis: 10_000,
+      query_timeout: 20_000,
+      keepAlive: true,
     });
-    globalThis.__albatreDb = drizzle(client, { schema: fullSchema }) as unknown as Db;
+    // Erreur sur une connexion inactive (coupée par le pooler) : sans écouteur, le processus s'arrêterait.
+    pool.on("error", (err) => captureError(err, { source: "base", etape: "connexion-inactive" }));
+    attachDatabasePool(pool);
+    globalThis.__albatreDb = drizzle({ client: pool, schema: fullSchema }) as unknown as Db;
   }
   return globalThis.__albatreDb;
 }
