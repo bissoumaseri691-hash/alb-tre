@@ -3,6 +3,8 @@
  * Bibliothèque `pdf-lib` (JavaScript pur, compatible avec les fonctions Vercel), polices standard
  * Helvetica : un caractère hors du jeu WinAnsi est remplacé plutôt que de faire échouer le rendu.
  * Champ obligatoire vide : « [à compléter] » bien visible (comme les mentions légales du site).
+ * L'assurance RC Pro n'est pas obligatoire pour le lavage de vitres : sans assurance renseignée, la
+ * ligne est omise (rien de faux ni de rouge sur le devis du client).
  */
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage, type RGB } from "pdf-lib";
 import { formatEuros, formatPercent } from "@/lib/pricing/money";
@@ -156,6 +158,22 @@ function quantityText(q: number | null): string {
   return Number.isInteger(q) ? String(q) : q.toFixed(2).replace(".", ",");
 }
 
+/**
+ * Lignes du bloc « Conditions ». Paiement vide : « [à compléter] » (le devis ne doit pas partir
+ * ainsi). Assurance vide : ligne omise, la mention n'étant due que si l'assurance est obligatoire.
+ */
+export function quoteConditions(
+  doc: Pick<QuoteDocument, "validiteJours" | "dateValidite" | "conditionsPaiement"> & { societe: Pick<QuoteDocument["societe"], "assuranceRcPro"> },
+): string[] {
+  const paiement = doc.conditionsPaiement?.trim() || TO_COMPLETE;
+  const assurance = doc.societe.assuranceRcPro.trim();
+  return [
+    `Devis valable ${doc.validiteJours} jours, jusqu'au ${frenchDate(doc.dateValidite)}.`,
+    `Conditions de paiement : ${paiement}`,
+    ...(assurance ? [`Assurance responsabilité civile professionnelle : ${assurance}`] : []),
+  ];
+}
+
 /** PDF du devis (octets). Mêmes données → même document. */
 export async function renderQuotePdf(doc: QuoteDocument): Promise<Uint8Array> {
   const pdf = await PDFDocument.create();
@@ -280,12 +298,7 @@ export async function renderQuotePdf(doc: QuoteDocument): Promise<Uint8Array> {
   w.ensure(110);
   w.text("Conditions", MARGIN, { size: 10.5, bold: true, color: INK });
   w.y -= 15;
-  const conditions = [
-    `Devis valable ${doc.validiteJours} jours, jusqu'au ${frenchDate(doc.dateValidite)}.`,
-    `Conditions de paiement : ${orTodo(doc.conditionsPaiement)}`,
-    `Assurance responsabilité civile professionnelle : ${orTodo(s.assuranceRcPro)}`,
-  ];
-  for (const c of conditions) {
+  for (const c of quoteConditions(doc)) {
     for (const line of wrapText(fonts.regular, c, 9, RIGHT - MARGIN)) {
       w.ensure(13);
       w.text(line, MARGIN, { size: 9, color: line.includes(TO_COMPLETE) ? DANGER : SLATE });
