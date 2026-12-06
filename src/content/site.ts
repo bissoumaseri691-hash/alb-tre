@@ -166,6 +166,30 @@ export const COMMITMENTS: ReadonlyArray<{ title: string; text: string }> = [
   { title: "Particuliers et pros", text: "Logements, commerces, bureaux et copropriétés." },
 ];
 
+/**
+ * Formules d'abonnement de l'accueil (textes à relire par le dirigeant). Les remises ne sont pas
+ * ici : elles sont lues dans la grille tarifaire des vitres (voir `src/lib/site/formulas.ts`).
+ */
+export const FORMULAS_COPY = {
+  eyebrow: "Formules",
+  title: "Des vitres nettes toute l'année, pour moins cher",
+  intro:
+    "Choisissez un passage régulier : la remise s'applique à chaque nettoyage, et nous regroupons les passages par secteur pour venir au bon moment.",
+  note: "Remise calculée sur le devis de chaque passage. Le minimum d'intervention s'applique toujours.",
+  /** Affiché seulement si le crédit d'impôt est activé (Réglages > Devis, avec le numéro de déclaration). */
+  taxCredit:
+    "Particuliers : 50 % de crédit d'impôt sur chaque passage (services à la personne), dans la limite des plafonds en vigueur.",
+  cta: "Demander mon devis",
+  highlight: "Conseillée",
+  items: {
+    semestriel: { name: "Deux saisons", rhythm: "2 passages par an", text: "Au printemps et à l'automne, pour retrouver des vitres nettes deux fois par an." },
+    trimestriel: { name: "Quatre saisons", rhythm: "1 passage tous les 3 mois", text: "Le bon rythme pour une maison : les vitres n'ont jamais le temps de s'encrasser." },
+    mensuel: { name: "Chaque mois", rhythm: "1 passage par mois", text: "Pour les commerces et ceux qui veulent des vitres toujours impeccables." },
+  },
+  /** Formule mise en avant (bordure et étiquette). */
+  highlighted: "trimestriel",
+} as const;
+
 export type FaqItem = { question: string; answer: string; theme?: SiteTheme };
 
 /** Questions fréquentes de l'accueil (réponses à valider par le dirigeant). Sans `theme` : toujours affichée. */

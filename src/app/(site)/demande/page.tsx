@@ -7,6 +7,7 @@ import { serviceOptionsFor } from "@/lib/forms/shared";
 import { isServiceKey, isWindowPlace, offeredWindowPlaces, windowPlacesForService, type WindowPlace } from "@/lib/domain";
 import { mainCitiesLabel, serializeJsonLd } from "@/lib/site/identity";
 import { prepareDemandeForm, preselectedService } from "@/lib/site/form";
+import { preselectedFrequency } from "@/lib/site/formulas";
 import { loadSiteContext } from "@/lib/site/load";
 import { DemandeForm } from "./demande-form";
 
@@ -101,6 +102,7 @@ export default async function DemandePage({ searchParams }: Props) {
               mode="vitres"
               title="Décrivez vos vitres"
               defaultPlace={preselectedPlace(params)}
+              defaultFrequency={preselectedFrequency(params.frequence)}
             />
           ) : (
             <div id="devis" className="site-form-card scroll-mt-24">

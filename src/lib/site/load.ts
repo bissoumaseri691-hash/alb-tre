@@ -5,9 +5,11 @@ import { getDb } from "@/db";
 import { env } from "@/lib/env";
 import { getActiveServiceArea } from "@/lib/geo";
 import { captureError } from "@/lib/observability";
+import { loadWindowGrid } from "@/lib/pricing/store";
 import { getSetting, SETTINGS_DEFAULTS, type SettingValue } from "@/lib/settings";
 import type { ServiceKey } from "@/lib/domain";
 import { validPixelId } from "./consent";
+import { siteFormulas, type SiteFormula } from "./formulas";
 import { buildSiteIdentity, type SiteIdentity, type SiteZone } from "./identity";
 
 export type SiteContext = {
@@ -90,4 +92,30 @@ export const loadSiteContext = cache(async (): Promise<SiteContext> => {
   ]);
   const identity = buildSiteIdentity(societe, zone, site);
   return { identity, offered, siteUrl: siteUrl(), indexable: isIndexableEnvironment() && !identity.placeholderName, site, pixelId };
+});
+
+export type SiteOffers = {
+  /** Formules d'abonnement, d'après les remises de la grille des vitres (particuliers). */
+  formulas: SiteFormula[];
+  /** Crédit d'impôt « services à la personne » activé avec son numéro (Réglages > Devis). */
+  taxCredit: boolean;
+};
+
+/**
+ * Offres affichées sur le site : formules (grille tarifaire des vitres) et crédit d'impôt
+ * (réglage `devis`). Base indisponible ou grille absente : rien n'est affiché, erreur signalée.
+ */
+export const loadSiteOffers = cache(async (): Promise<SiteOffers> => {
+  await connection();
+  try {
+    const db = getDb();
+    const [grid, devis] = await Promise.all([loadWindowGrid(db, "vitres"), getSetting(db, "devis")]);
+    return {
+      formulas: siteFormulas(grid?.grid.frequenceRemiseBp),
+      taxCredit: devis.sapActif && devis.sapNumeroDeclaration.trim().length > 0,
+    };
+  } catch (err) {
+    captureError(err, { source: "site", etape: "lecture-offres" });
+    return { formulas: [], taxCredit: false };
+  }
 });

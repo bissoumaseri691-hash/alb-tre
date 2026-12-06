@@ -36,6 +36,7 @@ import {
   WINDOW_SIDES,
   WINDOW_SIDES_LABELS,
   isWindowPlace,
+  type WindowFrequency,
   type WindowItem,
   type WindowPlace,
 } from "@/lib/domain";
@@ -99,6 +100,8 @@ export type WindowQuoteFormProps = {
   /** Lieux proposés (prestations de vitres proposées, réglage `collecte.prestationsProposees`). */
   places: readonly WindowPlace[];
   defaultPlace?: WindowPlace;
+  /** Rythme présélectionné (bouton d'une formule : `?frequence=…`). */
+  defaultFrequency?: WindowFrequency;
   /** Préremplissage du lieu de l'intervention (page d'une commune). */
   defaultPostcode?: string;
   defaultCity?: string;
@@ -109,6 +112,7 @@ export function WindowQuoteForm({
   initialState,
   places,
   defaultPlace,
+  defaultFrequency,
   defaultPostcode,
   defaultCity,
   submitLabel = "Recevoir mon devis gratuit",
@@ -396,7 +400,7 @@ export function WindowQuoteForm({
           name="windowFrequency"
           legend="Vous souhaitez un passage"
           options={WINDOW_FREQUENCIES.map((v) => ({ value: v, label: WINDOW_FREQUENCY_LABELS[v] }))}
-          defaultValue={values.windowFrequency}
+          defaultValue={values.windowFrequency ?? defaultFrequency}
           error={errors.windowFrequency}
         />
 

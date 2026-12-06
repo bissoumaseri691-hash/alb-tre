@@ -4,7 +4,7 @@
  * (configuration incomplète), le téléphone est proposé à la place.
  */
 import { siteTheme } from "@/content/site";
-import { offeredWindowPlaces, type WindowPlace } from "@/lib/domain";
+import { offeredWindowPlaces, type WindowFrequency, type WindowPlace } from "@/lib/domain";
 import { serviceOptionsFor, type DemandeFormState } from "@/lib/forms/shared";
 import type { SiteIdentity } from "@/lib/site/identity";
 import { QuickDemandeForm } from "./quick-demande-form";
@@ -17,6 +17,7 @@ export function QuoteCard({
   title = "Votre devis gratuit",
   subtitle = "3 étapes courtes, sans engagement.",
   defaultPlace,
+  defaultFrequency,
   defaultService,
   defaultPostcode,
   defaultCity,
@@ -28,6 +29,8 @@ export function QuoteCard({
   title?: string;
   subtitle?: string;
   defaultPlace?: WindowPlace;
+  /** Formulaire vitres seulement : rythme présélectionné (bouton d'une formule). */
+  defaultFrequency?: WindowFrequency;
   /** Formulaire court seulement : prestation présélectionnée. */
   defaultService?: string;
   defaultPostcode?: string;
@@ -63,10 +66,11 @@ export function QuoteCard({
         </p>
       ) : windowsOnly ? (
         <WindowQuoteForm
-          key={defaultPlace ?? "aucun"}
+          key={`${defaultPlace ?? "aucun"}-${defaultFrequency ?? "aucune"}`}
           initialState={form}
           places={places}
           defaultPlace={defaultPlace && places.includes(defaultPlace) ? defaultPlace : undefined}
+          defaultFrequency={defaultFrequency}
           defaultPostcode={defaultPostcode}
           defaultCity={defaultCity}
         />

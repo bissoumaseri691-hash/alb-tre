@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { LogoMark } from "@/components/site/logo";
 import { QuoteCard } from "@/components/site/quote-card";
+import { FormulasSection } from "@/components/site/formulas-section";
 import { CallToAction, Check, FaqSection } from "@/components/site/sections";
 import { CARD_SIZES_HALF, CARD_SIZES_THIRD, PhotoFrame } from "@/components/site/site-photo";
 import { photosForCards } from "@/content/photos";
@@ -11,7 +12,8 @@ import { isWindowPlace, isServiceKey, windowPlacesForService, type WindowPlace }
 import { ZONE_PATH, communePath, sectorsWithPages } from "@/lib/site/communes";
 import { faqJsonLd, localBusinessJsonLd, mainCitiesLabel, serializeJsonLd, type SiteIdentity } from "@/lib/site/identity";
 import { prepareDemandeForm, preselectedService } from "@/lib/site/form";
-import { loadSiteContext } from "@/lib/site/load";
+import { preselectedFrequency } from "@/lib/site/formulas";
+import { loadSiteContext, loadSiteOffers } from "@/lib/site/load";
 
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
@@ -53,6 +55,8 @@ export default async function HomePage({ searchParams }: Props) {
   const service = preselectedService(params.service);
   const theme = siteTheme(offered);
   const copy = THEME_COPY[theme];
+  // Formules d'abonnement : seulement pour une société de vitres (remises de la grille des vitres).
+  const offers = theme === "vitres" ? await loadSiteOffers() : { formulas: [], taxCredit: false };
   const groups = visibleGroups(offered);
   const groupPhotos = photosForCards(groups.map((g) => g.services[0].key));
   const sectors = sectorsWithPages(site);
@@ -105,7 +109,7 @@ export default async function HomePage({ searchParams }: Props) {
             ) : null}
           </div>
 
-          <QuoteCard form={form} identity={identity} offered={offered} defaultPlace={preselectedPlace(params)} defaultService={service} />
+          <QuoteCard form={form} identity={identity} offered={offered} defaultPlace={preselectedPlace(params)} defaultFrequency={preselectedFrequency(params.frequence)} defaultService={service} />
         </div>
       </section>
 
@@ -155,6 +159,8 @@ export default async function HomePage({ searchParams }: Props) {
           </div>
         </div>
       </section>
+
+      <FormulasSection formulas={offers.formulas} taxCredit={offers.taxCredit} />
 
       <section id="fonctionnement" className="site-section site-band scroll-mt-20" aria-labelledby="titre-fonctionnement">
         <div className="site-container">
