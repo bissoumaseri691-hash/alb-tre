@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 type PageProps = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
 export default async function DemandeMerciPage({ searchParams }: PageProps) {
-  const [{ identity }, params] = await Promise.all([loadSiteContext(), searchParams]);
+  const [{ identity, autoReply }, params] = await Promise.all([loadSiteContext(), searchParams]);
   const photosSkipped = params.photos === "0";
 
   return (
@@ -21,8 +21,9 @@ export default async function DemandeMerciPage({ searchParams }: PageProps) {
           <h1 className="site-h2">Merci, votre demande est bien enregistrée.</h1>
           <span className="site-vein" aria-hidden="true" />
           <p className="text-lg leading-relaxed text-[#3C4956]">
-            Vous allez recevoir un message de l&apos;assistant automatique de {identity.name}, par SMS ou par email. S&apos;il
-            manque une information pour préparer votre devis, il vous enverra un lien pour la compléter.
+            {autoReply
+              ? `Vous allez recevoir un message de l'assistant automatique de ${identity.name}, par SMS ou par email. S'il manque une information pour préparer votre devis, il vous enverra un lien pour la compléter.`
+              : "Un membre de l'équipe vous rappelle rapidement pour confirmer votre demande et préciser, si besoin, les informations manquantes."}
           </p>
         </div>
         {photosSkipped ? (
@@ -31,7 +32,7 @@ export default async function DemandeMerciPage({ searchParams }: PageProps) {
             transmettre lorsque nous vous recontacterons.
           </p>
         ) : null}
-        <p className="text-[#3C4956]">Un membre de l&apos;équipe prend ensuite le relais pour établir votre devis.</p>
+        {autoReply ? <p className="text-[#3C4956]">Un membre de l&apos;équipe prend ensuite le relais pour établir votre devis.</p> : null}
         <div className="flex flex-wrap gap-3">
           <Link href="/" className="site-btn site-btn-primary">
             Retour à l&apos;accueil

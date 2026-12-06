@@ -144,21 +144,34 @@ export const THEME_COPY: Record<SiteTheme, ThemeCopy> = {
   },
 };
 
-/** Étapes réelles du circuit (assistant automatique, puis une personne de l'équipe). */
-export const HOW_IT_WORKS: ReadonlyArray<{ title: string; text: string }> = [
-  {
-    title: "Vous décrivez votre besoin",
-    text: "Deux minutes suffisent : la prestation, votre code postal et un moyen de vous joindre. Des photos aident, mais ne sont pas obligatoires.",
-  },
-  {
-    title: "Nous revenons vers vous",
-    text: "Notre assistant automatique confirme la réception et vous demande, si besoin, les quelques informations manquantes. Un membre de l'équipe prend ensuite le relais.",
-  },
-  {
-    title: "Devis, puis intervention",
-    text: "Vous recevez un devis clair avant toute intervention. Le jour venu, nous faisons le point avec vous à la fin.",
-  },
-];
+export type HowItWorksStep = { title: string; text: string };
+
+/**
+ * Étapes réelles du circuit. `autoReply` (voir `src/lib/site/auto-reply.ts`) : un message
+ * automatique part vraiment ; sinon (pas d'email ni de SMS branché, ou simulation), on annonce
+ * un rappel par l'équipe : le site ne promet jamais un message qui ne part pas.
+ */
+export function howItWorks(autoReply: boolean): HowItWorksStep[] {
+  return [
+    {
+      title: "Vous décrivez votre besoin",
+      text: "Deux minutes suffisent : la prestation, votre code postal et un moyen de vous joindre. Des photos aident, mais ne sont pas obligatoires.",
+    },
+    autoReply
+      ? {
+          title: "Nous revenons vers vous",
+          text: "Notre assistant automatique confirme la réception et vous demande, si besoin, les quelques informations manquantes. Un membre de l'équipe prend ensuite le relais.",
+        }
+      : {
+          title: "Nous vous rappelons",
+          text: "Un membre de l'équipe vous rappelle rapidement pour confirmer votre demande et préciser, si besoin, les quelques informations manquantes.",
+        },
+    {
+      title: "Devis, puis intervention",
+      text: "Vous recevez un devis clair avant toute intervention. Le jour venu, nous faisons le point avec vous à la fin.",
+    },
+  ];
+}
 
 export const COMMITMENTS: ReadonlyArray<{ title: string; text: string }> = [
   { title: "Devis gratuit", text: "Sans engagement, établi à partir de votre besoin réel." },

@@ -8,6 +8,7 @@ import { captureError } from "@/lib/observability";
 import { loadWindowGrid } from "@/lib/pricing/store";
 import { getSetting, SETTINGS_DEFAULTS, type SettingValue } from "@/lib/settings";
 import type { ServiceKey } from "@/lib/domain";
+import { clientAutoReplyActive } from "./auto-reply";
 import { validPixelId } from "./consent";
 import { siteFormulas, type SiteFormula } from "./formulas";
 import { buildSiteIdentity, type SiteIdentity, type SiteZone } from "./identity";
@@ -24,6 +25,8 @@ export type SiteContext = {
   site: SettingValue<"site">;
   /** Pixel Meta (Réglages > Publicité) ; null : aucun traceur, aucun bandeau. */
   pixelId: string | null;
+  /** Un message automatique part-il vraiment après une demande ? Sinon le site annonce un rappel. */
+  autoReply: boolean;
 };
 
 /** Adresse publique du site, sans barre finale. */
@@ -53,9 +56,9 @@ export const loadSiteContext = cache(async (): Promise<SiteContext> => {
     captureError(err, { source: "site", etape: "connexion-base" });
     const site = structuredClone(SETTINGS_DEFAULTS.site);
     const identity = buildSiteIdentity(structuredClone(SETTINGS_DEFAULTS.societe), null, site);
-    return { identity, offered: [...SETTINGS_DEFAULTS.collecte.prestationsProposees], siteUrl: siteUrl(), indexable: false, site, pixelId: null };
+    return { identity, offered: [...SETTINGS_DEFAULTS.collecte.prestationsProposees], siteUrl: siteUrl(), indexable: false, site, pixelId: null, autoReply: false };
   }
-  const [societe, zone, offered, site, pixelId] = await Promise.all([
+  const [societe, zone, offered, site, pixelId, autoReply] = await Promise.all([
     getSetting(db, "societe").catch((err: unknown) => {
       captureError(err, { source: "site", etape: "lecture-societe" });
       return structuredClone(SETTINGS_DEFAULTS.societe);
@@ -89,9 +92,19 @@ export const loadSiteContext = cache(async (): Promise<SiteContext> => {
         captureError(err, { source: "site", etape: "lecture-pixel" });
         return null;
       }),
+    getSetting(db, "agents")
+      .then((agents) => {
+        const e = env();
+        return clientAutoReplyActive(agents, { resendApiKey: e.RESEND_API_KEY, emailFrom: e.EMAIL_FROM, brevoApiKey: e.BREVO_API_KEY, smsSender: e.SMS_SENDER });
+      })
+      .catch((err: unknown) => {
+        // Dans le doute, ne rien promettre : le site annonce un rappel.
+        captureError(err, { source: "site", etape: "lecture-envois" });
+        return false;
+      }),
   ]);
   const identity = buildSiteIdentity(societe, zone, site);
-  return { identity, offered, siteUrl: siteUrl(), indexable: isIndexableEnvironment() && !identity.placeholderName, site, pixelId };
+  return { identity, offered, siteUrl: siteUrl(), indexable: isIndexableEnvironment() && !identity.placeholderName, site, pixelId, autoReply };
 });
 
 export type SiteOffers = {

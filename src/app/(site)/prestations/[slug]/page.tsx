@@ -6,7 +6,7 @@ import { Breadcrumbs, CallToAction, CheckList, FaqSection, breadcrumbJsonLd, typ
 import { FEATURE_SIZES, PhotoFrame } from "@/components/site/site-photo";
 import { photoForService } from "@/content/photos";
 import { offeredServicePages, servicePageBySlug, type ServicePage } from "@/content/services";
-import { HOW_IT_WORKS } from "@/content/site";
+import { howItWorks } from "@/content/site";
 import { ZONE_PATH, communePath, publishedCommunes } from "@/lib/site/communes";
 import { businessEntityJsonLd, faqJsonLd, mainCitiesLabel, serializeJsonLd } from "@/lib/site/identity";
 import { prepareDemandeForm } from "@/lib/site/form";
@@ -44,7 +44,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function ServicePageView({ params }: Props) {
   const data = await loadPage((await params).slug);
   if (!data) notFound();
-  const { page, identity, siteUrl, offered, site } = data;
+  const { page, identity, siteUrl, offered, site, autoReply } = data;
   const form = await prepareDemandeForm("site-prestation");
   const communes = publishedCommunes(site);
   const others = offeredServicePages(offered).filter((p) => p.slug !== page.slug);
@@ -129,7 +129,7 @@ export default async function ServicePageView({ params }: Props) {
                 Comment ça se passe
               </h2>
               <ol className="mt-8 space-y-7">
-                {HOW_IT_WORKS.map((step, i) => (
+                {howItWorks(autoReply).map((step, i) => (
                   <li key={step.title} className="grid grid-cols-[3rem_1fr] gap-x-5">
                     <span className="site-step self-start pt-1" aria-hidden="true">
                       {String(i + 1).padStart(2, "0")}
@@ -149,7 +149,7 @@ export default async function ServicePageView({ params }: Props) {
               Comment ça se passe
             </h2>
             <ol className="mt-10 grid gap-8 md:grid-cols-3">
-              {HOW_IT_WORKS.map((step, i) => (
+              {howItWorks(autoReply).map((step, i) => (
                 <li key={step.title} className="space-y-3">
                   <span className="site-step" aria-hidden="true">
                     {String(i + 1).padStart(2, "0")}

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { QuoteCard } from "@/components/site/quote-card";
 import { Breadcrumbs, CheckList, breadcrumbJsonLd, type Crumb } from "@/components/site/sections";
-import { HOW_IT_WORKS, siteTheme } from "@/content/site";
+import { howItWorks, siteTheme } from "@/content/site";
 import { earliestDesiredDate } from "@/lib/forms";
 import { serviceOptionsFor } from "@/lib/forms/shared";
 import { isServiceKey, isWindowPlace, offeredWindowPlaces, windowPlacesForService, type WindowPlace } from "@/lib/domain";
@@ -56,7 +56,7 @@ function preselectedPlace(params: Record<string, string | string[] | undefined>)
 }
 
 export default async function DemandePage({ searchParams }: Props) {
-  const [{ identity, siteUrl, offered }, params] = await Promise.all([loadSiteContext(), searchParams]);
+  const [{ identity, siteUrl, offered, autoReply }, params] = await Promise.all([loadSiteContext(), searchParams]);
   const form = await prepareDemandeForm("formulaire-demande");
   const vitres = windowsOnly(offered);
 
@@ -76,7 +76,7 @@ export default async function DemandePage({ searchParams }: Props) {
             </p>
             <CheckList items={["Gratuit et sans engagement", "Aucun prix au hasard : un devis préparé à partir de vos réponses", "Vos données ne servent qu'à traiter votre demande"]} />
             <ol className="space-y-4 border-t border-[#DDD5C6] pt-6">
-              {HOW_IT_WORKS.map((step, i) => (
+              {howItWorks(autoReply).map((step, i) => (
                 <li key={step.title} className="flex gap-4">
                   <span className="font-display text-sm font-semibold text-[#1C2B3A]" aria-hidden="true">
                     {String(i + 1).padStart(2, "0")}
@@ -89,8 +89,9 @@ export default async function DemandePage({ searchParams }: Props) {
               ))}
             </ol>
             <p className="text-sm text-[#5B6670]">
-              Vous recevrez d&apos;abord un message de l&apos;assistant automatique de {identity.name}, puis un membre de
-              l&apos;équipe prendra le relais.
+              {autoReply
+                ? `Vous recevrez d'abord un message de l'assistant automatique de ${identity.name}, puis un membre de l'équipe prendra le relais.`
+                : "Un membre de l'équipe vous rappelle rapidement pour préparer votre devis."}
             </p>
           </div>
 

@@ -6,7 +6,7 @@ import { FormulasSection } from "@/components/site/formulas-section";
 import { CallToAction, Check, FaqSection } from "@/components/site/sections";
 import { CARD_SIZES_HALF, CARD_SIZES_THIRD, PhotoFrame } from "@/components/site/site-photo";
 import { photosForCards } from "@/content/photos";
-import { COMMITMENTS, HOW_IT_WORKS, THEME_COPY, faqFor, siteTheme, visibleGroups, type SiteTheme } from "@/content/site";
+import { COMMITMENTS, THEME_COPY, howItWorks, faqFor, siteTheme, visibleGroups, type SiteTheme } from "@/content/site";
 import { servicePageFor } from "@/content/services";
 import { isWindowPlace, isServiceKey, windowPlacesForService, type WindowPlace } from "@/lib/domain";
 import { ZONE_PATH, communePath, sectorsWithPages } from "@/lib/site/communes";
@@ -50,7 +50,7 @@ function preselectedPlace(params: Record<string, string | string[] | undefined>)
 }
 
 export default async function HomePage({ searchParams }: Props) {
-  const [{ identity, siteUrl, offered, site }, params] = await Promise.all([loadSiteContext(), searchParams]);
+  const [{ identity, siteUrl, offered, site, autoReply }, params] = await Promise.all([loadSiteContext(), searchParams]);
   const form = await prepareDemandeForm("site-accueil");
   const service = preselectedService(params.service);
   const theme = siteTheme(offered);
@@ -171,7 +171,7 @@ export default async function HomePage({ searchParams }: Props) {
             </h2>
           </div>
           <ol className="mt-12 grid gap-8 md:grid-cols-3">
-            {HOW_IT_WORKS.map((step, i) => (
+            {howItWorks(autoReply).map((step, i) => (
               <li key={step.title} className="space-y-3">
                 <span className="site-step" aria-hidden="true">
                   {String(i + 1).padStart(2, "0")}
