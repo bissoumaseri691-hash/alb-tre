@@ -19,7 +19,7 @@ const GRID_COLUMNS: Record<number, string> = {
   4: "lg:grid-cols-4",
 };
 
-export function VideoShowcase({ videos, credit }: { videos: readonly SiteVideo[]; credit: string }) {
+export function VideoShowcase({ videos }: { videos: readonly SiteVideo[] }) {
   if (videos.length === 0) return null;
   return (
     <section id="videos" className="site-dark site-section scroll-mt-20" aria-labelledby="titre-videos">
@@ -46,8 +46,7 @@ export function VideoShowcase({ videos, credit }: { videos: readonly SiteVideo[]
             Faites défiler pour voir les {videos.length} gestes →
           </p>
         ) : null}
-        <div className="mt-10 flex flex-col items-start gap-5 sm:flex-row sm:items-center sm:justify-between">
-          <p className="max-w-xl text-xs text-[#AEB7C0]">{credit}</p>
+        <div className="mt-10">
           <a href="#devis" className="site-btn site-btn-light">
             Demander mon devis
           </a>

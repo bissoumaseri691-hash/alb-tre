@@ -2,8 +2,9 @@
  * Vidéos de l'accueil : le lavage de vitres geste par geste (section « En vidéo »).
  *
  * Clips tournés par d'autres laveurs de vitres, utilisés avec leur autorisation (déclaration du
- * dirigeant, 7 décembre 2026) : le site les présente comme des vidéos d'illustration, jamais
- * comme les chantiers de la société (pratique commerciale trompeuse sinon).
+ * dirigeant, 7 décembre 2026). Sans mention de source sur la page (choix du dirigeant) : les
+ * textes décrivent le geste et ne les présentent jamais comme les chantiers ou l'équipe de la
+ * société. Aucun signe d'un autre pays (drapeau…) ni visage reconnaissable dans les extraits.
  *
  * Fichiers dans `public/videos/` : verticaux (9:16), courts (7 à 8 s, lus en boucle), SANS PISTE
  * AUDIO (le son d'origine est retiré, pas seulement coupé à la lecture), H.264 360 x 640 sans
@@ -35,11 +36,11 @@ export const SITE_VIDEOS: readonly SiteVideo[] = [
     alt: "Derrière une baie vitrée, un laveur passe un mouilleur vert en grands cercles, la mousse blanche couvre le verre",
   },
   {
-    src: "/videos/vitres-racler.mp4",
-    poster: "/videos/vitres-racler.jpg",
+    src: "/videos/vitres-raclette.mp4",
+    poster: "/videos/vitres-raclette.jpg",
     title: "On racle",
     caption: "Une passe de raclette, bande par bande : la mousse part, le verre reste net.",
-    alt: "Gros plan d'un laveur qui tire une raclette sur une grande vitre couverte de mousse, le ciel bleu apparaît derrière",
+    alt: "Gros plan d'une main qui tire une raclette à travers la mousse d'une grande baie vitrée",
   },
   {
     src: "/videos/vitres-perche.mp4",
@@ -56,6 +57,3 @@ export const SITE_VIDEOS: readonly SiteVideo[] = [
     alt: "En contre-jour, un laveur accroupi reprend à la raclette le bas d'une grande baie vitrée donnant sur une piscine",
   },
 ];
-
-/** Mention affichée sous les vidéos. */
-export const VIDEO_CREDIT = "Vidéos d'illustration, tournées par des laveurs de vitres qui nous ont autorisés à les utiliser.";

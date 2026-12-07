@@ -1,7 +1,7 @@
 import { existsSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { SITE_VIDEOS, VIDEO_CREDIT } from "./videos";
+import { SITE_VIDEOS } from "./videos";
 
 const PUBLIC_DIR = join(process.cwd(), "public");
 /** Poids maximal d'un clip : la page reste légère sur mobile (chargement à l'écran seulement). */
@@ -32,10 +32,13 @@ describe("vidéos de l'accueil", () => {
     }
   });
 
-  it("au plus 4 vidéos, et la mention d'illustration est affichée", () => {
+  it("au plus 4 vidéos, jamais présentées comme les chantiers ou l'équipe de la société", () => {
     expect(SITE_VIDEOS.length).toBeLessThanOrEqual(4);
-    // Clips d'autres laveurs : jamais présentés comme les chantiers de la société.
-    expect(VIDEO_CREDIT).toMatch(/illustration/i);
-    expect(VIDEO_CREDIT).toMatch(/autoris/i);
+    // Clips d'autres laveurs (autorisés) : aucun texte ne les attribue à la société.
+    for (const video of SITE_VIDEOS) {
+      for (const text of [video.title, video.caption, video.alt]) {
+        expect(text).not.toMatch(/\b(nos|notre)\s+(chantiers?|équipes?|laveurs?|clients?|réalisations?)\b/i);
+      }
+    }
   });
 });
