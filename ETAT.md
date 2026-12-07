@@ -1,6 +1,6 @@
 # État du projet
 
-Dernière mise à jour : 8 décembre 2026, 0 h 15.
+Dernière mise à jour : 8 décembre 2026, 0 h 30.
 
 Ce fichier dit où en est le projet et comment le reprendre. Il doit rester **court** (moins de 150 lignes) : une conversation neuve le lit en entier. Le cahier des charges est `SPEC.md`, les règles de code `CLAUDE.md`. Tout le détail d'avant (décisions, essais, identifiants, incidents) est dans `docs/historique.md` : ne pas le lire en entier, chercher la section utile (`grep -n "^## " docs/historique.md`).
 
@@ -30,6 +30,7 @@ Ce fichier dit où en est le projet et comment le reprendre. Il doit rester **co
 - **Message WhatsApp automatique au client : en attente (décision du 7 décembre)**. Le 07 50 88 45 91 est le WhatsApp du dirigeant (il reçoit les alertes) : Meta refuse un numéro à la fois dans l'application et dans l'API. Choix du dirigeant : **un 2e numéro dédié** à l'envoi (à fournir). Rien n'est codé : canal `whatsapp` de `lib/messaging`, consentement, modèle Meta, et réception des réponses des clients (webhook) à prévoir.
 - **Changer les codes collés dans la conversation** : clé secrète de l'app Meta, jetons de `albatre-crm`, clé Resend « Full access » (à supprimer dans Resend : la production utilise sa propre clé `vercel-production-envoi`), clé SMTP Brevo. Marche à suivre : `docs/historique.md`, « Reprendre ici », point 4.
 - **Crédit d'impôt** : déclaration « services à la personne » (NOVA), puis Réglages > Devis. La section du site et la mention des devis apparaissent alors seules. Règle des 30 % d'activité hors particuliers à confirmer auprès de la DDETS.
+- **Adresse du siège (domicile)** : les mentions légales n'affichent que « 77000 Melun », ce qui n'est pas complet au regard de la loi (LCEN), et les devis portent encore l'adresse du domicile. À régulariser par une **adresse de domiciliation** (à déclarer au guichet unique, puis Réglages > Société : « Adresse du siège », et vider « Adresse affichée sur le site »). Demander aussi à l'INSEE la diffusion partielle de sa fiche (annuaires publics).
 - **Contrat d'entretien** : adhérer à un médiateur de la consommation (Réglages > Grille > Contrat d'entretien) ; faire relire le contrat par un juriste.
 - **Avant les premières interventions** : assurance RC Pro ; vérifier le code APE (lavage de vitres, 81.22Z).
 - **Publicité** : créer la campagne Meta avec le formulaire v2, archiver le v1, régler les seuils de l'écran Publicité.
@@ -55,6 +56,7 @@ Ce fichier dit où en est le projet et comment le reprendre. Il doit rester **co
 - Secrets : le dirigeant les écrit lui-même dans les fichiers `.env.*.local` (ignorés par git) ; ne jamais les afficher ni les recopier.
 - `alb-tre-nniinn.vercel.app` ne doit jamais être redirigée ni retirée du projet : les webhooks Meta et Inngest pointent dessus.
 - Un formulaire Meta ne se modifie pas : en créer un nouveau et archiver l'ancien. Un modèle WhatsApp supprimé garde son nom bloqué 30 jours.
+- Ne jamais écrire ni afficher la rue du siège (domicile du dirigeant) : site, docs, jeux d'essai, notifications.
 - Titres du site : `@theme inline` n'émet pas `--font-display` ; les règles CSS nomment `--font-fraunces` directement.
 - Captures d'écran : `playwright-core` du projet voisin `the-core` (lecture seule) avec le Chrome installé.
 
@@ -86,7 +88,7 @@ Autres documents : `docs/architecture.md`, `docs/deploiement.md`, `docs/securite
 
 ## Journal (les plus récents en premier)
 
-- **8 déc., 0 h 15** — Demandes du dirigeant : email de contact = `devis@albatre-nettoyage.fr` et site web = nouveau domaine (réglage Société, vraie base) ; adresse postale retirée du pied de page, des données structurées (commune seule) et de la politique de confidentialité (elle reste dans les mentions légales et sur les devis : obligation légale) ; « Un seul interlocuteur » remplacé par « Un suivi de bout en bout » (les rendez-vous seront gérés par des assistants).
+- **8 déc., 0 h 30** — Demandes du dirigeant, en ligne (`73244da`) : email de contact `devis@albatre-nettoyage.fr` et site web = nouveau domaine (réglage Société) ; **le siège est son domicile : la rue ne doit plus apparaître** → retirée du pied de page, des données structurées (commune seule), de la politique de confidentialité, des jeux d'essai et des docs ; nouveau réglage `societe.adressePublique` (« 77000 Melun » en base réelle) pour les mentions légales ; devis et contrats inchangés ; « Un seul interlocuteur » → « Un suivi de bout en bout ».
 - **7 déc., 21 h** — Domaine `albatre-nettoyage.fr` branché : DNS saisis par le dirigeant, site en HTTPS, `www` → domaine nu, `APP_URL` changée, Resend vérifié, clé d'envoi et `EMAIL_FROM` dans Vercel, production redéployée, email d'essai livré à `devis@albatre-nettoyage.fr`. WhatsApp client mis en attente (2e numéro dédié choisi).
 - **7 déc., 19 h** — Menu hamburger sous 1024 px (`mobile-nav.tsx` ; sur téléphone l'appel passe de l'en-tête au menu) et photo de l'équipe dans le bandeau cookies (`CONSENT_PHOTO`, thème vitres). En ligne (`82e5649`), vérifié sur le vrai site à 320 et 390 px.
 - **7 déc., 18 h 30** — Analyse de l'architecture : règles de `CLAUDE.md` respectées partout (vérifié par recherche dans le code). Corrigé : montants négatifs des alertes (« -12,-50 € »), mentions légales qui niaient le cookie publicitaire alors que le pixel est actif, `brand.ts` déplacé de `components/` vers `lib/dashboard/`, dépendances indirectes mises à jour (alertes critique et élevées de `pnpm audit` levées), `ETAT.md` raccourci (170 Ko → archive `docs/historique.md`) (`8d0d563`, en ligne).
