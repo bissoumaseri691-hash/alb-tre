@@ -3,9 +3,11 @@ import Link from "next/link";
 import { LogoMark } from "@/components/site/logo";
 import { QuoteCard } from "@/components/site/quote-card";
 import { FormulasSection } from "@/components/site/formulas-section";
+import { VideoShowcase } from "@/components/site/video-showcase";
 import { CallToAction, Check, FaqSection } from "@/components/site/sections";
 import { CARD_SIZES_HALF, CARD_SIZES_THIRD, PhotoFrame } from "@/components/site/site-photo";
 import { photosForCards } from "@/content/photos";
+import { SITE_VIDEOS, VIDEO_CREDIT } from "@/content/videos";
 import { COMMITMENTS, THEME_COPY, howItWorks, faqFor, siteTheme, visibleGroups, type SiteTheme } from "@/content/site";
 import { servicePageFor } from "@/content/services";
 import { isWindowPlace, isServiceKey, windowPlacesForService, type WindowPlace } from "@/lib/domain";
@@ -121,6 +123,9 @@ export default async function HomePage({ searchParams }: Props) {
           <QuoteCard form={form} identity={identity} offered={offered} defaultPlace={preselectedPlace(params)} defaultFrequency={preselectedFrequency(params.frequence)} defaultService={service} />
         </div>
       </section>
+
+      {/* Vidéos de lavage de vitres : seulement pour une société de vitres. */}
+      {theme === "vitres" ? <VideoShowcase videos={SITE_VIDEOS} credit={VIDEO_CREDIT} /> : null}
 
       <section id="prestations" className="site-section scroll-mt-20" aria-labelledby="titre-prestations">
         <div className="site-container">

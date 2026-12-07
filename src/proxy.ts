@@ -40,8 +40,8 @@ export const config = {
      * - _next/static, _next/image (fichiers du framework), favicon.ico, manifeste ;
      *   (robots.txt passe par le proxy : fermé sur l'adresse du CRM) ;
      * - webhooks et Inngest (appels serveur à serveur, sans cookies de session) ;
-     * - fichiers statiques usuels (images, polices).
+     * - fichiers statiques usuels (images, polices, vidéos du site dans public/videos).
      */
-    "/((?!_next/static|_next/image|favicon\\.ico|manifest\\.webmanifest|api/webhooks/|api/inngest|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|woff2?)$).*)",
+    "/((?!_next/static|_next/image|favicon\\.ico|manifest\\.webmanifest|api/webhooks/|api/inngest|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|woff2?|mp4|webm)$).*)",
   ],
 };

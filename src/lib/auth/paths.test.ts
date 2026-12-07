@@ -105,6 +105,9 @@ describe("matcher du proxy", () => {
       "/logo.png",
       "/photos/avant.webp",
       "/fonts/inter.woff2",
+      // Vidéos de l'accueil : servies telles quelles, jamais renvoyées vers la connexion du CRM.
+      "/videos/vitres-racler.mp4",
+      "/videos/vitres-racler.jpg",
     ]) {
       expect(re.test(p), p).toBe(false);
     }
