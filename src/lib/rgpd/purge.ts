@@ -19,7 +19,7 @@
  * opposée reste protégée.
  */
 import { and, eq, inArray, isNull, lt, notInArray, or, sql } from "drizzle-orm";
-import { agentRuns, approvals, capiEvents, contacts, jobs, leadEvents, leads, messages, quotes } from "@/db/schema";
+import { agentRuns, appointments, approvals, capiEvents, contacts, jobs, leadEvents, leads, messages, quotes } from "@/db/schema";
 import type { Db } from "@/db/types";
 import { ERASE_MESSAGES, eraseContactData, inventory, type EraseDeps } from "./index";
 
@@ -52,6 +52,7 @@ const lastActivity = sql`greatest(
   (select max(greatest(l.updated_at, l.received_at, l.closed_at)) from leads l where l.contact_id = ${contacts.id}),
   (select max(greatest(q.updated_at, q.validated_at)) from quotes q join leads l on l.id = q.lead_id where l.contact_id = ${contacts.id}),
   (select max(greatest(j.updated_at, j.scheduled_at, j.completed_at)) from jobs j join leads l on l.id = j.lead_id where l.contact_id = ${contacts.id}),
+  (select max(greatest(a.updated_at, a.ends_at)) from appointments a join leads l on l.id = a.lead_id where l.contact_id = ${contacts.id}),
   (select max(m.created_at) from messages m left join leads l on l.id = m.lead_id where m.contact_id = ${contacts.id} or l.contact_id = ${contacts.id})
 )`;
 
@@ -174,6 +175,8 @@ export async function anonymizeContactData(db: Db, contactId: string, now: Date)
         .update(jobs)
         .set({ photosBefore: [], photosAfter: [], photoReuseConsent: false, photoReuseConsentAt: null, updatedAt: now })
         .where(inArray(jobs.leadId, leadIds));
+      // Rendez-vous de l'agenda : titre, lieu et notes sont du texte libre sur la personne.
+      await tx.delete(appointments).where(inArray(appointments.leadId, leadIds));
       const quoteRows = await tx.select({ id: quotes.id, inputs: quotes.inputs }).from(quotes).where(inArray(quotes.leadId, leadIds));
       for (const q of quoteRows) {
         await tx

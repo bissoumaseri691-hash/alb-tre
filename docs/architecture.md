@@ -17,7 +17,7 @@ Une seule application Next.js 16 et une seule base Postgres (Supabase, UE) : cha
 | `src/lib/domain` | Vocabulaire métier : statuts, motifs, catalogue des services et champs requis, agents, rôles | — |
 | `src/lib/env.ts` | Seule lecture de `process.env` (validée par Zod). Deux exceptions documentées dans le code, pour des valeurs que Next.js remplace à la compilation : `NEXT_PUBLIC_*` côté navigateur (`src/lib/observability/public-env.ts`) et `NODE_ENV` pour la garde de la connexion de test (`src/lib/auth/e2e.ts`, §7) | — |
 | `src/lib/settings` | Réglages en base (identité, interrupteurs, IA, collecte, horaires, notifications) | db |
-| `src/db` | Schéma Drizzle (16 tables, RLS), relations, connexion (`getDb`), base de test PGlite | — |
+| `src/db` | Schéma Drizzle (17 tables, RLS), relations, connexion (`getDb`), base de test PGlite | — |
 | `src/lib/crm` | Contacts, leads, lieu d'intervention de chaque demande, événements, transitions de statut, normalisation email/téléphone | db |
 | `src/lib/geo` | Géocodage Géoplateforme (BAN), distance, zone desservie | db, réseau injecté |
 | `src/lib/ai` | Appel Claude structuré (Zod, une seule nouvelle tentative), coût, plafond mensuel | db, client IA injecté, agents |

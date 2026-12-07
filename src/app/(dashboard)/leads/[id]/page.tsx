@@ -35,6 +35,7 @@ import { loadLeadPhotos, loadLeadView, type LeadPhotosView, type LeadView } from
 import { CALL_BLOCKED_LABELS, quoteFieldLabel } from "@/lib/dashboard/lead-model";
 import { QuoteCard } from "@/components/lead/quote-card";
 import { JobsCard } from "@/components/lead/jobs-card";
+import { AppointmentsCard } from "@/components/lead/appointments-card";
 import {
   LOSS_REASON_LABELS,
   REJECTION_REASON_LABELS,
@@ -120,6 +121,7 @@ export default async function LeadPage({ params, searchParams }: Props) {
           <MessagesCard view={view} />
           <QuoteCard quote={view.latestQuote} count={view.quotesCount} canDecide={view.canDecideQuotes} />
           <JobsCard view={view} />
+          <AppointmentsCard view={view} />
           <TimelineCard view={view} />
         </div>
 

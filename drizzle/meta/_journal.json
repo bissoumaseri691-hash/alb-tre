@@ -29,6 +29,13 @@
       "when": 1796504934842,
       "tag": "0003_contact_anonymized_at",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796605730886,
+      "tag": "0004_agenda",
+      "breakpoints": true
     }
   ]
 }

@@ -25,5 +25,6 @@ export type RelancesDeps = {
  * - `termine` : toutes les étapes sont passées ;
  * - `agent_arrete` : agent 3 éteint ou plafond IA atteint : rien n'est fait.
  */
-export type FollowUpStatus = "fait" | "rien_a_faire" | "differe" | "arrete" | "termine" | "agent_arrete" | "pas_envoye";
+/** `rendez_vous_prevu` : le client a un rendez-vous à venir dans l'agenda, rien n'est envoyé. */
+export type FollowUpStatus = "fait" | "rien_a_faire" | "differe" | "arrete" | "termine" | "agent_arrete" | "pas_envoye" | "rendez_vous_prevu";
 export type FollowUpResult = { status: FollowUpStatus; stage?: string; reason?: string };

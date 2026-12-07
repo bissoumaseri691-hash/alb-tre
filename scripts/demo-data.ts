@@ -15,9 +15,10 @@ import {
   type Extraction,
 } from "@/agents/collecte";
 import { prepareQuoteForLead } from "@/agents/devis";
-import { contacts, leadEvents, leads, quotes, templates, users } from "@/db/schema";
+import { appointments, contacts, leadEvents, leads, quotes, templates, users } from "@/db/schema";
 import type { Db } from "@/db/types";
 import { createFakeLlmClient } from "@/lib/ai";
+import { addDays, createAppointment, localDateKey, parseSlot } from "@/lib/agenda";
 import { addLeadNote, changeLeadStatus, findLeadBySourceRef, ingestIncomingLead, type IncomingLead } from "@/lib/crm";
 import { createFakeGeocoder, seedDefaultServiceArea, type GeocodeQuery, type GeocodeResult } from "@/lib/geo";
 import { createFakeEmailProvider, createFakeSmsProvider, seedDefaultTemplates } from "@/lib/messaging";
@@ -464,7 +465,28 @@ export async function seedDemo(db: Db, opts: { now?: Date; appUrl?: string } = {
   // Comme à la livraison : modèles non pré-approuvés (chaque message passe par « À valider »).
   if (result.created > 0) await setTemplatesApproved(db, false, now);
   await seedDemoQuotes(db, now, opts.appUrl ?? "http://127.0.0.1:3000");
+  await seedDemoAppointments(db, now);
   return result;
+}
+
+/** Quelques rendez-vous dans l'agenda des prochains jours (une seule fois). */
+async function seedDemoAppointments(db: Db, now: Date): Promise<void> {
+  const [existing] = await db.select({ id: appointments.id }).from(appointments).limit(1);
+  if (existing) return;
+  const { fuseau } = await getSetting(db, "horaires");
+  const today = localDateKey(now, fuseau);
+  const owner = { id: DEMO_OWNER_ID, role: "proprietaire" as const };
+  const entries = [
+    { day: 1, start: "14:00", end: "15:00", kind: "visite", title: "Visite pour devis, copropriété", assigneeId: DEMO_OWNER_ID, place: "Fontainebleau" },
+    { day: 1, start: "16:00", end: "17:00", kind: "rendez_vous", title: "Récupérer le matériel", assigneeId: DEMO_EMPLOYEE_ID, place: "Melun" },
+    { day: 2, start: "10:00", end: "10:15", kind: "appel", title: "Rappeler Mme Leroy (devis vitrine)", assigneeId: DEMO_OWNER_ID, place: "Au téléphone" },
+    { day: 3, start: "09:00", end: "12:00", kind: "indisponible", title: "Rendez-vous comptable", assigneeId: DEMO_OWNER_ID, place: null },
+  ] as const;
+  for (const e of entries) {
+    const slot = parseSlot({ date: addDays(today, e.day), start: e.start, end: e.end }, fuseau);
+    if ("error" in slot) continue;
+    await createAppointment(db, owner, { kind: e.kind, title: e.title, ...slot, assigneeId: e.assigneeId, leadId: null, place: e.place, notes: null }, { force: true, now });
+  }
 }
 
 /** Grille d'EXEMPLE de la démo (jamais celle du dirigeant). */

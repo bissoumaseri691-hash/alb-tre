@@ -17,15 +17,17 @@ export type NavItem = {
 };
 
 /**
- * Ordre du menu (SPEC « Tableau de bord et validation humaine »). « Contacts » (ajout du
- * dirigeant, hors SPEC) vient après Interventions : sur téléphone, le propriétaire garde
- * À valider, Pipeline, Interventions et Contacts dans la barre du bas.
+ * Ordre du menu (SPEC « Tableau de bord et validation humaine »). « Agenda » (ajout du dirigeant,
+ * 7 décembre 2026) et « Contacts » (hors SPEC) passent avant Interventions : sur téléphone, le
+ * propriétaire garde À valider, Pipeline, Agenda et Contacts dans la barre du bas ; l'agenda
+ * montre aussi les interventions planifiées.
  */
 export const NAV_ITEMS: readonly NavItem[] = [
   { href: "/a-valider", label: "À valider", icon: "inbox", permission: "approvals:decide", showsPendingCount: true },
   { href: "/pipeline", label: "Pipeline", icon: "columns" },
-  { href: "/interventions", label: "Interventions", icon: "calendar" },
+  { href: "/agenda", label: "Agenda", icon: "calendar", permission: "agenda:manage" },
   { href: "/contacts", label: "Contacts", icon: "users" },
+  { href: "/interventions", label: "Interventions", icon: "calendar" },
   { href: "/veille", label: "Veille B2B", icon: "search", permission: "leads:view_all" },
   { href: "/publicite", label: "Publicité", icon: "megaphone", permission: "ads:decide" },
   { href: "/indicateurs", label: "Indicateurs", icon: "chart", permission: "leads:view_all" },

@@ -182,6 +182,7 @@ async function ownerChecks(base: string, seeded: DemoSeedResult, remote: Db) {
   await check(base, "propriétaire", "/reglages?onglet=veille", { status: 200, contains: ["Activités recherchées", "81.2 Entreprises de nettoyage (concurrents)", "opposées à la prospection commerciale"] });
   await check(base, "propriétaire", "/agents", { status: 200, absent: ["pas encore construit"] });
   await check(base, "propriétaire", "/interventions", { status: 200, contains: ["Interventions", "Planning, check-list et photos"] });
+  await check(base, "propriétaire", "/agenda", { status: 200, contains: ["Agenda", "Noter un rendez-vous", "Toute l&#x27;équipe"] });
   await check(base, "propriétaire", "/contacts", {
     status: 200,
     contains: ["Contacts", "Sarah Petit", "2 (dont 1 en cours)", "Syndic Les Tilleuls (fictif)", "Hugo Lambert"],
@@ -329,6 +330,8 @@ async function employeeChecks(base: string, seeded: DemoSeedResult) {
     await check(base, "employé", page, { status: 307, location: "/pipeline" });
   }
   await check(base, "employé", "/interventions", { status: 200 });
+  // Agenda partagé : l'employé (ou l'assistant à distance) voit les créneaux de toute l'équipe.
+  await check(base, "employé", "/agenda", { status: 200, contains: ["Noter un rendez-vous"] });
   // Contacts : seulement ceux de ses demandes, et seulement ses demandes (Sarah : 1, pas 2).
   await check(base, "employé", "/contacts", { status: 200, contains: ["Sarah Petit", "Léa Garnier"], absent: ["Hugo", "2 (dont 1 en cours)"] });
   await check(base, "employé", `/leads/${L["sarah-matelas"]}`, { status: 200, contains: ["Sarah Petit"], absent: ["Autres demandes de ce contact"] });

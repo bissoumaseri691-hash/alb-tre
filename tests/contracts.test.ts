@@ -523,7 +523,8 @@ type CPermission =
   | "ads:decide"
   | "jobs:manage"
   | "contacts:rgpd"
-  | "leads:create";
+  | "leads:create"
+  | "agenda:manage";
 assertType<Same<Auth.CurrentUser, CCurrentUser>>();
 assertType<Same<Auth.Permission, CPermission>>();
 assertType<Assignable<typeof Auth.getCurrentUser, () => Promise<CCurrentUser | null>>>();

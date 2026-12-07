@@ -15,6 +15,7 @@ import { hasLeadEvent } from "@/agents/collecte/journal";
 import { contacts, leadEvents, leads, messages, quotes } from "@/db/schema";
 import type { DbOrTx } from "@/db/types";
 import { getAgentControl } from "@/lib/agents";
+import { APPOINTMENT_EVENT_TYPES, hasUpcomingAppointment } from "@/lib/agenda";
 import { changeLeadStatus, recordLeadEvent } from "@/lib/crm";
 import { chooseChannel, sendTemplatedMessage, type SendOutcome } from "@/lib/messaging";
 import { sanitizeFirstName } from "@/lib/messaging/sanitize";
@@ -93,7 +94,10 @@ export async function findQuotesToFollowUp(deps: { db: DbOrTx; now: () => Date }
   return [...new Set(rows.map((r) => r.quoteId))];
 }
 
-/** Raison d'arrêter les relances (un signe du client ou de l'équipe depuis l'envoi), ou null. */
+/**
+ * Raison d'arrêter les relances (un signe du client ou de l'équipe depuis l'envoi), ou null.
+ * Un rendez-vous noté dans l'agenda après l'envoi compte comme un appel : l'équipe a la main.
+ */
 async function stopReason(
   db: DbOrTx,
   p: { quoteStatus: string; leadId: string; contactId: string; opposed: boolean; sentAt: Date },
@@ -103,9 +107,15 @@ async function stopReason(
   const [event] = await db
     .select({ type: leadEvents.type, actorId: leadEvents.actorId })
     .from(leadEvents)
-    .where(and(eq(leadEvents.leadId, p.leadId), inArray(leadEvents.type, ["statut_change", "note_appel"]), gt(leadEvents.createdAt, p.sentAt)))
+    .where(
+      and(
+        eq(leadEvents.leadId, p.leadId),
+        inArray(leadEvents.type, ["statut_change", "note_appel", APPOINTMENT_EVENT_TYPES.planifie]),
+        gt(leadEvents.createdAt, p.sentAt),
+      ),
+    )
     .limit(1);
-  if (event) return event.type === "note_appel" ? "appel" : "statut_change";
+  if (event) return event.type === "note_appel" ? "appel" : event.type === APPOINTMENT_EVENT_TYPES.planifie ? "rendez_vous" : "statut_change";
   const [reply] = await db
     .select({ id: messages.id })
     .from(messages)
@@ -174,6 +184,8 @@ export async function runQuoteFollowUp(deps: RelancesDeps, quoteId: string): Pro
   const now = deps.now();
   const control = await getAgentControl(db, RELANCES_AGENT, now);
   if (!control.canRun) return { status: "agent_arrete" };
+  // Lecture de l'agenda : un client qui a déjà un rendez-vous prévu n'est pas relancé d'ici là.
+  if (await hasUpcomingAppointment(db, lead.id, now)) return { status: "rendez_vous_prevu" };
 
   const elapsedDays = (now.getTime() - sentAt.getTime()) / DAY_MS;
   const due = FOLLOW_UP_STAGES.filter((s) => s.days <= elapsedDays);

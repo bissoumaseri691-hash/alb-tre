@@ -119,7 +119,7 @@ pnpm db:backup -- --verifier
 BACKUP_PASSPHRASE='…' pnpm db:backup -- --sortie sauvegardes/albatre-$(date +%F).albsav
 ```
 
-- Les 16 tables sont lues dans une seule transaction en lecture seule (image cohérente), compressées puis chiffrées ; le fichier est relu, déchiffré et restauré en mémoire aussitôt écrit (une sauvegarde illisible est signalée tout de suite).
+- Les 17 tables (16 avant l'agenda du 7 décembre) sont lues dans une seule transaction en lecture seule (image cohérente), compressées puis chiffrées ; le fichier est relu, déchiffré et restauré en mémoire aussitôt écrit (une sauvegarde illisible est signalée tout de suite).
 - Une sauvegarde n'en écrase jamais une autre ; `*.albsav` et `sauvegardes/` sont exclus du dépôt.
 - N'affiche que des noms de tables et des nombres de lignes.
 - Vérifié le 5 décembre 2026 sur la vraie base : 89 lignes, 16 tables identiques après restauration (1,1 s).

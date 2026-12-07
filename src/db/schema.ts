@@ -30,6 +30,8 @@ import {
 import {
   ACTOR_TYPES,
   AGENT_RUN_STATUSES,
+  APPOINTMENT_KINDS,
+  APPOINTMENT_STATUSES,
   APPROVAL_STATUSES,
   APPROVAL_TYPES,
   CONTACT_TYPES,
@@ -70,6 +72,8 @@ export const actorTypeEnum = pgEnum("actor_type", ACTOR_TYPES);
 export const quoteStatusEnum = pgEnum("quote_status", QUOTE_STATUSES);
 export const priceUnitEnum = pgEnum("price_unit", PRICE_UNITS);
 export const jobStatusEnum = pgEnum("job_status", JOB_STATUSES);
+export const appointmentKindEnum = pgEnum("appointment_kind", APPOINTMENT_KINDS);
+export const appointmentStatusEnum = pgEnum("appointment_status", APPOINTMENT_STATUSES);
 export const agentRunStatusEnum = pgEnum("agent_run_status", AGENT_RUN_STATUSES);
 export const optOutKindEnum = pgEnum("opt_out_kind", OPT_OUT_KINDS);
 
@@ -386,6 +390,39 @@ export const jobs = pgTable(
 ).enableRLS();
 
 // ---------------------------------------------------------------------------
+// appointments — agenda de l'équipe (visites, rappels, rendez-vous, absences)
+// ---------------------------------------------------------------------------
+
+export const appointments = pgTable(
+  "appointments",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    kind: appointmentKindEnum("kind").notNull(),
+    title: text("title").notNull(),
+    startsAt: timestamp("starts_at", { withTimezone: true }).notNull(),
+    endsAt: timestamp("ends_at", { withTimezone: true }).notNull(),
+    /** Personne qui assure le rendez-vous (son agenda est celui qui est bloqué). */
+    assigneeId: uuid("assignee_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "restrict" }),
+    /** Demande liée, facultative ; le rendez-vous part avec elle (effacement RGPD). */
+    leadId: uuid("lead_id").references(() => leads.id, { onDelete: "cascade" }),
+    /** Commune ou adresse courte du rendez-vous. */
+    place: text("place"),
+    notes: text("notes"),
+    status: appointmentStatusEnum("status").notNull().default("prevu"),
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    index("appointments_starts_idx").on(t.startsAt),
+    index("appointments_assignee_idx").on(t.assigneeId, t.startsAt),
+    index("appointments_lead_idx").on(t.leadId),
+  ],
+).enableRLS();
+
+// ---------------------------------------------------------------------------
 // approvals — file de validation humaine
 // ---------------------------------------------------------------------------
 
@@ -597,6 +634,7 @@ export type Quote = typeof quotes.$inferSelect;
 export type PriceRule = typeof priceRules.$inferSelect;
 export type ServiceArea = typeof serviceAreas.$inferSelect;
 export type Job = typeof jobs.$inferSelect;
+export type Appointment = typeof appointments.$inferSelect;
 export type Approval = typeof approvals.$inferSelect;
 export type Message = typeof messages.$inferSelect;
 export type Template = typeof templates.$inferSelect;

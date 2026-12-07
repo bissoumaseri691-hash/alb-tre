@@ -285,6 +285,16 @@ export type PriceUnit = (typeof PRICE_UNITS)[number];
 export const JOB_STATUSES = ["planifie", "en_cours", "termine", "annule"] as const;
 export type JobStatus = (typeof JOB_STATUSES)[number];
 
+/**
+ * Agenda de l'équipe (demande du dirigeant, 7 décembre 2026) : visites, rappels, rendez-vous et
+ * absences, pour que les assistants à distance et l'équipe voient les mêmes créneaux.
+ */
+export const APPOINTMENT_KINDS = ["visite", "appel", "rendez_vous", "indisponible"] as const;
+export type AppointmentKind = (typeof APPOINTMENT_KINDS)[number];
+
+export const APPOINTMENT_STATUSES = ["prevu", "fait", "annule"] as const;
+export type AppointmentStatus = (typeof APPOINTMENT_STATUSES)[number];
+
 export const AGENT_RUN_STATUSES = ["ok", "erreur", "sortie_invalide", "bloque"] as const;
 export type AgentRunStatus = (typeof AGENT_RUN_STATUSES)[number];
 

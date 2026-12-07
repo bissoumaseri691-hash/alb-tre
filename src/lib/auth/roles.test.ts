@@ -22,6 +22,7 @@ const EXPECTED: Record<"proprietaire" | "employe", Record<Permission, boolean>> 
     "jobs:manage": true,
     "contacts:rgpd": true,
     "leads:create": true,
+    "agenda:manage": true,
   },
   employe: {
     "leads:view_all": false,
@@ -37,6 +38,7 @@ const EXPECTED: Record<"proprietaire" | "employe", Record<Permission, boolean>> 
     "jobs:manage": true,
     "contacts:rgpd": false,
     "leads:create": true,
+    "agenda:manage": true,
   },
 };
 

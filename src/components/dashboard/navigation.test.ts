@@ -3,19 +3,20 @@ import { ROLE_PERMISSIONS } from "@/lib/auth/roles";
 import { activeHref, navigationFor, pendingBadgeText, splitBottomBar } from "./navigation";
 
 describe("navigation du tableau de bord", () => {
-  it("le propriétaire voit tout ; l'employé seulement le pipeline, les interventions et les contacts", () => {
+  it("le propriétaire voit tout ; l'employé seulement le pipeline, l'agenda, les contacts et les interventions", () => {
     expect(navigationFor(ROLE_PERMISSIONS.proprietaire).map((i) => i.href)).toEqual([
       "/a-valider",
       "/pipeline",
-      "/interventions",
+      "/agenda",
       "/contacts",
+      "/interventions",
       "/veille",
       "/publicite",
       "/indicateurs",
       "/agents",
       "/reglages",
     ]);
-    expect(navigationFor(ROLE_PERMISSIONS.employe).map((i) => i.href)).toEqual(["/pipeline", "/interventions", "/contacts"]);
+    expect(navigationFor(ROLE_PERMISSIONS.employe).map((i) => i.href)).toEqual(["/pipeline", "/agenda", "/contacts", "/interventions"]);
   });
 
   it("entrée active : sous-pages et fiche lead rattachée au pipeline", () => {
@@ -28,8 +29,8 @@ describe("navigation du tableau de bord", () => {
 
   it("barre du bas : 5 cases au plus, le reste dans « Plus »", () => {
     const owner = splitBottomBar(navigationFor(ROLE_PERMISSIONS.proprietaire));
-    expect(owner.visible.map((i) => i.href)).toEqual(["/a-valider", "/pipeline", "/interventions", "/contacts"]);
-    expect(owner.more.map((i) => i.href)).toEqual(["/veille", "/publicite", "/indicateurs", "/agents", "/reglages"]);
+    expect(owner.visible.map((i) => i.href)).toEqual(["/a-valider", "/pipeline", "/agenda", "/contacts"]);
+    expect(owner.more.map((i) => i.href)).toEqual(["/interventions", "/veille", "/publicite", "/indicateurs", "/agents", "/reglages"]);
     expect(splitBottomBar(navigationFor(ROLE_PERMISSIONS.employe)).more).toEqual([]);
   });
 

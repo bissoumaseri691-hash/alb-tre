@@ -94,6 +94,6 @@ export async function saveChecklistSettings(db: Db, actor: Actor, form: FormData
   if (!can(actor, "settings:edit")) return actionError(FORBIDDEN);
   const parsed = ChecklistFormSchema.safeParse(formObject(form));
   if (!parsed.success) return actionErrorFromZod(parsed.error);
-  await updateSetting(db, "interventions", actor.id, () => ({ checklist: parsed.data.checklist }));
+  await updateSetting(db, "interventions", actor.id, (current) => ({ ...current, checklist: parsed.data.checklist }));
   return actionOk("Check-list enregistrée pour les prochaines interventions.");
 }

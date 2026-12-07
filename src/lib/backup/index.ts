@@ -20,6 +20,7 @@ import type { PgTable } from "drizzle-orm/pg-core";
 import {
   adSnapshots,
   agentRuns,
+  appointments,
   approvals,
   capiEvents,
   contacts,
@@ -49,6 +50,7 @@ export const BACKUP_TABLES: readonly PgTable[] = [
   leadEvents,
   quotes,
   jobs,
+  appointments,
   approvals,
   messages,
   adSnapshots,

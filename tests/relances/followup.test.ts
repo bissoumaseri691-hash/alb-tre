@@ -8,9 +8,10 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import { prepareQuoteForLead } from "@/agents/devis";
 import { findQuotesToFollowUp, followUpMessageKey, quoteSentAt, runQuoteFollowUp, type RelancesDeps } from "@/agents/relances";
 import { handleQuoteFollowUps } from "@/agents/relances/functions";
-import { leadEvents, leads, messages, quotes, templates, type Quote } from "@/db/schema";
+import { appointments, leadEvents, leads, messages, quotes, templates, type Quote } from "@/db/schema";
 import { createTestDb, type TestDb } from "@/db/testing";
 import { createFakeLlmClient } from "@/lib/ai";
+import { createAppointment } from "@/lib/agenda";
 import { addLeadNote, changeLeadStatus } from "@/lib/crm";
 import { insertContact, insertLead, insertUser } from "@/lib/crm/test-fixtures";
 import { seedDefaultServiceArea } from "@/lib/geo";
@@ -204,6 +205,24 @@ describe("arrêt immédiat (critère d'acceptation)", () => {
     expect(await runQuoteFollowUp(deps(), replied.quote.id)).toEqual({ status: "arrete", reason: "reponse_client" });
     expect(await relanceMessages(called.quote.id)).toHaveLength(0);
     expect(await relanceMessages(replied.quote.id)).toHaveLength(0);
+  });
+
+  it("agenda : un rendez-vous noté après l'envoi arrête les relances ; un rendez-vous à venir les suspend", async () => {
+    const booked = await sentQuote();
+    const owner = { id: ownerId, role: "proprietaire" as const };
+    const visit = { kind: "visite" as const, title: "Visite", assigneeId: ownerId, place: null, notes: null };
+    await createAppointment(t.db, owner, { ...visit, leadId: booked.quote.leadId, startsAt: at(booked.sentAt, 3), endsAt: at(booked.sentAt, 3, 2) });
+    clock = at(booked.sentAt, 2);
+    expect(await runQuoteFollowUp(deps(), booked.quote.id)).toEqual({ status: "arrete", reason: "rendez_vous" });
+
+    // Visite calée avant l'envoi du devis (pas d'événement après l'envoi) : suspendu jusqu'au rendez-vous.
+    const before = await sentQuote();
+    await t.db.insert(appointments).values({ ...visit, leadId: before.quote.leadId, startsAt: at(before.sentAt, 3), endsAt: at(before.sentAt, 3, 2), createdBy: ownerId });
+    clock = at(before.sentAt, 2);
+    expect(await runQuoteFollowUp(deps(), before.quote.id)).toEqual({ status: "rendez_vous_prevu" });
+    expect(await relanceMessages(before.quote.id)).toHaveLength(0);
+    clock = at(before.sentAt, 7);
+    expect((await runQuoteFollowUp(deps(), before.quote.id)).status).not.toBe("rendez_vous_prevu");
   });
 
   it("sans consentement enregistré : la relance est bloquée et les relances s'arrêtent", async () => {

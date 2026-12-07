@@ -70,6 +70,10 @@ export const LEAD_EVENT_LABELS: Record<string, string> = {
   intervention_planifiee: "Intervention planifiée",
   intervention_terminee: "Intervention terminée",
   intervention_annulee: "Intervention annulée",
+  // Agenda (src/lib/agenda)
+  rdv_planifie: "Rendez-vous noté",
+  rdv_modifie: "Rendez-vous déplacé ou modifié",
+  rdv_annule: "Rendez-vous annulé",
   avis_demande: "Demande d'avis Google",
   avis_arretees: "Demandes d'avis arrêtées",
 };

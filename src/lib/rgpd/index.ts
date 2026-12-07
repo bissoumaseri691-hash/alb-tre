@@ -17,6 +17,7 @@
  */
 import { and, asc, eq, inArray, or } from "drizzle-orm";
 import {
+  appointments,
   agentRuns,
   approvals,
   contacts,
@@ -51,6 +52,8 @@ export type ContactDataExport = {
     historique: JsonObject[];
     devis: JsonObject[];
     interventions: JsonObject[];
+    /** Rendez-vous de l'agenda (sans l'identifiant interne de l'employé). */
+    rendezVous: JsonObject[];
   }>;
   /** Messages reçus et envoyés (du contact ou de ses demandes), du plus ancien au plus récent. */
   messages: JsonObject[];
@@ -77,6 +80,9 @@ export async function exportContactData(db: DbOrTx, contactId: string, now: Date
   const leadRows = await db.select().from(leads).where(eq(leads.contactId, contactId)).orderBy(asc(leads.receivedAt));
   const leadIds = leadRows.map((l) => l.id);
 
+  const appointmentRows = leadIds.length
+    ? await db.select().from(appointments).where(inArray(appointments.leadId, leadIds)).orderBy(asc(appointments.startsAt))
+    : [];
   const [events, quoteRows, jobRows, messageRows] = leadIds.length
     ? await Promise.all([
         db.select().from(leadEvents).where(inArray(leadEvents.leadId, leadIds)).orderBy(asc(leadEvents.createdAt)),
@@ -100,6 +106,9 @@ export async function exportContactData(db: DbOrTx, contactId: string, now: Date
       historique: events.filter((e) => e.leadId === lead.id).map(eventForExport),
       devis: quoteRows.filter((q) => q.leadId === lead.id).map(toJson),
       interventions: jobRows.filter((j) => j.leadId === lead.id).map(toJson),
+      rendezVous: appointmentRows
+        .filter((a) => a.leadId === lead.id)
+        .map((a) => toJson({ ...a, assigneeId: null, createdBy: null })),
     })),
     messages: messageRows.map(toJson),
   };

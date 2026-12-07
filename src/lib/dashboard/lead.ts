@@ -1,6 +1,6 @@
 import "server-only";
 import { asc } from "drizzle-orm";
-import { users, type Contact, type Job, type Lead } from "@/db/schema";
+import { users, type Appointment, type Contact, type Job, type Lead } from "@/db/schema";
 import type { DbOrTx } from "@/db/types";
 import { can, canEditLead, type CurrentUser } from "@/lib/auth";
 import { allowedNextStatuses, getLeadDetail } from "@/lib/crm";
@@ -12,6 +12,8 @@ import { findAccessibleLead } from "./context";
 import { loadOtherLeads, type OtherLeadView } from "./contacts";
 import { toQuoteView, type QuoteView } from "./quote-view";
 import { listLeadJobs } from "@/lib/jobs";
+import { listLeadAppointments, listTeam, localDateKey } from "@/lib/agenda";
+import { getSetting } from "@/lib/settings";
 
 export type MessageView = {
   id: string;
@@ -45,6 +47,14 @@ export type LeadView = {
   jobs: Array<{ id: string; scheduledAt: Date | null; status: Job["status"] }>;
   /** Planifier une intervention : `jobs:manage` et droit de modifier la demande. */
   canPlanJobs: boolean;
+  /** Rendez-vous de l'agenda liés à la demande (le plus récent d'abord). */
+  appointments: Array<Pick<Appointment, "id" | "kind" | "title" | "startsAt" | "endsAt" | "status"> & { assigneeName: string }>;
+  /** Noter un rendez-vous pour cette demande : `agenda:manage` et droit de modifier la demande. */
+  canBook: boolean;
+  /** Équipe active (personne qui assure le rendez-vous) ; vide si `canBook` est faux. */
+  team: Array<{ id: string; name: string }>;
+  /** Jour proposé (aujourd'hui, fuseau de l'entreprise) et personne proposée pour un rendez-vous. */
+  booking: { date: string; assigneeId: string };
   canEdit: boolean;
   canAssign: boolean;
   canRelaunch: boolean;
@@ -116,6 +126,18 @@ export async function loadLeadView(
     canDecideQuotes: can(user, "approvals:decide"),
     jobs: (await listLeadJobs(db, lead.id)).map((j) => ({ id: j.id, scheduledAt: j.scheduledAt, status: j.status })),
     canPlanJobs: canEdit && can(user, "jobs:manage"),
+    appointments: (await listLeadAppointments(db, lead.id)).map((a) => ({
+      id: a.id,
+      kind: a.kind,
+      title: a.title,
+      startsAt: a.startsAt,
+      endsAt: a.endsAt,
+      status: a.status,
+      assigneeName: a.assigneeName,
+    })),
+    canBook: canEdit && can(user, "agenda:manage"),
+    team: canEdit && can(user, "agenda:manage") ? await listTeam(db) : [],
+    booking: { date: localDateKey(new Date(), (await getSetting(db, "horaires")).fuseau), assigneeId: lead.assignedTo ?? user.id },
     // L'agent 1 ne traite que les demandes des formulaires : rien à relancer pour une saisie manuelle.
     canRelaunch: can(user, "agents:toggle") && COLLECTE_SOURCES.includes(lead.source) && RELAUNCHABLE_STATUSES.includes(lead.status),
     targets: canEdit ? allowedNextStatuses(lead.status, "humain") : [],

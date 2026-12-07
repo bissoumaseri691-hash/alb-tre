@@ -221,6 +221,11 @@ export const NumerotationSettingsSchema = z.object({
 /** Interventions (phase 3) : check-list proposée à chaque nouvelle intervention. */
 export const InterventionsSettingsSchema = z.object({
   checklist: z.array(z.string().trim().min(1).max(120)).max(20),
+  /**
+   * Durée retenue dans l'agenda pour une intervention dont le devis n'a pas de temps estimé
+   * (sert à repérer les chevauchements).
+   */
+  dureeParDefautMinutes: z.number().int().min(15).max(12 * 60).default(120),
 });
 
 /**
@@ -407,6 +412,7 @@ export const SETTINGS_DEFAULTS: { [K in SettingKey]: SettingValue<K> } = {
       "Cadres, rebords et joints",
       "Tour de contrôle avec le client",
     ],
+    dureeParDefautMinutes: 120,
   },
   // Points de départ prudents, à régler par le dirigeant (Réglages > Publicité).
   publicite: {
