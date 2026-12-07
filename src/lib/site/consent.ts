@@ -18,6 +18,37 @@ export const LEAD_PATHS: readonly string[] = ["/demande/merci"];
 
 export type ConsentChoice = "oui" | "non";
 
+/** Délai avant l'apparition du bandeau : la page s'affiche d'abord (rien n'est chargé avant le choix). */
+export const CONSENT_SHOW_DELAY_MS = 1200;
+
+export type ConsentCopy = { title: string; text: string; note: string };
+
+/**
+ * Textes du bandeau. Inciter sans forcer (règles de la CNIL) : dire honnêtement à quoi sert
+ * l'accord pour une petite entreprise, ton humain ; « Refuser » reste neutre et aussi visible
+ * qu'« Accepter » (pas de culpabilisation, pas de bouton plus discret). Après l'envoi d'une
+ * demande (page « merci »), un texte adapté : c'est là que la mesure compte le plus.
+ * Nom et commune viennent des réglages.
+ */
+export function consentCopy(p: { companyName: string; city: string | null; afterLead: boolean }): ConsentCopy {
+  const purpose = "pour ne garder que celles qui servent. Sans accord, rien n'est chargé.";
+  // Espaces insécables dans « Cookies » : les guillemets ne restent jamais seuls en bout de ligne.
+  const note = "Choix gardé 6 mois, modifiable à tout moment (lien «\u00a0Cookies\u00a0» en bas de page).";
+  if (p.afterLead) {
+    return {
+      title: "Merci pour votre demande !",
+      text: `Un dernier coup de pouce ? Avec votre accord, le pixel de Meta (Facebook, Instagram) nous dit si votre demande vient de nos publicités, ${purpose}`,
+      note,
+    };
+  }
+  const city = p.city?.trim();
+  return {
+    title: `Un coup de pouce pour ${p.companyName.trim()} ?`,
+    text: `Nous sommes une petite entreprise${city ? ` basée à ${city}` : " locale"}. Avec votre accord, le pixel de Meta (Facebook, Instagram) nous dit si nos publicités vous ont amené ici, ${purpose}`,
+    note,
+  };
+}
+
 /** Choix lu dans `document.cookie` ; null s'il n'a pas encore été donné (ou a expiré). */
 export function readConsent(cookieHeader: string): ConsentChoice | null {
   for (const part of cookieHeader.split(";")) {

@@ -42,20 +42,27 @@ export function Logo({
   name,
   tagline,
   tone = "ink",
+  size = "default",
   className,
 }: {
   name: string;
   tagline?: string | null;
   tone?: LogoTone;
+  /** `header` : plus compact sur téléphone (l'en-tête tient dès 320 px), taille normale ensuite. */
+  size?: "default" | "header";
   className?: string;
 }) {
+  const header = size === "header";
   return (
-    <span className={cn("inline-flex items-center gap-3", className)}>
-      <LogoMark tone={tone} className="h-9 w-auto" />
-      <span className="flex flex-col leading-none">
+    <span className={cn("inline-flex items-center", header ? "gap-2.5 sm:gap-3" : "gap-3", className)}>
+      <LogoMark tone={tone} className={header ? "h-8 w-auto sm:h-9" : "h-9 w-auto"} />
+      <span className="flex min-w-0 flex-col leading-none">
         <span
           className={cn(
-            "font-display text-[1.35rem] font-semibold uppercase tracking-[0.18em]",
+            "font-display font-semibold uppercase",
+            header
+              ? "text-[1.08rem] tracking-[0.14em] [overflow-wrap:anywhere] min-[400px]:text-[1.2rem] sm:text-[1.35rem] sm:tracking-[0.18em]"
+              : "text-[1.35rem] tracking-[0.18em]",
             tone === "ink" ? "text-[#1C2B3A]" : "text-[#F3EFE7]",
           )}
         >

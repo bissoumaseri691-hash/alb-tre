@@ -5,13 +5,16 @@ import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
   CONSENT_OPEN_EVENT,
+  CONSENT_SHOW_DELAY_MS,
   LEAD_PATHS,
   META_COOKIES,
   consentCookie,
+  consentCopy,
   expireCookieLines,
   readConsent,
   type ConsentChoice,
 } from "@/lib/site/consent";
+import { LogoMark } from "./logo";
 
 type Fbq = ((...args: unknown[]) => void) & { callMethod?: (...args: unknown[]) => void; queue?: unknown[]; loaded?: boolean; version?: string; push?: unknown };
 
@@ -51,6 +54,10 @@ function loadPixel(pixelId: string): void {
  * accord). « Refuser » est aussi visible et aussi simple qu'« Accepter » ; le choix est gardé
  * 6 mois ; le lien « Cookies » du pied de page rouvre le bandeau. Retirer son accord efface les
  * cookies de Meta et recharge la page (le script n'est alors plus chargé).
+ *
+ * Inciter sans forcer (7 décembre 2026) : carte flottante discrète plutôt qu'une barre, logo de
+ * la société, texte honnête sur l'utilité de l'accord (`consentCopy`), apparition douce après
+ * un court délai (la page s'affiche d'abord), texte adapté sur la page « merci ».
  */
 /** Le choix vit dans un cookie : lu comme une source externe (rien côté serveur). */
 const CHANGE_EVENT = "albatre:consentement-change";
@@ -61,12 +68,19 @@ function subscribe(callback: () => void): () => void {
 const readChoice = (): ConsentChoice | null => readConsent(document.cookie);
 const serverChoice = (): "inconnu" => "inconnu";
 
-export function AdConsent({ pixelId }: { pixelId: string }) {
+export function AdConsent({ pixelId, companyName, city }: { pixelId: string; companyName: string; city: string | null }) {
   const pathname = usePathname();
   const choice = useSyncExternalStore(subscribe, readChoice, serverChoice);
   const [reopened, setReopened] = useState(false);
+  // Première apparition après un court délai ; rouvert depuis le pied de page : tout de suite.
+  const [ready, setReady] = useState(false);
   const tracked = useRef<string | null>(null);
-  const open = choice === null || reopened;
+  const open = (choice === null && ready) || reopened;
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setReady(true), CONSENT_SHOW_DELAY_MS);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   useEffect(() => {
     const reopen = () => setReopened(true);
@@ -99,30 +113,32 @@ export function AdConsent({ pixelId }: { pixelId: string }) {
   );
 
   if (!open) return null;
+  const copy = consentCopy({ companyName, city, afterLead: LEAD_PATHS.includes(pathname) });
   return (
-    <div role="dialog" aria-modal="false" aria-labelledby="cookies-titre" className="site-consent">
-      <div className="site-container flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-        <div className="text-sm">
-          <p id="cookies-titre" className="font-semibold">
-            Mesure de nos publicités
-          </p>
-          <p>
-            Avec votre accord, nous utilisons le pixel de Meta (Facebook, Instagram) pour savoir si nos publicités vous ont
-            amené ici. Sans accord, rien n&apos;est chargé. Vous pouvez changer d&apos;avis à tout moment (lien « Cookies » en
-            bas de page).{" "}
-            <Link href="/confidentialite#cookies" className="underline">
-              En savoir plus
-            </Link>
-          </p>
-        </div>
-        <div className="flex shrink-0 gap-2">
-          <button type="button" className="site-btn site-btn-primary" onClick={() => decide("non")}>
-            Refuser
-          </button>
-          <button type="button" className="site-btn site-btn-primary" onClick={() => decide("oui")}>
-            Accepter
-          </button>
-        </div>
+    <div role="dialog" aria-modal="false" aria-labelledby="cookies-titre" aria-describedby="cookies-texte" className="site-consent">
+      <div className="flex items-center gap-3">
+        <LogoMark className="h-7 w-auto" />
+        <p id="cookies-titre" className="font-display text-[1.02rem] font-semibold leading-snug text-[#1C2B3A]">
+          {copy.title}
+        </p>
+      </div>
+      <p id="cookies-texte" className="mt-2.5 text-[0.84rem] leading-[1.45] text-[#3C4956] sm:text-[0.875rem]">
+        {copy.text}
+      </p>
+      <p className="mt-2 text-[0.76rem] leading-snug text-[#5B6670]">
+        {copy.note}{" "}
+        <Link href="/confidentialite#cookies" className="underline underline-offset-2">
+          En savoir plus
+        </Link>
+      </p>
+      {/* Deux boutons identiques, de même largeur : refuser est aussi simple qu'accepter. */}
+      <div className="mt-3.5 grid grid-cols-2 gap-2">
+        <button type="button" className="site-btn site-btn-primary" onClick={() => decide("non")}>
+          Refuser
+        </button>
+        <button type="button" className="site-btn site-btn-primary" onClick={() => decide("oui")}>
+          Accepter
+        </button>
       </div>
     </div>
   );

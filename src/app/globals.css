@@ -920,6 +920,10 @@
 
 @layer components {
   .site {
+    /* Filet de sécurité : un élément trop large ne fait jamais glisser la page de côté sur
+       téléphone (sinon le navigateur dézoome et le bandeau cookies sort de l'écran). « clip »
+       et non « hidden » : l'en-tête reste collant (pas de conteneur de défilement). */
+    overflow-x: clip;
     --brand: #1c2b3a;
     --brand-foreground: #f3efe7;
     --brand-ink: #1c2b3a;
@@ -1045,6 +1049,20 @@
 
   .site-btn-ghost:hover {
     background: #eae4d8;
+  }
+
+  /* En-tête sur téléphone : appel en icône (cible de 44 px), « Devis gratuit » resserré. */
+  @media (width < 40rem) {
+    .site-btn-call {
+      min-width: 2.75rem;
+      padding-inline: 0;
+    }
+
+    .site-btn-header {
+      min-height: 2.75rem;
+      padding-inline: 0.95rem;
+      font-size: 0.94rem;
+    }
   }
 
   .site-btn-light {
@@ -1282,6 +1300,9 @@
   }
 
   .site-footer-link {
+    display: inline-block;
+    /* Cible plus haute au doigt, sans changer l'allure. */
+    padding-block: 0.2rem;
     color: #d9d3c7;
     text-decoration: none;
   }
@@ -1291,23 +1312,58 @@
     text-decoration: underline;
   }
 
-  /* Bandeau de consentement (pixel Meta) : en bas, non bloquant, Refuser aussi visible qu'Accepter. */
+  /* Bandeau de consentement (pixel Meta) : carte flottante en bas (à gauche sur ordinateur), non
+     bloquante, Refuser aussi visible qu'Accepter ; apparition douce (sans animation si
+     « réduire les animations » est demandé). */
   .site-consent {
     position: fixed;
-    inset: auto 0 0 0;
     z-index: 50;
-    padding: 1rem 0;
+    left: 0.75rem;
+    right: 0.75rem;
+    bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px));
+    max-width: 27rem;
+    padding: 1rem 1rem 0.9rem;
     background: #ffffff;
     color: #1c2b3a;
-    border-top: 1px solid #e5ded2;
-    box-shadow: 0 -6px 24px rgb(28 43 58 / 0.12);
+    border: 1px solid #e5ded2;
+    border-radius: 1rem;
+    box-shadow:
+      0 1px 2px rgb(28 43 58 / 0.06),
+      0 18px 48px -12px rgb(28 43 58 / 0.35);
+    animation: site-consent-in 0.35s ease-out both;
+  }
+
+  @media (width >= 40rem) {
+    .site-consent {
+      left: 1.5rem;
+      right: auto;
+      bottom: 1.5rem;
+      padding: 1.25rem;
+    }
+  }
+
+  @keyframes site-consent-in {
+    from {
+      opacity: 0;
+      transform: translateY(1rem);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .site-consent {
+      animation: none;
+    }
   }
 
   button.site-footer-link {
     cursor: pointer;
     background: none;
     border: 0;
-    padding: 0;
+    padding-inline: 0;
     font: inherit;
   }
 

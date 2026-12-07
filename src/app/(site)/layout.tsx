@@ -43,7 +43,7 @@ export default async function SiteLayout({ children }: { children: ReactNode }) 
         {children}
       </main>
       <SiteFooter identity={identity} offered={offered} servicePages={offeredServicePages(offered)} communes={communes} cookieSettings={pixelId !== null} hasPricesPage={prices !== null} />
-      {pixelId ? <AdConsent pixelId={pixelId} /> : null}
+      {pixelId ? <AdConsent pixelId={pixelId} companyName={identity.name} city={identity.mainCities[0] ?? identity.city} /> : null}
     </div>
   );
 }

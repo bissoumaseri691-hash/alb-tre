@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CONSENT_COOKIE, consentCookie, expireCookieLines, readConsent, validPixelId } from "./consent";
+import { CONSENT_COOKIE, consentCookie, consentCopy, expireCookieLines, readConsent, validPixelId } from "./consent";
 
 describe("consentement aux traceurs publicitaires", () => {
   it("lecture et écriture du choix (6 mois)", () => {
@@ -23,5 +23,33 @@ describe("consentement aux traceurs publicitaires", () => {
       "_fbp=; Path=/; Max-Age=0; Domain=.www.albatre.fr",
       "_fbp=; Path=/; Max-Age=0; Domain=.albatre.fr",
     ]);
+  });
+});
+
+describe("textes du bandeau (inciter sans forcer)", () => {
+  it("nom et commune viennent des réglages ; finalité et destinataire dits clairement", () => {
+    const copy = consentCopy({ companyName: " Albâtre ", city: "Melun", afterLead: false });
+    expect(copy.title).toBe("Un coup de pouce pour Albâtre ?");
+    expect(copy.text).toContain("petite entreprise basée à Melun");
+    expect(copy.text).toContain("pixel de Meta (Facebook, Instagram)");
+    expect(copy.text).toContain("Sans accord, rien n'est chargé.");
+    expect(copy.note).toContain("6 mois");
+    expect(copy.note).toContain("Cookies");
+    expect(consentCopy({ companyName: "X", city: null, afterLead: false }).text).toContain("petite entreprise locale.");
+  });
+
+  it("après une demande : remerciement et texte adapté", () => {
+    const copy = consentCopy({ companyName: "Albâtre", city: "Melun", afterLead: true });
+    expect(copy.title).toBe("Merci pour votre demande !");
+    expect(copy.text).toContain("si votre demande vient de nos publicités");
+    expect(copy.text).toContain("pour ne garder que celles qui servent");
+    expect(copy.text).toContain("Sans accord, rien n'est chargé.");
+  });
+
+  it("aucune culpabilisation du refus ni promesse trompeuse", () => {
+    for (const afterLead of [false, true]) {
+      const all = Object.values(consentCopy({ companyName: "Albâtre", city: "Melun", afterLead })).join(" ").toLowerCase();
+      expect(all).not.toMatch(/obligatoire|nécessaire pour|sinon|dommage|refuser/);
+    }
   });
 });

@@ -30,9 +30,10 @@ export function SiteHeader({ identity, hasZonePage, hasPricesPage = false }: { i
   ];
   return (
     <header className="site-header">
-      <div className="site-container flex h-[4.5rem] items-center justify-between gap-4">
-        <Link href="/" className="no-underline" aria-label={`${identity.name}, accueil`}>
-          <Logo name={identity.name} />
+      {/* Téléphone : logo réduit, bouton d'appel en icône, boutons resserrés (aucun débordement dès 320 px). */}
+      <div className="site-container flex h-16 items-center justify-between gap-2 sm:h-[4.5rem] sm:gap-4">
+        <Link href="/" className="min-w-0 no-underline" aria-label={`${identity.name}, accueil`}>
+          <Logo name={identity.name} size="header" />
         </Link>
         <nav aria-label="Navigation principale" className="hidden lg:block">
           <ul className="flex items-center gap-7 text-[0.95rem] font-medium">
@@ -45,15 +46,17 @@ export function SiteHeader({ identity, hasZonePage, hasPricesPage = false }: { i
             ))}
           </ul>
         </nav>
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
           {identity.phoneHref ? (
-            <a href={identity.phoneHref} className="site-btn site-btn-ghost" aria-label={`Appeler le ${identity.phone}`}>
+            <a href={identity.phoneHref} className="site-btn site-btn-ghost site-btn-call" aria-label={`Appeler le ${identity.phone}`}>
               <PhoneIcon className="size-5" />
               <span className="hidden sm:inline">{identity.phone}</span>
             </a>
           ) : null}
-          <Link href="/#devis" className="site-btn site-btn-primary">
-            Devis gratuit
+          <Link href="/#devis" className="site-btn site-btn-primary site-btn-header">
+            <span>
+              Devis<span className="max-[359px]:sr-only"> gratuit</span>
+            </span>
           </Link>
         </div>
       </div>
@@ -96,7 +99,7 @@ export function SiteFooter({
         </div>
         <div>
           <h2 className="site-footer-title">Prestations</h2>
-          <ul className="space-y-2 text-sm">
+          <ul className="space-y-1 text-sm">
             {servicePages.length > 0
               ? servicePages.map((page) => (
                   <li key={page.slug}>
@@ -124,7 +127,8 @@ export function SiteFooter({
         {communes.length > 0 ? (
           <div>
             <h2 className="site-footer-title">Zone d&apos;intervention</h2>
-            <ul className="space-y-2 text-sm">
+            {/* Téléphone : deux colonnes (dix communes), une seule à partir de 640 px. */}
+            <ul className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm sm:block sm:space-y-1">
               {communes.map((c) => (
                 <li key={c.citycode}>
                   <Link href={communePath(c)} className="site-footer-link">
@@ -137,7 +141,7 @@ export function SiteFooter({
         ) : null}
         <div>
           <h2 className="site-footer-title">Contact</h2>
-          <ul className="space-y-2 text-sm text-[#D9D3C7]">
+          <ul className="space-y-1 text-sm text-[#D9D3C7]">
             {identity.phoneHref ? (
               <li>
                 <a href={identity.phoneHref} className="site-footer-link">
@@ -152,7 +156,7 @@ export function SiteFooter({
                 </a>
               </li>
             ) : null}
-            {identity.address ? <li>{identity.address.raw}</li> : null}
+            {identity.address ? <li className="py-[0.2rem]">{identity.address.raw}</li> : null}
             <li>
               <Link href="/demande" className="site-footer-link">
                 Demander un devis gratuit
