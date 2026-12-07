@@ -3,7 +3,7 @@
 `SPEC.md` est la source de vérité fonctionnelle. Ce fichier fixe les règles et conventions de code.
 Lire aussi `AGENTS.md` (Next.js 16 : la doc à jour est dans `node_modules/next/dist/docs/`).
 
-**Avant toute reprise du travail, lire `ETAT.md`** : avancement par phase, ce qui reste à faire, comment reprendre. Le tenir à jour à la fin de chaque étape.
+**Avant toute reprise du travail, lire `ETAT.md`** : état actuel, ce qui attend le dirigeant, ce qui reste à coder, comment reprendre. Le tenir à jour à la fin de chaque étape, **en le gardant court** (moins de 150 lignes : une ligne au journal, pas un récit). Le détail d'avant le 7 décembre 2026 est dans `docs/historique.md` : n'en lire que la section utile.
 
 ## Règles non négociables (issues de SPEC.md)
 

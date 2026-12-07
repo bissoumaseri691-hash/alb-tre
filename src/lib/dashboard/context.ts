@@ -36,7 +36,7 @@ import {
   type Permission,
 } from "@/lib/auth";
 import { getSetting } from "@/lib/settings";
-import { resolveBrandColor } from "@/components/dashboard/brand";
+import { resolveBrandColor } from "@/lib/dashboard/brand";
 
 // Les quatre barrières d'accès au même endroit : une action peut tout importer d'ici.
 export { requireOwner, requireUser };

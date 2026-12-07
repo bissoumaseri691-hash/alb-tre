@@ -137,12 +137,14 @@ const NotificationSchema = z.object({
     .regex(/^\/(?!\/)[A-Za-z0-9\-._~/?=&%#]*$/, "Chemin relatif attendu (ex. /leads/…)"),
 });
 
-/** Montant en centimes => « 1 234,56 € » (calcul entier, sans flottant). */
+/**
+ * Montant en centimes => « 1 234,56 € » (calcul entier, sans flottant). Le signe est sorti
+ * avant le calcul : un montant négatif (remise, avoir) donne « -12,50 € », jamais « -12,-50 € ».
+ */
 export function formatAmountEur(amountCents: number): string {
-  const euros = Math.trunc(amountCents / 100);
-  const cents = amountCents % 100;
-  const grouped = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 }).format(euros);
-  return `${grouped},${String(cents).padStart(2, "0")} €`;
+  const abs = Math.abs(amountCents);
+  const grouped = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 }).format(Math.trunc(abs / 100));
+  return `${amountCents < 0 ? "-" : ""}${grouped},${String(abs % 100).padStart(2, "0")}\u00a0€`;
 }
 
 function serviceLabel(service: string | null | undefined): string | null {

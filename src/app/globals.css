@@ -11,7 +11,7 @@
  * la remplacent par `societe.couleurPrincipale` (réglage en base) via un attribut
  * `style` sur leur conteneur, et le tableau de bord pose en plus `--brand-foreground`,
  * `--brand-ink` et `--ring` calculés pour rester lisibles quelle que soit la couleur
- * (src/components/dashboard/brand.ts). Thème clair uniquement pour l'instant (lisibilité
+ * (src/lib/dashboard/brand.ts). Thème clair uniquement pour l'instant (lisibilité
  * au soleil sur téléphone) ; un thème sombre pourra redéfinir ces variables.
  *
  * Couleur de marque, mode d'emploi :

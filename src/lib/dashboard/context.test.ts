@@ -7,7 +7,7 @@ import { PERMISSIONS } from "@/lib/auth/roles";
 import type { CurrentUser } from "@/lib/auth/types";
 import { insertLead, insertUser } from "@/lib/crm/test-fixtures";
 import { SETTINGS_DEFAULTS, setSetting } from "@/lib/settings";
-import { DEFAULT_BRAND_COLOR } from "@/components/dashboard/brand";
+import { DEFAULT_BRAND_COLOR } from "@/lib/dashboard/brand";
 
 /** Erreur de redirection telle que la lève `requireUser()` quand personne n'est connecté. */
 class FakeRedirect extends Error {

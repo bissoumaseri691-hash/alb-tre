@@ -92,6 +92,9 @@ describe("formatTelegramMessage", () => {
     expect(formatAmountEur(0)).toBe("0,00 €");
     expect(formatAmountEur(5)).toBe("0,05 €");
     expect(formatAmountEur(123_456)).toBe("1 234,56 €");
+    // Montant négatif : le signe une seule fois, devant.
+    expect(formatAmountEur(-1250)).toBe("-12,50\u00a0€");
+    expect(formatAmountEur(-50)).toBe("-0,50\u00a0€");
   });
 });
 

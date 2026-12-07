@@ -46,7 +46,7 @@ function Block({ title, children }: { title: string; children: ReactNode }) {
 
 export default async function MentionsLegalesPage() {
   // loadSiteContext() d'abord : il appelle connection() (rendu à la requête, jamais au build).
-  const { identity } = await loadSiteContext();
+  const { identity, pixelId } = await loadSiteContext();
   const company = await loadCompany();
   return (
     <div className="site-section">
@@ -99,11 +99,25 @@ export default async function MentionsLegalesPage() {
           </p>
         </Block>
 
+        {/* Le texte suit le réglage : avec un pixel Meta (Réglages > Publicité), il ne dit plus « aucun cookie publicitaire ». */}
         <Block title="Cookies">
-          <p>
-            Ce site ne dépose ni cookie publicitaire ni cookie de mesure d&apos;audience. Seuls des cookies techniques,
-            indispensables, sont utilisés pour l&apos;espace réservé à l&apos;équipe.
-          </p>
+          {pixelId ? (
+            <p>
+              Des cookies techniques, indispensables, sont utilisés pour l&apos;espace réservé à l&apos;équipe et pour
+              mémoriser votre choix. Le pixel de Meta (Facebook, Instagram), qui mesure nos publicités, n&apos;est chargé
+              qu&apos;avec votre accord, demandé par un bandeau : sans accord, aucun cookie publicitaire n&apos;est déposé.
+              Vous pouvez changer d&apos;avis à tout moment par le lien « Cookies » en bas de page. Détail dans notre{" "}
+              <Link href="/confidentialite#cookies" className="underline underline-offset-2">
+                politique de confidentialité
+              </Link>
+              .
+            </p>
+          ) : (
+            <p>
+              Ce site ne dépose ni cookie publicitaire ni cookie de mesure d&apos;audience. Seuls des cookies techniques,
+              indispensables, sont utilisés pour l&apos;espace réservé à l&apos;équipe.
+            </p>
+          )}
         </Block>
 
         <Block title="Propriété intellectuelle">

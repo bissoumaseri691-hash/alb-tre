@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { BottomNav, SideNav } from "@/components/dashboard/shell-nav";
-import { brandStyle, companyDisplayName } from "@/components/dashboard/brand";
+import { brandStyle, companyDisplayName } from "@/lib/dashboard/brand";
 import { IconLogOut } from "@/components/ui/icons";
 import { getDashboardContext } from "@/lib/dashboard/context";
 import { initials, userRoleLabel } from "@/lib/dashboard/format";

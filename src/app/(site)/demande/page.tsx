@@ -5,7 +5,7 @@ import { howItWorks, siteTheme } from "@/content/site";
 import { earliestDesiredDate } from "@/lib/forms";
 import { serviceOptionsFor } from "@/lib/forms/shared";
 import { isServiceKey, isWindowPlace, offeredWindowPlaces, windowPlacesForService, type WindowPlace } from "@/lib/domain";
-import { mainCitiesLabel, serializeJsonLd } from "@/lib/site/identity";
+import { serializeJsonLd } from "@/lib/site/identity";
 import { prepareDemandeForm, preselectedService } from "@/lib/site/form";
 import { preselectedFrequency } from "@/lib/site/formulas";
 import { loadSiteContext } from "@/lib/site/load";
