@@ -5,8 +5,8 @@ import { QuoteCard } from "@/components/site/quote-card";
 import { FormulasSection } from "@/components/site/formulas-section";
 import { VideoShowcase } from "@/components/site/video-showcase";
 import { CallToAction, Check, FaqSection } from "@/components/site/sections";
-import { CARD_SIZES_HALF, CARD_SIZES_THIRD, PhotoFrame } from "@/components/site/site-photo";
-import { photosForCards } from "@/content/photos";
+import { CARD_SIZES_HALF, CARD_SIZES_THIRD, HERO_SIZES, PhotoFrame, ZONE_SIZES } from "@/components/site/site-photo";
+import { HOME_PHOTOS, photosForCards } from "@/content/photos";
 import { SITE_VIDEOS } from "@/content/videos";
 import { COMMITMENTS, THEME_COPY, howItWorks, faqFor, siteTheme, visibleGroups, type SiteTheme } from "@/content/site";
 import { servicePageFor } from "@/content/services";
@@ -83,6 +83,28 @@ export default async function HomePage({ searchParams }: Props) {
     sectors.flatMap((sector) => sector.communes.map((c) => ({ name: c.name, url: `${siteUrl}${communePath(c)}` }))),
   );
 
+  const heroPhoto = theme === "vitres" ? HOME_PHOTOS.hero : null;
+  const eyebrow = identity.zoneName ?? (identity.city && identity.department ? `${identity.city} · ${identity.department}` : "Propreté & remise en état");
+  const quoteCard = (
+    <QuoteCard form={form} identity={identity} offered={offered} defaultPlace={preselectedPlace(params)} defaultFrequency={preselectedFrequency(params.frequence)} defaultService={service} />
+  );
+  const commitments = COMMITMENTS.map((c) => (
+    <li key={c.title} className="flex gap-3">
+      <Check />
+      <span>
+        <strong className="font-semibold">{c.title}.</strong> <span className="text-[#3C4956]">{c.text}</span>
+      </span>
+    </li>
+  ));
+  const phoneLine = identity.phoneHref ? (
+    <p className="text-[#3C4956]">
+      Vous préférez appeler ?{" "}
+      <a href={identity.phoneHref} className="font-semibold text-[#1C2B3A] underline underline-offset-4">
+        {identity.phone}
+      </a>
+    </p>
+  ) : null;
+
   return (
     <>
       <script
@@ -90,38 +112,40 @@ export default async function HomePage({ searchParams }: Props) {
         dangerouslySetInnerHTML={{ __html: serializeJsonLd([jsonLd, faqJsonLd(faqFor(theme))].filter(Boolean)) }}
       />
 
-      {/* Accueil : promesse à gauche, formulaire à droite (au-dessus de la ligne de flottaison). */}
+      {/*
+        Accueil : promesse à gauche, formulaire à droite (au-dessus de la ligne de flottaison).
+        Société de vitres : la photo de l'équipe sous le titre, les engagements en bandeau dessous.
+      */}
       <section className="site-hero">
-        <div className="site-container grid items-start gap-10 py-12 lg:grid-cols-[1.05fr_0.95fr] lg:gap-14 lg:py-20">
-          <div className="space-y-7 lg:pt-6">
-            <p className="site-eyebrow">
-              {identity.zoneName ?? (identity.city && identity.department ? `${identity.city} · ${identity.department}` : "Propreté & remise en état")}
-            </p>
-            <h1 className="site-h1">{homeTitle(identity, theme)}</h1>
-            <span className="site-vein" aria-hidden="true" />
-            <p className="max-w-xl text-lg leading-relaxed text-[#3C4956]">{copy.lead}</p>
-            <ul className="space-y-3 text-[1.02rem]">
-              {COMMITMENTS.map((c) => (
-                <li key={c.title} className="flex gap-3">
-                  <Check />
-                  <span>
-                    <strong className="font-semibold">{c.title}.</strong> <span className="text-[#3C4956]">{c.text}</span>
-                  </span>
-                </li>
-              ))}
+        {heroPhoto ? (
+          <div className="site-container grid items-start gap-8 py-8 sm:py-10 lg:grid-cols-[1.05fr_0.95fr] lg:gap-x-14 lg:gap-y-12 lg:py-14">
+            <div className="space-y-6">
+              <p className="site-eyebrow">{eyebrow}</p>
+              <h1 className="site-h1">{homeTitle(identity, theme)}</h1>
+              <PhotoFrame photo={heroPhoto} sizes={HERO_SIZES} eager className="site-photo-feature aspect-[4/3] sm:aspect-[16/10]" />
+              <p className="max-w-xl text-lg leading-relaxed text-[#3C4956]">{copy.lead}</p>
+            </div>
+            <div className="space-y-5">
+              {quoteCard}
+              {phoneLine}
+            </div>
+            <ul className="grid gap-4 border-t border-[#E4DDD0] pt-8 text-[1.02rem] md:grid-cols-3 md:gap-8 lg:col-span-2">
+              {commitments}
             </ul>
-            {identity.phoneHref ? (
-              <p className="text-[#3C4956]">
-                Vous préférez appeler ?{" "}
-                <a href={identity.phoneHref} className="font-semibold text-[#1C2B3A] underline underline-offset-4">
-                  {identity.phone}
-                </a>
-              </p>
-            ) : null}
           </div>
-
-          <QuoteCard form={form} identity={identity} offered={offered} defaultPlace={preselectedPlace(params)} defaultFrequency={preselectedFrequency(params.frequence)} defaultService={service} />
-        </div>
+        ) : (
+          <div className="site-container grid items-start gap-10 py-12 lg:grid-cols-[1.05fr_0.95fr] lg:gap-14 lg:py-20">
+            <div className="space-y-7 lg:pt-6">
+              <p className="site-eyebrow">{eyebrow}</p>
+              <h1 className="site-h1">{homeTitle(identity, theme)}</h1>
+              <span className="site-vein" aria-hidden="true" />
+              <p className="max-w-xl text-lg leading-relaxed text-[#3C4956]">{copy.lead}</p>
+              <ul className="space-y-3 text-[1.02rem]">{commitments}</ul>
+              {phoneLine}
+            </div>
+            {quoteCard}
+          </div>
+        )}
       </section>
 
       {/* Vidéos de lavage de vitres : seulement pour une société de vitres. */}
@@ -237,7 +261,11 @@ export default async function HomePage({ searchParams }: Props) {
               </p>
             ) : null}
           </div>
-          <LogoMark className="hidden h-40 w-auto opacity-90 md:block" />
+          {theme === "vitres" ? (
+            <PhotoFrame photo={HOME_PHOTOS.zone} sizes={ZONE_SIZES} className="site-photo-feature aspect-[4/3] w-full md:aspect-[4/5] md:w-[18rem] lg:w-[22rem]" />
+          ) : (
+            <LogoMark className="hidden h-40 w-auto opacity-90 md:block" />
+          )}
         </div>
       </section>
 

@@ -1,15 +1,18 @@
 /**
- * Photos du site : l'équipe en intervention (fournies par le dirigeant le 5 décembre 2026).
+ * Photos du site : l'équipe en intervention (fournies par le dirigeant les 5 et 7 décembre 2026).
  *
  * Fichiers dans `src/assets/site/` : recadrés, sans métadonnées (ni lieu ni appareil).
  * `next/image` les sert en WebP à la taille affichée, avec un aperçu flou pendant le chargement.
  * Une photo par prestation de vitres : cartes de l'accueil et des communes, page de la prestation.
+ * Accueil d'une société de vitres : une photo en haut de page, une autre dans la zone d'intervention.
  * Textes alternatifs descriptifs, sans nom de société (il vient des réglages).
  */
 import type { StaticImageData } from "next/image";
 import type { ServiceKey } from "@/lib/domain";
 import bureaux from "@/assets/site/vitres-bureaux.jpg";
+import raclette from "@/assets/site/hero-vitres-raclette.jpg";
 import maison from "@/assets/site/vitres-maison.jpg";
+import facade from "@/assets/site/vitres-perche-facade.jpg";
 import verriere from "@/assets/site/vitres-verriere.jpg";
 
 export type SitePhoto = {
@@ -35,7 +38,21 @@ export const SITE_PHOTOS = {
     alt: "Laveur de vitres nettoyant une grande verrière à la perche et à la brosse",
     position: "50% 50%",
   },
+  // Pastille du logo incrustée en bas à droite : retirée du fichier (recadrage).
+  raclette: {
+    src: raclette,
+    alt: "Laveur de vitres en tenue de travail, de dos, passant la raclette sur une grande fenêtre",
+    position: "50% 62%",
+  },
+  facade: {
+    src: facade,
+    alt: "Laveur de vitres lavant à la perche télescopique les hautes vitres d'une façade",
+    position: "50% 55%",
+  },
 } as const satisfies Record<string, SitePhoto>;
+
+/** Accueil d'une société de vitres : haut de page et zone d'intervention. */
+export const HOME_PHOTOS = { hero: SITE_PHOTOS.raclette, zone: SITE_PHOTOS.facade } as const;
 
 const BY_SERVICE: Partial<Record<ServiceKey, SitePhoto>> = {
   vitres: SITE_PHOTOS.maison,
