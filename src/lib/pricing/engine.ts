@@ -35,6 +35,7 @@ import {
   type WindowDetails,
 } from "@/lib/domain";
 import { BP_ONE, applyBp, formatEuros, formatPercent, roundToEuro } from "./money";
+import { afterTaxCreditCents, taxCreditCents } from "./tax-credit";
 import type { StoredWindowGrid } from "./window-grid";
 
 export type PricingConfig = {
@@ -277,8 +278,8 @@ export function priceWindows(input: WindowPricingInput, stored: StoredWindowGrid
   const taxCredit =
     sapOk && atHome && input.clientType !== "pro"
       ? {
-          creditCents: applyBp(totalTtc, 5000),
-          resteAChargeCents: totalTtc - applyBp(totalTtc, 5000),
+          creditCents: taxCreditCents(totalTtc),
+          resteAChargeCents: afterTaxCreditCents(totalTtc),
           mention: `Crédit d'impôt de 50 % des sommes versées pour les services à la personne (art. 199 sexdecies du CGI), dans la limite des plafonds en vigueur. Déclaration n° ${config.sap.numeroDeclaration.trim()}.`,
         }
       : null;

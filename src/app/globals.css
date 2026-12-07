@@ -909,13 +909,17 @@
 /* ==========================================================================
    Site vitrine et pages publiques : charte Albâtre (« Logo Albâtre.pdf »).
    Encre #1C2B3A (titres, textes), Ardoise #3C4956, Albâtre #F3EFE7 (fonds),
-   Veine #C9A46B (accent : jamais en texte sur fond clair). Sora (titres), Inter (textes).
+   Veine #C9A46B (accent : jamais en texte sur fond clair). Fraunces (titres), Sora (nom du
+   logo), Inter (textes).
    Les variables du thème sont redéfinies dans `.site` : les éléments de formulaire
    partagés (form-ui.tsx) prennent la charte sans changement.
    ========================================================================== */
 
 @theme inline {
-  --font-display: var(--font-sora), ui-sans-serif, system-ui, sans-serif;
+  /* `inline` : la variable n'existe que dans les utilitaires (font-display) ; les règles CSS
+     ci-dessous nomment directement --font-fraunces. */
+  --font-display: var(--font-fraunces), Georgia, "Times New Roman", serif;
+  --font-brand: var(--font-sora), ui-sans-serif, system-ui, sans-serif;
 }
 
 @layer components {
@@ -946,8 +950,8 @@
   .site .font-display,
   .site-h1,
   .site-h2 {
-    font-family: var(--font-display);
-    font-weight: 600;
+    font-family: var(--font-fraunces), Georgia, "Times New Roman", serif;
+    font-weight: 500;
     letter-spacing: -0.01em;
     text-wrap: balance;
   }
@@ -1148,6 +1152,38 @@
     background: #e4ddd0;
   }
 
+  /* Prix d'appel du haut de l'accueil (« Dès 10 € la fenêtre »). */
+  .site-price-tag {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.3rem;
+    background: #fff;
+    border: 1px solid #c9a46b;
+    border-radius: 999px;
+    padding: 0.35rem 0.95rem;
+    color: #1c2b3a;
+    font-weight: 500;
+  }
+
+  /* Crédit d'impôt : panneau encre (le chiffre) et panneau papier (les étapes). */
+  .site-tax {
+    border-radius: 1.25rem;
+    overflow: hidden;
+    border: 1px solid #e4ddd0;
+    box-shadow:
+      0 1px 2px rgb(28 43 58 / 0.04),
+      0 24px 48px -28px rgb(28 43 58 / 0.35);
+  }
+
+  .site-tax-main {
+    background: #1c2b3a;
+    color: #f3efe7;
+  }
+
+  .site-tax-side {
+    background: #fbf9f5;
+  }
+
   .site-photo-feature {
     border-radius: 1.25rem;
     box-shadow:
@@ -1233,7 +1269,7 @@
 
   .site-step {
     display: block;
-    font-family: var(--font-display);
+    font-family: var(--font-fraunces), Georgia, "Times New Roman", serif;
     font-weight: 600;
     font-size: 0.95rem;
     letter-spacing: 0.08em;
@@ -1268,7 +1304,7 @@
 
   .site-faq summary::after {
     content: "+";
-    font-family: var(--font-display);
+    font-family: var(--font-fraunces), Georgia, "Times New Roman", serif;
     font-size: 1.4rem;
     line-height: 1;
     color: #1c2b3a;
@@ -1476,7 +1512,7 @@
     border: 0;
     background: transparent;
     text-align: center;
-    font-family: var(--font-display);
+    font-family: var(--font-fraunces), Georgia, "Times New Roman", serif;
     font-size: 1.15rem;
     font-weight: 600;
     -moz-appearance: textfield;

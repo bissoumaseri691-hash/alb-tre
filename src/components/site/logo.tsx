@@ -59,7 +59,7 @@ export function Logo({
       <span className="flex min-w-0 flex-col leading-none">
         <span
           className={cn(
-            "font-display font-semibold uppercase",
+            "font-brand font-semibold uppercase",
             header
               ? "text-[1.08rem] tracking-[0.14em] [overflow-wrap:anywhere] min-[400px]:text-[1.2rem] sm:text-[1.35rem] sm:tracking-[0.18em]"
               : "text-[1.35rem] tracking-[0.18em]",

@@ -115,15 +115,19 @@ export function siteTheme(offered: readonly string[]): SiteTheme {
 }
 
 export type ThemeCopy = {
-  /** Titre principal, complété par « à {ville} » quand la ville est connue. */
+  /** Intitulé du métier (images de partage, description), complété par « à {ville} ». */
   headline: string;
+  /** Titre de l'accueil (h1), complété par « à {ville} » : le résultat plutôt que le service. */
+  heroHeadline: string;
+  /** Petit titre au-dessus du h1 (« Laveur de vitres · Sud Seine-et-Marne ») ; null : la zone seule. */
+  heroEyebrow: string | null;
   lead: string;
   servicesTitle: string;
   servicesIntro: string;
   /**
    * Titre de l'onglet et des résultats de recherche (« Laveur de vitres à Melun… ») : la
    * formulation la plus recherchée du métier (recherche de mots-clés du 7 décembre 2026,
-   * docs/visibilite-locale.md). Le titre de la page (h1) garde `headline`.
+   * docs/visibilite-locale.md). Le titre de l'accueil (h1) est `heroHeadline`.
    */
   searchHeadline: string;
   /** Fin de la description pour les moteurs de recherche (après « … à {ville} »). */
@@ -134,8 +138,11 @@ export type ThemeCopy = {
 export const THEME_COPY: Record<SiteTheme, ThemeCopy> = {
   vitres: {
     headline: "Lavage de vitres",
+    // Choisi par le dirigeant le 7 décembre 2026.
+    heroHeadline: "Des vitres impeccables",
+    heroEyebrow: "Laveur de vitres",
     searchHeadline: "Laveur de vitres",
-    lead: "Fenêtres, baies vitrées, vitrines et parties communes : des vitres nettes et sans traces, pour les particuliers, les commerces et les copropriétés.",
+    lead: "Fenêtres, baies vitrées, vérandas et vitrines, côté intérieur comme côté extérieur. Pour les maisons, les commerces et les copropriétés, avec un devis clair avant toute intervention.",
     servicesTitle: "Des vitres impeccables, chez vous comme dans vos locaux",
     servicesIntro: "Intervention ponctuelle ou passage régulier. Choisissez votre cas : le formulaire est prérempli.",
     metaServices: "fenêtres, baies vitrées, vérandas, vitrines, bureaux et copropriétés",
@@ -143,6 +150,8 @@ export const THEME_COPY: Record<SiteTheme, ThemeCopy> = {
   },
   nettoyage: {
     headline: "Nettoyage et remise en état",
+    heroHeadline: "Nettoyage et remise en état",
+    heroEyebrow: null,
     searchHeadline: "Entreprise de nettoyage",
     lead: "Après travaux, fin de bail, canapés, matelas, bureaux : nous rendons vos lieux propres, dans le détail, avec un devis clair avant toute intervention.",
     servicesTitle: "Du logement au chantier, un nettoyage à la hauteur",
@@ -181,11 +190,61 @@ export function howItWorks(autoReply: boolean): HowItWorksStep[] {
   ];
 }
 
-export const COMMITMENTS: ReadonlyArray<{ title: string; text: string }> = [
+export type Commitment = { title: string; text: string };
+
+export const COMMITMENTS: ReadonlyArray<Commitment> = [
   { title: "Devis gratuit", text: "Sans engagement, établi à partir de votre besoin réel." },
   { title: "Un interlocuteur", text: "La même personne suit votre demande, du premier échange à l'intervention." },
   { title: "Particuliers et pros", text: "Logements, commerces, bureaux et copropriétés." },
 ];
+
+/**
+ * Engagements du haut de l'accueil. Société de vitres : formulés pour les vitres ; « une fois ou
+ * toute l'année » seulement si des formules régulières sont proposées (remises de la grille).
+ */
+export function heroCommitments(theme: SiteTheme, opts: { formulas: boolean }): ReadonlyArray<Commitment> {
+  if (theme !== "vitres") return COMMITMENTS;
+  return [
+    { title: "Devis gratuit en 2 minutes", text: "Sans engagement, établi d'après vos vitres. Photos bienvenues." },
+    { title: "Un seul interlocuteur", text: "La même personne vous suit, de votre demande jusqu'au dernier coup de raclette." },
+    opts.formulas
+      ? { title: "Une fois ou toute l'année", text: "Passage ponctuel ou formule régulière, avec une remise à chaque passage." }
+      : COMMITMENTS[2],
+  ];
+}
+
+/**
+ * Crédit d'impôt « services à la personne » : section de l'accueil et mention du haut de page,
+ * affichées seulement s'il est activé avec le numéro de déclaration (Réglages > Devis).
+ * Règles vérifiées le 7 décembre 2026 (impots.gouv.fr, servicesalapersonne.gouv.fr) : 50 % des
+ * sommes versées, remboursé aux foyers non imposables, plafond de 12 000 € de dépenses par an
+ * (majoré dans certains cas) ; parties communes de copropriété et locaux professionnels exclus.
+ */
+export const TAX_CREDIT_COPY = {
+  eyebrow: "Crédit d'impôt",
+  /** Titre en deux temps : le chiffre en grand, puis la phrase. */
+  rate: "50\u00a0%",
+  title: "de chaque passage vous revient",
+  intro:
+    "Le lavage des vitres de votre logement fait partie des services à la personne : chaque passage ouvre droit à un crédit d'impôt de 50 %, que vous soyez imposable ou non.",
+  steps: [
+    { title: "Vous réglez votre passage", text: "Au prix de votre devis, sans démarche particulière." },
+    { title: "Nous vous envoyons l'attestation", text: "Chaque année, une attestation fiscale récapitule les sommes versées." },
+    {
+      title: "Vous récupérez 50 %",
+      text: "Vous reportez le montant sur votre déclaration de revenus : la moitié est déduite de votre impôt, ou remboursée si vous n'êtes pas imposable.",
+    },
+  ],
+  conditions: [
+    "Pour les particuliers, à leur domicile (résidence principale ou secondaire), locataires comme propriétaires.",
+    "Dans la limite des plafonds légaux : 12 000 € de dépenses par an et par foyer, davantage dans certains cas.",
+    "Hors commerces, bureaux et parties communes de copropriété.",
+  ],
+  /** Mention courte du haut de l'accueil. */
+  heroNote: "Particuliers : 50 % de crédit d'impôt sur chaque passage.",
+  sourceLabel: "Le crédit d'impôt expliqué sur impots.gouv.fr",
+  sourceUrl: "https://www.impots.gouv.fr/particulier/emploi-domicile",
+} as const;
 
 /**
  * Formules d'abonnement de l'accueil (textes à relire par le dirigeant). Les remises ne sont pas

@@ -113,6 +113,8 @@ export type SiteOffers = {
   formulas: SiteFormula[];
   /** Crédit d'impôt « services à la personne » activé avec son numéro (Réglages > Devis). */
   taxCredit: boolean;
+  /** Numéro de déclaration « services à la personne », quand le crédit d'impôt est activé. */
+  sapDeclaration: string | null;
 };
 
 /**
@@ -124,13 +126,11 @@ export const loadSiteOffers = cache(async (): Promise<SiteOffers> => {
   try {
     const db = getDb();
     const [grid, devis] = await Promise.all([loadWindowGrid(db, "vitres"), getSetting(db, "devis")]);
-    return {
-      formulas: siteFormulas(grid?.grid.frequenceRemiseBp),
-      taxCredit: devis.sapActif && devis.sapNumeroDeclaration.trim().length > 0,
-    };
+    const sapDeclaration = devis.sapActif && devis.sapNumeroDeclaration.trim() ? devis.sapNumeroDeclaration.trim() : null;
+    return { formulas: siteFormulas(grid?.grid.frequenceRemiseBp), taxCredit: sapDeclaration !== null, sapDeclaration };
   } catch (err) {
     captureError(err, { source: "site", etape: "lecture-offres" });
-    return { formulas: [], taxCredit: false };
+    return { formulas: [], taxCredit: false, sapDeclaration: null };
   }
 });
 

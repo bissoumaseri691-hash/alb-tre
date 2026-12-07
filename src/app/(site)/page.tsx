@@ -5,10 +5,11 @@ import { QuoteCard } from "@/components/site/quote-card";
 import { FormulasSection } from "@/components/site/formulas-section";
 import { VideoShowcase } from "@/components/site/video-showcase";
 import { CallToAction, Check, FaqSection } from "@/components/site/sections";
+import { TaxCreditSection } from "@/components/site/tax-credit-section";
 import { CARD_SIZES_HALF, CARD_SIZES_THIRD, HERO_SIZES, PhotoFrame, ZONE_SIZES } from "@/components/site/site-photo";
 import { HOME_PHOTOS, photosForCards } from "@/content/photos";
 import { SITE_VIDEOS } from "@/content/videos";
-import { COMMITMENTS, THEME_COPY, howItWorks, faqFor, siteTheme, visibleGroups, type SiteTheme } from "@/content/site";
+import { TAX_CREDIT_COPY, THEME_COPY, heroCommitments, howItWorks, faqFor, siteTheme, visibleGroups, type SiteTheme } from "@/content/site";
 import { servicePageFor } from "@/content/services";
 import { isWindowPlace, isServiceKey, windowPlacesForService, type WindowPlace } from "@/lib/domain";
 import { ZONE_PATH, communePath, sectorsWithPages } from "@/lib/site/communes";
@@ -16,13 +17,14 @@ import { faqJsonLd, localBusinessJsonLd, mainCitiesLabel, serializeJsonLd, type 
 import { prepareDemandeForm, preselectedService } from "@/lib/site/form";
 import { preselectedFrequency } from "@/lib/site/formulas";
 import { loadSiteContext, loadSiteOffers, loadSitePrices } from "@/lib/site/load";
+import { afterTaxCreditCents } from "@/lib/pricing/tax-credit";
 import { euros } from "@/lib/site/prices";
 import { metaDescription } from "@/lib/site/seo";
 
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
-function homeTitle(identity: SiteIdentity, theme: SiteTheme): string {
-  const { headline } = THEME_COPY[theme];
+function homeTitle(identity: SiteIdentity, theme: SiteTheme, kind: "headline" | "heroHeadline" = "headline"): string {
+  const headline = THEME_COPY[theme][kind];
   const where = mainCitiesLabel(identity);
   return where ? `${headline} à ${where}` : headline;
 }
@@ -67,7 +69,8 @@ export default async function HomePage({ searchParams }: Props) {
   const theme = siteTheme(offered);
   const copy = THEME_COPY[theme];
   // Formules d'abonnement : seulement pour une société de vitres (remises de la grille des vitres).
-  const offers = theme === "vitres" ? await loadSiteOffers() : { formulas: [], taxCredit: false };
+  const offers = theme === "vitres" ? await loadSiteOffers() : { formulas: [], taxCredit: false, sapDeclaration: null };
+  const prices = await loadSitePrices();
   const groups = visibleGroups(offered);
   const groupPhotos = photosForCards(groups.map((g) => g.services[0].key));
   const sectors = sectorsWithPages(site);
@@ -84,11 +87,49 @@ export default async function HomePage({ searchParams }: Props) {
   );
 
   const heroPhoto = theme === "vitres" ? HOME_PHOTOS.hero : null;
-  const eyebrow = identity.zoneName ?? (identity.city && identity.department ? `${identity.city} · ${identity.department}` : "Propreté & remise en état");
+  const zoneLabel = identity.zoneName ?? (identity.city && identity.department ? `${identity.city} · ${identity.department}` : null);
+  const eyebrow = copy.heroEyebrow ? (
+    <>
+      {copy.heroEyebrow}
+      {zoneLabel ? (
+        <>
+          {" · "}
+          <span className="whitespace-nowrap">{zoneLabel}</span>
+        </>
+      ) : null}
+    </>
+  ) : (
+    (zoneLabel ?? "Propreté & remise en état")
+  );
+  const windowFromCents = theme === "vitres" ? (prices?.windowFromCents ?? null) : null;
+  // Prix d'appel (grille) et crédit d'impôt (activé avec son numéro) : sous le titre du haut de page.
+  const priceRow =
+    windowFromCents !== null ? (
+      <p className="flex flex-wrap items-center gap-x-3 gap-y-2 text-[#3C4956]">
+        <span className="site-price-tag">
+          Dès <strong className="font-display text-[1.2rem] font-semibold whitespace-nowrap">{euros(windowFromCents)}</strong> la fenêtre
+        </span>
+        {offers.taxCredit ? (
+          <span>
+            soit <strong className="font-semibold whitespace-nowrap text-[#1C2B3A]">{euros(afterTaxCreditCents(windowFromCents))}</strong> après crédit d&apos;impôt
+          </span>
+        ) : (
+          <span>Devis gratuit, réponse rapide</span>
+        )}
+      </p>
+    ) : null;
+  const taxNote = offers.taxCredit ? (
+    <p className="text-[0.95rem] text-[#5B6670]">
+      {TAX_CREDIT_COPY.heroNote}{" "}
+      <a href="#credit-impot" className="font-semibold whitespace-nowrap text-[#1C2B3A] underline decoration-[#C9A46B] decoration-2 underline-offset-4">
+        Comment ça marche
+      </a>
+    </p>
+  ) : null;
   const quoteCard = (
     <QuoteCard form={form} identity={identity} offered={offered} defaultPlace={preselectedPlace(params)} defaultFrequency={preselectedFrequency(params.frequence)} defaultService={service} />
   );
-  const commitments = COMMITMENTS.map((c) => (
+  const commitments = heroCommitments(theme, { formulas: offers.formulas.length > 0 }).map((c) => (
     <li key={c.title} className="flex gap-3">
       <Check />
       <span>
@@ -98,7 +139,7 @@ export default async function HomePage({ searchParams }: Props) {
   ));
   const phoneLine = identity.phoneHref ? (
     <p className="text-[#3C4956]">
-      Vous préférez appeler ?{" "}
+      Vous préférez en parler ? Appelez le{" "}
       <a href={identity.phoneHref} className="font-semibold text-[#1C2B3A] underline underline-offset-4">
         {identity.phone}
       </a>
@@ -121,9 +162,11 @@ export default async function HomePage({ searchParams }: Props) {
           <div className="site-container grid items-start gap-8 py-8 sm:py-10 lg:grid-cols-[1.05fr_0.95fr] lg:gap-x-14 lg:gap-y-12 lg:py-14">
             <div className="space-y-6">
               <p className="site-eyebrow">{eyebrow}</p>
-              <h1 className="site-h1">{homeTitle(identity, theme)}</h1>
+              <h1 className="site-h1">{homeTitle(identity, theme, "heroHeadline")}</h1>
+              {priceRow}
               <PhotoFrame photo={heroPhoto} sizes={HERO_SIZES} eager className="site-photo-feature aspect-[4/3] sm:aspect-[16/10]" />
               <p className="max-w-xl text-lg leading-relaxed text-[#3C4956]">{copy.lead}</p>
+              {taxNote}
             </div>
             <div className="space-y-5">
               {quoteCard}
@@ -137,7 +180,7 @@ export default async function HomePage({ searchParams }: Props) {
           <div className="site-container grid items-start gap-10 py-12 lg:grid-cols-[1.05fr_0.95fr] lg:gap-14 lg:py-20">
             <div className="space-y-7 lg:pt-6">
               <p className="site-eyebrow">{eyebrow}</p>
-              <h1 className="site-h1">{homeTitle(identity, theme)}</h1>
+              <h1 className="site-h1">{homeTitle(identity, theme, "heroHeadline")}</h1>
               <span className="site-vein" aria-hidden="true" />
               <p className="max-w-xl text-lg leading-relaxed text-[#3C4956]">{copy.lead}</p>
               <ul className="space-y-3 text-[1.02rem]">{commitments}</ul>
@@ -198,7 +241,9 @@ export default async function HomePage({ searchParams }: Props) {
         </div>
       </section>
 
-      <FormulasSection formulas={offers.formulas} taxCredit={offers.taxCredit} pricesLink={(await loadSitePrices()) !== null} />
+      <FormulasSection formulas={offers.formulas} taxCredit={offers.taxCredit} pricesLink={prices !== null} />
+
+      <TaxCreditSection sapDeclaration={offers.sapDeclaration} windowFromCents={windowFromCents} />
 
       <section id="fonctionnement" className="site-section site-band scroll-mt-20" aria-labelledby="titre-fonctionnement">
         <div className="site-container">
