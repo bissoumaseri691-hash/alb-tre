@@ -37,6 +37,8 @@ export const DEMO_SITE = {
     { nom: "Secteur Melun", ville: "Melun", communes: ["77288", "77285", "77152", "77487"] },
     { nom: "Secteur Fontainebleau", ville: "Fontainebleau", communes: ["77186", "77014", "77022", "77037", "77441", "77316"] },
   ],
+  // Démo : page Tarifs visible (elle n'existe que si la grille des vitres est réglée).
+  afficherTarifs: true,
 };
 export const DEMO_OWNER_ID = "00000000-0000-4000-8000-00000000d001";
 export const DEMO_EMPLOYEE_ID = "00000000-0000-4000-8000-00000000d002";

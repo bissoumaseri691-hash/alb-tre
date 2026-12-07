@@ -6,6 +6,7 @@
  * d'intervention viennent des réglages ; seuls des libellés neutres servent de repli.
  */
 import type { SettingValue } from "@/lib/settings";
+import { internationalPhone } from "./seo";
 
 export const COMPANY_NAME_PLACEHOLDER = "[NOM_SOCIETE]";
 
@@ -212,7 +213,7 @@ export function localBusinessJsonLd(
   if (identity.legalName) data.legalName = identity.legalName;
   // Fiches de la même entreprise ailleurs : aide Google et les assistants à relier les sources.
   if (identity.profiles.length > 0) data.sameAs = identity.profiles.map((p) => p.url);
-  if (identity.phone) data.telephone = identity.phone;
+  if (identity.phone) data.telephone = internationalPhone(identity.phone);
   if (identity.email) data.email = identity.email;
   if (identity.address) {
     data.address = identity.address.postcode

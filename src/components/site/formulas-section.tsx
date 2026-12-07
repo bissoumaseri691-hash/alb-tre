@@ -9,7 +9,7 @@ import { FORMULAS_COPY } from "@/content/site";
 import type { SiteFormula } from "@/lib/site/formulas";
 import { Check } from "./sections";
 
-export function FormulasSection({ formulas, taxCredit }: { formulas: readonly SiteFormula[]; taxCredit: boolean }) {
+export function FormulasSection({ formulas, taxCredit, pricesLink = false }: { formulas: readonly SiteFormula[]; taxCredit: boolean; pricesLink?: boolean }) {
   if (formulas.length === 0) return null;
   const copy = FORMULAS_COPY;
   return (
@@ -59,6 +59,13 @@ export function FormulasSection({ formulas, taxCredit }: { formulas: readonly Si
           </p>
         ) : null}
         <p className="mt-6 text-center text-sm text-[#5B6670]">{copy.note}</p>
+        {pricesLink ? (
+          <p className="mt-4 text-center">
+            <Link href="/tarifs" className="site-link-arrow">
+              Voir tous nos tarifs
+            </Link>
+          </p>
+        ) : null}
       </div>
     </section>
   );

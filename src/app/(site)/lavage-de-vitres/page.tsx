@@ -8,6 +8,7 @@ import { ZONE_PATH, communePath, sectorsWithPages } from "@/lib/site/communes";
 import { mainCitiesLabel, serializeJsonLd, type SiteIdentity } from "@/lib/site/identity";
 import { prepareDemandeForm } from "@/lib/site/form";
 import { loadSiteContext } from "@/lib/site/load";
+import { metaDescription } from "@/lib/site/seo";
 
 /** Zone d'intervention : secteurs et communes (réglage `site.secteurs`), chacune avec sa page. */
 
@@ -28,9 +29,15 @@ export async function generateMetadata(): Promise<Metadata> {
   const page = await loadPage();
   if (!page) return { title: "Page introuvable", robots: { index: false, follow: false } };
   const { identity, indexable, sectors } = page;
-  const title = `${zoneTitle(identity)} : nos communes | ${identity.name}`;
+  const deptCode = sectors[0]?.communes[0]?.postcode.slice(0, 2) ?? null;
+  const title = identity.zoneName
+    ? `Laveur de vitres en ${identity.zoneName}${deptCode ? ` (${deptCode})` : ""} | ${identity.name}`
+    : `${zoneTitle(identity)} | ${identity.name}`;
   const names = sectors.flatMap((s) => s.communes.map((c) => c.name));
-  const description = `Zone d'intervention : ${names.slice(0, 6).join(", ")}${names.length > 6 ? " et alentours" : ""}. Lavage de vitres pour particuliers, commerces et copropriétés, devis gratuit.`;
+  const description = metaDescription([
+    [`Lavage de vitres à ${names.slice(0, 6).join(", ")}${names.length > 6 ? " et alentours" : ""}.`, `Lavage de vitres à ${names.slice(0, 4).join(", ")} et alentours.`],
+    ["Particuliers, commerces et copropriétés, devis gratuit.", "Devis gratuit."],
+  ]);
   return {
     title: { absolute: title },
     description,

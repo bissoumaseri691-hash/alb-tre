@@ -19,12 +19,14 @@ function PhoneIcon({ className }: { className?: string }) {
   );
 }
 
-export function SiteHeader({ identity, hasZonePage }: { identity: SiteIdentity; hasZonePage: boolean }) {
+export function SiteHeader({ identity, hasZonePage, hasPricesPage = false }: { identity: SiteIdentity; hasZonePage: boolean; hasPricesPage?: boolean }) {
+  // Quatre liens au plus (l'en-tête déborde au-delà) : « Tarifs » remplace « Questions » quand la page existe.
   const nav = [
     { href: "/#prestations", label: "Prestations" },
+    ...(hasPricesPage ? [{ href: "/tarifs", label: "Tarifs" }] : []),
     { href: "/#fonctionnement", label: "Comment ça marche" },
     { href: hasZonePage ? ZONE_PATH : "/#zone", label: "Zone d'intervention" },
-    { href: "/#faq", label: "Questions" },
+    ...(hasPricesPage ? [] : [{ href: "/#faq", label: "Questions" }]),
   ];
   return (
     <header className="site-header">
@@ -65,7 +67,10 @@ export function SiteFooter({
   servicePages,
   communes,
   cookieSettings = false,
+  hasPricesPage = false,
 }: {
+  /** Lien « Tarifs » : seulement quand la page est publiée. */
+  hasPricesPage?: boolean;
   /** Lien « Cookies » (rouvre le bandeau) : seulement quand un pixel est réglé. */
   cookieSettings?: boolean;
   identity: SiteIdentity;
@@ -107,6 +112,13 @@ export function SiteFooter({
                     </Link>
                   </li>
                 ))}
+            {hasPricesPage ? (
+              <li>
+                <Link href="/tarifs" className="site-footer-link">
+                  Tarifs
+                </Link>
+              </li>
+            ) : null}
           </ul>
         </div>
         {communes.length > 0 ? (
@@ -142,7 +154,7 @@ export function SiteFooter({
             ) : null}
             {identity.address ? <li>{identity.address.raw}</li> : null}
             <li>
-              <Link href="/#devis" className="site-footer-link">
+              <Link href="/demande" className="site-footer-link">
                 Demander un devis gratuit
               </Link>
             </li>

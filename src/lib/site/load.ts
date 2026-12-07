@@ -5,12 +5,13 @@ import { getDb } from "@/db";
 import { env } from "@/lib/env";
 import { getActiveServiceArea } from "@/lib/geo";
 import { captureError } from "@/lib/observability";
-import { loadWindowGrid } from "@/lib/pricing/store";
+import { loadPricingConfig, loadWindowGrid } from "@/lib/pricing/store";
 import { getSetting, SETTINGS_DEFAULTS, type SettingValue } from "@/lib/settings";
 import type { ServiceKey } from "@/lib/domain";
 import { clientAutoReplyActive } from "./auto-reply";
 import { validPixelId } from "./consent";
 import { siteFormulas, type SiteFormula } from "./formulas";
+import { publicPrices, type PublicPrices } from "./prices";
 import { buildSiteIdentity, type SiteIdentity, type SiteZone } from "./identity";
 
 export type SiteContext = {
@@ -130,5 +131,27 @@ export const loadSiteOffers = cache(async (): Promise<SiteOffers> => {
   } catch (err) {
     captureError(err, { source: "site", etape: "lecture-offres" });
     return { formulas: [], taxCredit: false };
+  }
+});
+
+/**
+ * Prix publics (page « Tarifs ») : seulement si le dirigeant l'a activée (réglage
+ * `site.afficherTarifs`) et que la grille des particuliers est réglée ; sinon null. Montants tirés
+ * de la grille et du moteur de prix (`publicPrices`). Base indisponible : null, erreur signalée.
+ */
+export const loadSitePrices = cache(async (): Promise<PublicPrices | null> => {
+  const { site, offered } = await loadSiteContext();
+  if (!site.afficherTarifs || !offered.includes("vitres")) return null;
+  try {
+    const db = getDb();
+    const [particuliers, pros, config] = await Promise.all([
+      loadWindowGrid(db, "vitres"),
+      offered.includes("vitres_professionnels") ? loadWindowGrid(db, "vitres_professionnels") : Promise.resolve(null),
+      loadPricingConfig(db),
+    ]);
+    return publicPrices({ particuliers, pros, config });
+  } catch (err) {
+    captureError(err, { source: "site", etape: "lecture-tarifs" });
+    return null;
   }
 });

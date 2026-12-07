@@ -118,6 +118,8 @@ async function ownerChecks(base: string, seeded: DemoSeedResult, remote: Db) {
     contains: ["Lavage de vitres à Fontainebleau", "Étape 1 sur 3", 'value="77300"', "BreadcrumbList", "Rue Grande", "Lavage de vitres à Avon"],
   });
   await check(base, "public", "/lavage-de-vitres/paris", { status: 404 });
+  // Page Tarifs (démo : réglage activé, grille des vitres réglée) : prix de la grille, exemples, FAQ.
+  await check(base, "public", "/tarifs", { status: 200, contains: ["Prix du lavage de vitres à Melun et Fontainebleau", "Minimum par passage", "Combien pour chez vous", "FAQPage", 'href="/tarifs"'] });
   // Visibilité : questions fréquentes balisées, résumé pour les assistants IA.
   await check(base, "public", "/lavage-de-vitres/avon", { status: 200, contains: ['"@type":"FAQPage"', "Vous déplacez-vous pour un studio"] });
   await check(base, "public", "/llms.txt", { status: 200, contains: ["# Nettoyage Démo", "## Zone d'intervention", "## Questions fréquentes"] });

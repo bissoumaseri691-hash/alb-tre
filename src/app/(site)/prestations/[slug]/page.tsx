@@ -30,8 +30,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const data = await loadPage((await params).slug);
   if (!data) return { title: "Page introuvable", robots: { index: false, follow: false } };
   const { page, identity, indexable } = data;
-  const where = mainCitiesLabel(identity);
-  const title = `${page.metaTitle}${where ? ` à ${where}` : ""} | ${identity.name}`;
+  // Ville principale seulement (titre court) : les autres communes ont leur propre page.
+  const city = identity.mainCities[0] ?? identity.city;
+  const title = `${page.metaTitle}${city ? ` à ${city}` : ""} | ${identity.name}`;
   return {
     title: { absolute: title },
     description: page.metaDescription,

@@ -3,6 +3,7 @@ import "server-only";
  * Réglages > « Site et prestations » : trois valeurs jusqu'ici modifiables seulement en base.
  * - prestations proposées (`collecte.prestationsProposees`) : site, formulaires, agent 1 ;
  * - présentation de la zone sur le site (`site` : nom de la zone, secteurs et leurs communes) ;
+ * - page « Tarifs » du site (`site.afficherTarifs`) ;
  * - check-list proposée à chaque nouvelle intervention (`interventions.checklist`).
  * Propriétaire uniquement (`settings:edit`), revérifié ici.
  */
@@ -60,8 +61,20 @@ export async function saveSiteSettings(db: Db, actor: Actor, form: FormData): Pr
     secteurs.push({ nom, ville, communes: parsed.codes });
   }
   if (secteurs.length > SITE_SECTORS_MAX) return actionError(`${SITE_SECTORS_MAX} secteurs au plus.`);
-  await updateSetting(db, "site", actor.id, () => ({ nomZone, secteurs }));
+  await updateSetting(db, "site", actor.id, (current) => ({ ...current, nomZone, secteurs }));
   return actionOk("Présentation de la zone enregistrée : le site est à jour.");
+}
+
+/** Page « Tarifs » du site : case `afficherTarifs` (prix tirés de la grille, jamais saisis ici). */
+export async function saveSitePricesSettings(db: Db, actor: Actor, form: FormData): Promise<ActionResult> {
+  if (!can(actor, "settings:edit")) return actionError(FORBIDDEN);
+  const afficherTarifs = form.get("afficherTarifs") === "on";
+  await updateSetting(db, "site", actor.id, (current) => ({ ...current, afficherTarifs }));
+  return actionOk(
+    afficherTarifs
+      ? "Page Tarifs publiée : elle affiche les prix de la grille tarifaire des vitres."
+      : "Page Tarifs retirée : le site n'affiche plus aucun prix.",
+  );
 }
 
 const ChecklistFormSchema = z.object({

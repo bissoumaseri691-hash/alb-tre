@@ -1,6 +1,7 @@
 import type { MetadataRoute } from "next";
 import { getDb } from "@/db";
 import { captureError } from "@/lib/observability";
+import { loadWindowGrid } from "@/lib/pricing/store";
 import { SETTINGS_DEFAULTS, getSetting } from "@/lib/settings";
 import { siteUrl } from "@/lib/site/load";
 import { sitemapEntries } from "@/lib/site/sitemap";
@@ -12,7 +13,10 @@ async function loadSettings() {
   try {
     const db = getDb();
     const [collecte, site] = await Promise.all([getSetting(db, "collecte"), getSetting(db, "site")]);
-    return { offered: collecte.prestationsProposees, site };
+    const offered = collecte.prestationsProposees;
+    // Même règle que la page : réglage activé, vitres proposées et grille des particuliers réglée.
+    const pricesPage = site.afficherTarifs && offered.includes("vitres") && (await loadWindowGrid(db, "vitres")) !== null;
+    return { offered, site, pricesPage };
   } catch (err) {
     captureError(err, { source: "site", etape: "plan-du-site" });
     return { offered: [...SETTINGS_DEFAULTS.collecte.prestationsProposees], site: structuredClone(SETTINGS_DEFAULTS.site) };

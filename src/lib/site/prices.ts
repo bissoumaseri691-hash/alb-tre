@@ -1,0 +1,262 @@
+/**
+ * Page « Tarifs » du site (réglage `site.afficherTarifs`, décision du dirigeant) : prix publics
+ * lus dans la grille des vitres (Réglages > Grille tarifaire) et exemples calculés par le moteur
+ * de prix, celui-là même qui chiffre les devis. AUCUN montant n'est écrit ici ni produit par
+ * l'IA : sans grille, rien n'est affiché. Fonction PURE (testée).
+ *
+ * Pourquoi cette page : « prix laveur de vitres », « tarif nettoyage vitres »… sont parmi les
+ * recherches les plus fréquentes du métier, et les assistants IA citent volontiers un prix
+ * indicatif (recherche du 7 décembre 2026, docs/visibilite-locale.md).
+ */
+import { WINDOW_ITEMS, WINDOW_ITEM_LABELS, type ContactType, type ServiceKey, type WindowDetails, type WindowItem } from "@/lib/domain";
+import { BP_ONE, applyBp, formatPercent, priceWindows, type PricingConfig, type StoredWindowGrid } from "@/lib/pricing";
+import { siteFormulas, type SiteFormula } from "./formulas";
+
+/** Adresse de la page. */
+export const PRICES_PATH = "/tarifs";
+
+export type PriceAudience = "particuliers" | "pros";
+
+export type PublicPriceRow = { item: WindowItem; label: string; cents: number };
+
+export type PublicPriceTable = {
+  audience: PriceAudience;
+  /** Prix d'une vitre de chaque type chiffré, intérieur et extérieur. */
+  rows: PublicPriceRow[];
+  /** Minimum par passage. */
+  minimumCents: number;
+  /** Forfait véranda ; null = pas de forfait (sur visite). */
+  verandaCents: number | null;
+  /** « TVA non applicable », « TTC » ou « HT ». */
+  taxLabel: string;
+};
+
+export type PriceExample = {
+  audience: PriceAudience;
+  title: string;
+  /** Prix d'un passage unique. */
+  oneOffCents: number;
+  /** Prix d'un passage avec la formule régulière la plus courante, si elle a une remise. */
+  regular: { label: string; cents: number } | null;
+  taxLabel: string;
+};
+
+export type PublicPrices = {
+  particuliers: PublicPriceTable | null;
+  pros: PublicPriceTable | null;
+  /** Prix d'une fenêtre (particuliers, deux côtés) : « dès 10 € la fenêtre ». */
+  windowFromCents: number | null;
+  /** Formules d'abonnement (remises de la grille des particuliers). */
+  formulas: SiteFormula[];
+  /** Ce qui fait varier le prix, avec les valeurs de la grille. */
+  adjustments: string[];
+  /** Frais de déplacement par tranche ; vide si aucun frais. */
+  travel: Array<{ label: string; cents: number }>;
+  vatFranchise: boolean;
+  examples: PriceExample[];
+};
+
+export type PricesInput = {
+  /** Grille des particuliers (`vitres`). */
+  particuliers: StoredWindowGrid | null;
+  /** Grille des commerces et bureaux (`vitres_professionnels`), si la prestation est proposée. */
+  pros: StoredWindowGrid | null;
+  config: PricingConfig;
+};
+
+const FREQUENCY_ADJECTIVE = { semestriel: "2 fois par an", trimestriel: "tous les 3 mois", mensuel: "tous les mois" } as const;
+
+function taxLabel(config: PricingConfig, audience: PriceAudience): string {
+  if (config.tvaMode === "franchise") return "TVA non applicable";
+  return audience === "particuliers" ? "TTC" : "HT";
+}
+
+/** Prix affiché d'un montant HT : TTC pour les particuliers si la TVA s'applique, sinon tel quel. */
+function shown(htCents: number, config: PricingConfig, audience: PriceAudience): number {
+  if (config.tvaMode === "franchise" || audience === "pros") return htCents;
+  return htCents + applyBp(htCents, config.tauxTvaParticulierBp);
+}
+
+function table(stored: StoredWindowGrid | null, config: PricingConfig, audience: PriceAudience): PublicPriceTable | null {
+  if (!stored) return null;
+  const rows = WINDOW_ITEMS.flatMap((item) => {
+    const article = stored.grid.articles[item];
+    return article && article.prixCents > 0 ? [{ item, label: WINDOW_ITEM_LABELS[item], cents: shown(article.prixCents, config, audience) }] : [];
+  });
+  if (rows.length === 0) return null;
+  return {
+    audience,
+    rows,
+    minimumCents: shown(stored.minimumCents, config, audience),
+    verandaCents: stored.grid.veranda && stored.grid.veranda.prixCents > 0 ? shown(stored.grid.veranda.prixCents, config, audience) : null,
+    taxLabel: taxLabel(config, audience),
+  };
+}
+
+function adjustments(stored: StoredWindowGrid, config: PricingConfig): string[] {
+  const g = stored.grid;
+  const out: string[] = [];
+  if (g.cotesBp.exterieur > 0 && g.cotesBp.exterieur < BP_ONE) out.push(`Extérieur seulement : ${formatPercent(g.cotesBp.exterieur)} du prix d'une vitre.`);
+  if (g.cotesBp.interieur > 0 && g.cotesBp.interieur < BP_ONE) out.push(`Intérieur seulement : ${formatPercent(g.cotesBp.interieur)} du prix d'une vitre.`);
+  if (g.petitsCarreauxBp > 0) out.push(`Fenêtres à petits carreaux : +${formatPercent(g.petitsCarreauxBp)} sur les vitres.`);
+  if (g.encadrementsBp > 0) out.push(`Cadres et rebords lavés aussi : +${formatPercent(g.encadrementsBp)} sur les vitres.`);
+  if (g.salissureBp.tres_sale > BP_ONE) out.push(`Vitres très encrassées (plusieurs années sans nettoyage) : +${formatPercent(g.salissureBp.tres_sale - BP_ONE)} sur les vitres.`);
+  const { aPartirDe, parEtageCents } = g.etageSansAscenseur;
+  if (parEtageCents > 0) {
+    out.push(`Appartement sans ascenseur : +${euros(shown(parEtageCents, config, "particuliers"))} par étage à partir du ${aPartirDe}ᵉ.`);
+  }
+  for (const [height, label] of [
+    ["un_etage", "Maison à un étage"],
+    ["plusieurs_etages", "Maison à plusieurs étages"],
+  ] as const) {
+    const bp = g.hauteurBp[height];
+    if (bp === null) out.push(`${label} : prix établi après une visite.`);
+    else if (bp > 0) out.push(`${label} : +${formatPercent(bp)}.`);
+  }
+  return out;
+}
+
+/** « 10 € », « 12,50 € » : montant public lisible (centimes entiers, sans flottant). */
+export function euros(cents: number): string {
+  const whole = Math.trunc(cents / 100);
+  const rest = Math.abs(cents % 100);
+  const head = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 }).format(whole);
+  return rest === 0 ? `${head} €` : `${head},${String(rest).padStart(2, "0")} €`;
+}
+
+type ExampleSpec = {
+  audience: PriceAudience;
+  service: ServiceKey;
+  clientType: ContactType;
+  title: string;
+  details: Omit<WindowDetails, "frequence">;
+  floor: number | null;
+  hasElevator: boolean | null;
+};
+
+/** Cas types chiffrés par le moteur (sans déplacement) ; un cas que la grille ne chiffre pas est omis. */
+const EXAMPLES: readonly ExampleSpec[] = [
+  {
+    audience: "particuliers",
+    service: "vitres",
+    clientType: "particulier",
+    title: "Maison : 8 fenêtres, 2 portes-fenêtres et 1 baie vitrée, intérieur et extérieur",
+    details: { lieu: "maison", quantites: { fenetres: 8, portesFenetres: 2, baies: 1 }, cotes: "les_deux", hauteur: "un_etage", options: [] },
+    floor: null,
+    hasElevator: null,
+  },
+  {
+    audience: "particuliers",
+    service: "vitres",
+    clientType: "particulier",
+    title: "Appartement avec ascenseur : 4 fenêtres et 1 porte-fenêtre, intérieur et extérieur",
+    details: { lieu: "appartement", quantites: { fenetres: 4, portesFenetres: 1 }, cotes: "les_deux", options: [] },
+    floor: 2,
+    hasElevator: true,
+  },
+  {
+    audience: "pros",
+    service: "vitres_professionnels",
+    clientType: "pro",
+    title: "Commerce : 2 vitrines et 1 porte vitrée, intérieur et extérieur",
+    details: { lieu: "commerce", quantites: { vitrines: 2, portesVitrees: 1 }, cotes: "les_deux", hauteur: "plain_pied", options: [] },
+    floor: null,
+    hasElevator: null,
+  },
+];
+
+function examples(input: PricesInput, formulas: SiteFormula[]): PriceExample[] {
+  // Formule montrée dans les exemples : tous les 3 mois si elle a une remise, sinon la première.
+  const formula = formulas.find((f) => f.frequency === "trimestriel") ?? formulas[0] ?? null;
+  return EXAMPLES.flatMap((spec) => {
+    const stored = spec.audience === "particuliers" ? input.particuliers : input.pros;
+    if (!stored) return [];
+    const price = (frequence: WindowDetails["frequence"]) => {
+      const result = priceWindows(
+        {
+          service: spec.service,
+          clientType: spec.clientType,
+          details: { ...spec.details, frequence },
+          soilingLevel: "standard",
+          floor: spec.floor,
+          hasElevator: spec.hasElevator,
+          distanceKm: null,
+        },
+        stored,
+        input.config,
+      );
+      if (result.kind !== "devis") return null;
+      return spec.audience === "particuliers" ? result.totalTtcCents : result.totalHtCents;
+    };
+    const oneOff = price("une_fois");
+    if (oneOff === null) return [];
+    const regularCents = formula ? price(formula.frequency) : null;
+    return [
+      {
+        audience: spec.audience,
+        title: spec.title,
+        oneOffCents: oneOff,
+        regular: formula && regularCents !== null && regularCents < oneOff ? { label: FREQUENCY_ADJECTIVE[formula.frequency], cents: regularCents } : null,
+        taxLabel: taxLabel(input.config, spec.audience),
+      },
+    ];
+  });
+}
+
+/** Prix publics ; null si la grille des particuliers n'est pas réglée (la page n'existe pas). */
+export function publicPrices(input: PricesInput): PublicPrices | null {
+  const particuliers = table(input.particuliers, input.config, "particuliers");
+  if (!particuliers || !input.particuliers) return null;
+  const formulas = siteFormulas(input.particuliers.grid.frequenceRemiseBp);
+  const tranches = input.config.travelFees.tranches;
+  const travel = tranches.some((t) => t.montantCents > 0)
+    ? tranches.map((t, i) => ({
+        label: i === 0 ? `Jusqu'à ${t.jusquaKm} km` : `De ${tranches[i - 1].jusquaKm} à ${t.jusquaKm} km`,
+        cents: shown(t.montantCents, input.config, "particuliers"),
+      }))
+    : [];
+  return {
+    particuliers,
+    pros: table(input.pros, input.config, "pros"),
+    windowFromCents: particuliers.rows.find((r) => r.item === "fenetres")?.cents ?? null,
+    formulas,
+    adjustments: adjustments(input.particuliers, input.config),
+    travel,
+    vatFranchise: input.config.tvaMode === "franchise",
+    examples: examples(input, formulas),
+  };
+}
+
+/** Questions fréquentes de la page Tarifs : réponses construites à partir des mêmes chiffres. */
+export function pricesFaq(prices: PublicPrices, where: string | null): Array<{ question: string; answer: string }> {
+  const p = prices.particuliers;
+  const items: Array<{ question: string; answer: string }> = [];
+  const firstExample = prices.examples.find((e) => e.audience === "particuliers");
+  if (p) {
+    const unitList = p.rows.map((r) => `${r.label.toLowerCase()} ${euros(r.cents)}`).join(", ");
+    items.push({
+      question: `Combien coûte un lavage de vitres${where ? ` à ${where}` : ""} ?`,
+      answer:
+        `Le prix dépend du nombre et du type de vitres : ${unitList}, intérieur et extérieur compris. ` +
+        `Minimum de ${euros(p.minimumCents)} par passage.` +
+        (firstExample ? ` Exemple : ${lowerFirst(firstExample.title)}, ${euros(firstExample.oneOffCents)}.` : ""),
+    });
+  }
+  if (prices.formulas.length > 0) {
+    items.push({
+      question: "Est-ce moins cher avec un passage régulier ?",
+      answer: `Oui : ${prices.formulas.map((f) => `${f.discountLabel} ${FREQUENCY_ADJECTIVE[f.frequency]}`).join(", ")} sur le prix de chaque passage, sans engagement de durée.`,
+    });
+  }
+  if (p) {
+    items.push({
+      question: "Le devis est-il gratuit ?",
+      answer: "Oui. Décrivez vos vitres dans le formulaire (photos bienvenues) : le devis est gratuit et sans engagement. Une visite est proposée seulement quand l'accès ou la hauteur l'exigent.",
+    });
+  }
+  return items;
+}
+
+function lowerFirst(text: string): string {
+  return text.charAt(0).toLowerCase() + text.slice(1);
+}

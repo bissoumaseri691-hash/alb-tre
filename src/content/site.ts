@@ -120,6 +120,12 @@ export type ThemeCopy = {
   lead: string;
   servicesTitle: string;
   servicesIntro: string;
+  /**
+   * Titre de l'onglet et des résultats de recherche (« Laveur de vitres à Melun… ») : la
+   * formulation la plus recherchée du métier (recherche de mots-clés du 7 décembre 2026,
+   * docs/visibilite-locale.md). Le titre de la page (h1) garde `headline`.
+   */
+  searchHeadline: string;
   /** Fin de la description pour les moteurs de recherche (après « … à {ville} »). */
   metaServices: string;
   footerIntro: string;
@@ -128,18 +134,20 @@ export type ThemeCopy = {
 export const THEME_COPY: Record<SiteTheme, ThemeCopy> = {
   vitres: {
     headline: "Lavage de vitres",
+    searchHeadline: "Laveur de vitres",
     lead: "Fenêtres, baies vitrées, vitrines et parties communes : des vitres nettes et sans traces, pour les particuliers, les commerces et les copropriétés.",
     servicesTitle: "Des vitres impeccables, chez vous comme dans vos locaux",
     servicesIntro: "Intervention ponctuelle ou passage régulier. Choisissez votre cas : le formulaire est prérempli.",
-    metaServices: "fenêtres, baies vitrées, vérandas, vitrines de commerce, bureaux et copropriétés",
+    metaServices: "fenêtres, baies vitrées, vérandas, vitrines, bureaux et copropriétés",
     footerIntro: "Lavage de vitres pour les particuliers, les commerces, les bureaux et les copropriétés",
   },
   nettoyage: {
     headline: "Nettoyage et remise en état",
+    searchHeadline: "Entreprise de nettoyage",
     lead: "Après travaux, fin de bail, canapés, matelas, bureaux : nous rendons vos lieux propres, dans le détail, avec un devis clair avant toute intervention.",
     servicesTitle: "Du logement au chantier, un nettoyage à la hauteur",
     servicesIntro: "Chaque intervention est préparée selon le lieu, son état et vos délais. Choisissez une prestation : le formulaire est prérempli.",
-    metaServices: "nettoyage après travaux, ménage de fin de bail, canapés, matelas, bureaux et copropriétés",
+    metaServices: "après travaux, fin de bail, canapés, matelas, bureaux et copropriétés",
     footerIntro: "Nettoyage et remise en état pour les particuliers, les professionnels et les copropriétés",
   },
 };

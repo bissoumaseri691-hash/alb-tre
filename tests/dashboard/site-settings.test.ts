@@ -2,7 +2,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createTestDb, type TestDb } from "@/db/testing";
 import { insertUser } from "@/lib/crm/test-fixtures";
-import { parseCitycodes, saveChecklistSettings, saveOfferedServices, saveSiteSettings } from "@/lib/dashboard/site-settings";
+import { parseCitycodes, saveChecklistSettings, saveOfferedServices, saveSitePricesSettings, saveSiteSettings } from "@/lib/dashboard/site-settings";
 import { getSetting, seedDefaultSettings } from "@/lib/settings";
 
 let t: TestDb;
@@ -63,10 +63,28 @@ describe("zone présentée sur le site", () => {
       ]),
     );
     expect(result.ok).toBe(true);
-    expect(await getSetting(t.db, "site")).toEqual({ nomZone: "Sud Seine-et-Marne", secteurs: [{ nom: "Secteur Melun", ville: "Melun", communes: ["77288", "77285"] }] });
+    expect(await getSetting(t.db, "site")).toEqual({
+      nomZone: "Sud Seine-et-Marne",
+      secteurs: [{ nom: "Secteur Melun", ville: "Melun", communes: ["77288", "77285"] }],
+      afficherTarifs: false,
+    });
     expect(await saveSiteSettings(t.db, owner, form([["secteur_0_nom", "Secteur sans ville"]]))).toMatchObject({ ok: false });
     expect(await saveSiteSettings(t.db, owner, form([["secteur_0_nom", "S"], ["secteur_0_ville", "V"], ["secteur_0_communes", "Melun"]]))).toMatchObject({ ok: false });
     expect((await getSetting(t.db, "site")).nomZone).toBe("Sud Seine-et-Marne");
+  });
+});
+
+describe("page Tarifs du site", () => {
+  it("case cochée ou non, sans toucher à la zone ; refusé à un employé", async () => {
+    await saveSiteSettings(t.db, owner, form([["nomZone", "Sud Seine-et-Marne"], ["secteur_0_nom", "Secteur Melun"], ["secteur_0_ville", "Melun"], ["secteur_0_communes", "77288"]]));
+    expect((await saveSitePricesSettings(t.db, owner, form([["afficherTarifs", "on"]]))).ok).toBe(true);
+    expect(await getSetting(t.db, "site")).toMatchObject({ nomZone: "Sud Seine-et-Marne", afficherTarifs: true });
+    // Enregistrer la zone garde la page Tarifs telle quelle.
+    await saveSiteSettings(t.db, owner, form([["nomZone", "Zone B"], ["secteur_0_nom", "Secteur Melun"], ["secteur_0_ville", "Melun"], ["secteur_0_communes", "77288"]]));
+    expect(await getSetting(t.db, "site")).toMatchObject({ nomZone: "Zone B", afficherTarifs: true });
+    expect((await saveSitePricesSettings(t.db, owner, form([]))).ok).toBe(true);
+    expect((await getSetting(t.db, "site")).afficherTarifs).toBe(false);
+    expect(await saveSitePricesSettings(t.db, employee, form([["afficherTarifs", "on"]]))).toMatchObject({ ok: false });
   });
 });
 

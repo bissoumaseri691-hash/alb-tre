@@ -13,7 +13,9 @@ import { ZONE_PATH, communePath, sectorsWithPages } from "@/lib/site/communes";
 import { faqJsonLd, localBusinessJsonLd, mainCitiesLabel, serializeJsonLd, type SiteIdentity } from "@/lib/site/identity";
 import { prepareDemandeForm, preselectedService } from "@/lib/site/form";
 import { preselectedFrequency } from "@/lib/site/formulas";
-import { loadSiteContext, loadSiteOffers } from "@/lib/site/load";
+import { loadSiteContext, loadSiteOffers, loadSitePrices } from "@/lib/site/load";
+import { euros } from "@/lib/site/prices";
+import { metaDescription } from "@/lib/site/seo";
 
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
@@ -27,9 +29,16 @@ export async function generateMetadata(): Promise<Metadata> {
   const { identity, indexable, offered } = await loadSiteContext();
   const theme = siteTheme(offered);
   const copy = THEME_COPY[theme];
-  const title = `${homeTitle(identity, theme)} | ${identity.name}`;
+  const where = mainCitiesLabel(identity);
+  const title = `${where ? `${copy.searchHeadline} à ${where}` : copy.searchHeadline} | ${identity.name}`;
   const zone = identity.zoneName ? ` (${identity.zoneName})` : identity.department ? ` (${identity.department})` : "";
-  const description = `${homeTitle(identity, theme)}${zone} : ${copy.metaServices}. Devis gratuit et sans engagement, photos bienvenues.`;
+  const prices = theme === "vitres" ? await loadSitePrices() : null;
+  const from = prices?.windowFromCents ?? null;
+  const description = metaDescription([
+    [`${homeTitle(identity, theme)}${zone} : ${copy.metaServices}.`, `${homeTitle(identity, theme)} : ${copy.metaServices}.`],
+    from !== null ? [`Dès ${euros(from)} la fenêtre.`] : [],
+    ["Devis gratuit et sans engagement, photos bienvenues.", "Devis gratuit, photos bienvenues.", "Devis gratuit."],
+  ]);
   return {
     title: { absolute: title },
     description,
@@ -160,7 +169,7 @@ export default async function HomePage({ searchParams }: Props) {
         </div>
       </section>
 
-      <FormulasSection formulas={offers.formulas} taxCredit={offers.taxCredit} />
+      <FormulasSection formulas={offers.formulas} taxCredit={offers.taxCredit} pricesLink={(await loadSitePrices()) !== null} />
 
       <section id="fonctionnement" className="site-section site-band scroll-mt-20" aria-labelledby="titre-fonctionnement">
         <div className="site-container">

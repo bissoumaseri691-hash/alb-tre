@@ -10,11 +10,17 @@ import { ZONE_PATH, communePath, publishedCommunes } from "./communes";
 
 export type SitemapEntry = { path: string; priority: number; changeFrequency: "monthly" | "yearly" };
 
-export function sitemapEntries(p: { offered: readonly string[]; site: SettingValue<"site"> }): SitemapEntry[] {
+export function sitemapEntries(p: {
+  offered: readonly string[];
+  site: SettingValue<"site">;
+  /** Page « Tarifs » publiée (réglage activé et grille des particuliers réglée). */
+  pricesPage?: boolean;
+}): SitemapEntry[] {
   const entries: SitemapEntry[] = [
     { path: "/", priority: 1, changeFrequency: "monthly" },
     { path: "/demande", priority: 0.8, changeFrequency: "monthly" },
   ];
+  if (p.pricesPage) entries.push({ path: "/tarifs", priority: 0.8, changeFrequency: "monthly" });
   for (const page of offeredServicePages(p.offered)) {
     entries.push({ path: `/prestations/${page.slug}`, priority: 0.8, changeFrequency: "monthly" });
   }

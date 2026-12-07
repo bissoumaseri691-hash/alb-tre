@@ -29,6 +29,7 @@ const PUBLIC_PREFIXES: readonly string[] = [
   "/prestations",
   "/lavage-de-vitres",
   "/mentions-legales",
+  "/tarifs",
   "/demande",
   "/completer",
   "/desinscription",

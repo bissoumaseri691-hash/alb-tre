@@ -11,6 +11,7 @@ const SITE: SettingValue<"site"> = {
     { nom: "Secteur Fontainebleau", ville: "Fontainebleau", communes: ["77186", "77014", "77316"] },
     { nom: "Secteur vide", ville: "Nulle part", communes: ["99998"] },
   ],
+  afficherTarifs: false,
 };
 
 describe("communes publiées", () => {
@@ -52,6 +53,11 @@ describe("plan du site", () => {
       `${ZONE_PATH}/moret-loing-et-orvanne`,
       "/confidentialite",
     ]);
+  });
+
+  it("page Tarifs seulement quand elle est publiée", () => {
+    expect(sitemapEntries({ offered: ["vitres"], site: SITE }).map((e) => e.path)).not.toContain("/tarifs");
+    expect(sitemapEntries({ offered: ["vitres"], site: SITE, pricesPage: true }).map((e) => e.path).slice(0, 3)).toEqual(["/", "/demande", "/tarifs"]);
   });
 
   it("sans prestation de vitres, ni zone ni communes", () => {

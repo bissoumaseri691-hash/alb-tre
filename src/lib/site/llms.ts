@@ -8,8 +8,16 @@ import { mainCitiesLabel, type SiteIdentity } from "./identity";
 import { offeredServicePages } from "@/content/services";
 import { THEME_COPY, faqFor, siteTheme } from "@/content/site";
 import type { SettingValue } from "@/lib/settings";
+import { PRICES_PATH, euros, type PublicPrices } from "./prices";
 
-export function buildLlmsTxt(p: { identity: SiteIdentity; siteUrl: string; offered: readonly string[]; site: SettingValue<"site"> }): string {
+export function buildLlmsTxt(p: {
+  identity: SiteIdentity;
+  siteUrl: string;
+  offered: readonly string[];
+  site: SettingValue<"site">;
+  /** Prix publics (page Tarifs publiée), sinon rien n'est écrit sur les prix. */
+  prices?: PublicPrices | null;
+}): string {
   const { identity, siteUrl } = p;
   const theme = siteTheme(p.offered);
   const copy = THEME_COPY[theme];
@@ -37,6 +45,19 @@ export function buildLlmsTxt(p: { identity: SiteIdentity; siteUrl: string; offer
     out.push("## Prestations", "");
     for (const s of services) out.push(`- [${s.h1}](${siteUrl}/prestations/${s.slug}) : ${s.intro}`);
     out.push("");
+  }
+
+  const prices = p.prices ?? null;
+  if (prices?.particuliers) {
+    out.push(`## Tarifs (${prices.particuliers.taxLabel})`, "");
+    for (const table of [prices.particuliers, prices.pros]) {
+      if (!table) continue;
+      const who = table.audience === "particuliers" ? "Particuliers" : "Commerces et bureaux";
+      const list = table.rows.map((r) => `${r.label.toLowerCase()} ${euros(r.cents)}`).join(", ");
+      out.push(`- ${who} : ${list} (par vitre, intérieur et extérieur) ; minimum ${euros(table.minimumCents)} par passage.`);
+    }
+    if (prices.formulas.length > 0) out.push(`- Passage régulier : ${prices.formulas.map((f) => f.discountLabel).join(", ")} selon le rythme.`);
+    out.push(`- [Tous les tarifs et des exemples chiffrés](${siteUrl}${PRICES_PATH})`, "");
   }
 
   const sectors = sectorsWithPages(p.site);

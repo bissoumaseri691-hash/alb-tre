@@ -2,6 +2,24 @@
 
 Personne ne peut garantir la première place : Google et les assistants classent les entreprises locales surtout selon **la pertinence** (ce que tu fais), **la proximité** (ta zone) et **la notoriété** (avis, fiches, liens). Le site fait sa part (voir la fin) ; le reste se joue sur tes fiches, que toi seul peux gérer.
 
+## 0. Audit du 7 décembre 2026 (OpenSEO, Google vu depuis Melun) : à faire dans cet ordre
+
+**Constat principal : Google n'a le droit d'indexer aucune page du site.** Vercel ajoute l'en-tête `X-Robots-Tag: noindex` à toutes les réponses de l'adresse automatique `alb-tre-nniinn.vercel.app` (vérifié avec curl, y compris sur `robots.txt` et les fichiers statiques). Ce n'est pas le code : l'adresse du CRM, `albatre-crm.vercel.app`, ajoutée à la main dans Vercel, n'a pas cet en-tête. Résultat : le site n'apparaît dans les 20 premiers résultats d'aucune recherche testée, même « albâtre lavage de vitres ».
+
+1. **Donner au site une vraie adresse** (domaine), puis `APP_URL` = cette adresse dans Vercel et redéployer. Libres le 7 décembre : `albâtre.fr` (accent : gênant à taper et dans les emails), `albatre-vitres.fr`, `albatre77.fr`, `albatre-melun.fr` (environ 8 à 15 € par an). `albatre.fr` est pris depuis 2017. Ne pas rediriger l'ancienne adresse : les webhooks Meta et Inngest y sont branchés. Solution gratuite et immédiate en attendant : ajouter dans Vercel une adresse choisie, par exemple `albatre-vitres.vercel.app` (comme pour le CRM), puis `APP_URL`.
+2. **Google Search Console** sur la nouvelle adresse : validation DNS pour un domaine, ou balise (`GOOGLE_SITE_VERIFICATION` dans Vercel) pour une adresse vercel.app ; envoyer `sitemap.xml`. Même chose dans Bing Webmaster Tools (`BING_SITE_VERIFICATION`, ou import depuis Search Console) : ChatGPT et Copilot s'appuient sur Bing.
+3. **Fiche Google** (aujourd'hui : « Albâtre - Service de nettoyage », 0 avis, 6 photos, aucun site web, absente des 20 premiers résultats Maps pour « nettoyage de vitres » autour de Melun) :
+   - catégorie principale **« Entreprise de nettoyage de vitres »** (c'est celle des concurrents en tête : J M Soares 94 avis, K-Vitres 73 avis, YAK Clean 140 avis) ; garder « Service de nettoyage » en catégorie secondaire ;
+   - nom : « Albâtre » seulement ;
+   - **adresse** : la fiche est placée vers Guignes (environ 25 km à l'est de Melun) alors que l'adresse de l'entreprise est 41G avenue de Corbeil à Melun ; mettre l'adresse de Melun (masquée si tu ne reçois pas de clients) : la proximité compte beaucoup sur Maps ;
+   - **site web** : l'adresse du site avec `?utm_source=google&utm_medium=fiche` ;
+   - description : la fiche parle de canapés, matelas, fin de chantier, Val-de-Marne, Saint-Maur ; le site ne parle que de vitres autour de Melun et Fontainebleau. Aligner les deux sur ce que tu fais vraiment ;
+   - **avis** : objectif 20 avis réels dans les premiers mois (demande à chaque client) ;
+   - dans Réglages > Société > Présence en ligne : lien de la fiche `https://www.google.com/maps?cid=17515231980170057171` et lien d'avis `https://search.google.com/local/writereview?placeid=ChIJk3c6_x5BmKER0xWZsK-aEvM` (retrouvés par l'audit, même numéro de téléphone).
+4. **Page Tarifs** : à activer dans Réglages > Site et prestations (voir « Ce que le site fait déjà »).
+
+Demande mesurée (France, volumes mensuels Google estimés) : « nettoyage vitres » 14 800 (surtout des particuliers qui cherchent comment nettoyer eux-mêmes), « laveur de vitres » 9 900, « nettoyage de vitres » 3 600, « laveur de vitres particulier » 720, « nettoyage vitres particulier » 590, « lavage de vitres » 590, prix et tarifs (« prix laveur de vitres », « tarif nettoyage vitres »…) environ 800 au total, « nettoyage véranda » 260. Les recherches avec le nom d'une ville (« lavage de vitres melun ») sont trop rares pour être chiffrées : Google montre d'abord les fiches Maps proches, d'où l'importance de la fiche. Concurrents en première page sur « lavage de vitres melun » : laveurdecarreaux.com (1er), pagesjaunes.fr, mavitreclean.fr (« dès 5 €/vitre » dans le titre), cleanolia.fr, travaux.com. Sur Maps : J M Soares (Nandy), Moutinho Clean, Brillance-Net, K-Vitres (Corbeil). Un résumé IA de Google apparaît sur toutes ces recherches.
+
 ## 1. Ta fiche Google (le levier n° 1, et la source de Gemini)
 
 Gemini, les réponses IA de Google et Google Maps s'appuient sur l'index Google et sur les fiches Google Business Profile.
@@ -52,3 +70,4 @@ Même nom, même téléphone, même zone sur le site (Réglages > Société), Go
 - Données structurées lues par Google et les assistants : entreprise et zone, prestations, fil d'Ariane, questions fréquentes, liens vers tes fiches (`sameAs`).
 - `sitemap.xml`, `robots.txt` (ouvert aux moteurs et aux assistants en production), `llms.txt` (résumé pour les assistants IA ; Google a dit ne pas s'en servir, d'autres le lisent).
 - Pages rapides sur téléphone (affichage principal en moins d'une seconde mesuré en 4G lente simulée).
+- Depuis le 7 décembre 2026 : titres des pages sur les mots les plus recherchés (« Laveur de vitres à Melun (77) », « Laveur de vitres pour particuliers à Melun »…), descriptions de 160 caractères au plus, page **/tarifs** (prix de la grille, exemples calculés par le moteur, questions fréquentes, données structurées des prix) activable dans Réglages > Site et prestations, mention « dès … la fenêtre » sur l'accueil et prix dans `/llms.txt` quand elle est activée, téléphone au format international dans les données structurées, balises de validation Search Console et Bing par variables d'environnement, lien direct vers `/demande` en pied de page.

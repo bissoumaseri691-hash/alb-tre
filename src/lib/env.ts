@@ -15,6 +15,13 @@ const EnvSchema = z.object({
    * Absente : site et CRM partagent APP_URL. Voir src/lib/auth/hosts.ts.
    */
   CRM_URL: z.url().optional(),
+  /**
+   * Codes de validation du site (pas des secrets) : balise `google-site-verification` pour
+   * Google Search Console (propriété « préfixe d'URL ») et `msvalidate.01` pour Bing Webmaster
+   * Tools. Inutiles si le domaine est validé par un enregistrement DNS.
+   */
+  GOOGLE_SITE_VERIFICATION: z.string().trim().regex(/^[\w-]{10,100}$/).optional(),
+  BING_SITE_VERIFICATION: z.string().trim().regex(/^[\w-]{10,100}$/).optional(),
 
   // Base de données (Supabase Postgres, région UE). Pooler en mode transaction => prepare: false.
   DATABASE_URL: z.string().optional(),

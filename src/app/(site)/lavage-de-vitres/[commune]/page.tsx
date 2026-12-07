@@ -36,7 +36,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const page = await loadPage((await params).commune);
   if (!page) return { title: "Page introuvable", robots: { index: false, follow: false } };
   const { commune, identity, indexable } = page;
-  const title = `${pageTitle(commune)} (${commune.postcode}) | ${identity.name}`;
+  // Titre de l'onglet : « Laveur de vitres à Melun (77) » (formulation la plus recherchée) ; le
+  // h1 garde « Lavage de vitres à Melun ».
+  const title = `Laveur de vitres ${commune.inName} (${commune.postcode.slice(0, 2)}) | ${identity.name}`;
   return {
     title: { absolute: title },
     description: commune.metaDescription,

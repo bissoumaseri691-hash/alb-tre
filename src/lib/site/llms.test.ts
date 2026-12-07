@@ -6,6 +6,7 @@ import { buildLlmsTxt } from "./llms";
 const SITE = {
   nomZone: "Sud Seine-et-Marne",
   secteurs: [{ nom: "Secteur Fontainebleau", ville: "Fontainebleau", communes: ["77441"] }],
+  afficherTarifs: false,
 };
 const zone = { depotLabel: "Centre", depotLat: 48.47, depotLng: 2.68, radiusKm: 18 };
 
@@ -32,5 +33,24 @@ describe("llms.txt", () => {
     const text = buildLlmsTxt({ identity, siteUrl: "https://albatre.fr", offered: ["vitres"], site: SETTINGS_DEFAULTS.site });
     expect(text).not.toContain("Téléphone");
     expect(text).not.toContain("## Zone d'intervention");
+    expect(text).not.toContain("## Tarifs");
+  });
+
+  it("tarifs seulement quand la page est publiée, chiffres tirés de la grille", () => {
+    const identity = buildSiteIdentity({ ...SETTINGS_DEFAULTS.societe, nom: "Albâtre" }, zone, SITE);
+    const prices = {
+      particuliers: { audience: "particuliers" as const, rows: [{ item: "fenetres" as const, label: "Fenêtres", cents: 1000 }], minimumCents: 9000, verandaCents: null, taxLabel: "TVA non applicable" },
+      pros: null,
+      windowFromCents: 1000,
+      formulas: [{ frequency: "trimestriel" as const, discountBp: 1000, discountLabel: "−10 %" }],
+      adjustments: [],
+      travel: [],
+      vatFranchise: true,
+      examples: [],
+    };
+    const text = buildLlmsTxt({ identity, siteUrl: "https://albatre.fr", offered: ["vitres"], site: SITE, prices });
+    expect(text).toContain("## Tarifs (TVA non applicable)");
+    expect(text).toContain("- Particuliers : fenêtres 10 € (par vitre, intérieur et extérieur) ; minimum 90 € par passage.");
+    expect(text).toContain("- [Tous les tarifs et des exemples chiffrés](https://albatre.fr/tarifs)");
   });
 });

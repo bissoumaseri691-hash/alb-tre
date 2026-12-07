@@ -31,7 +31,7 @@ export const SERVICE_PAGES: readonly ServicePage[] = [
     places: ["maison", "appartement"],
     shortName: "Particuliers",
     h1: "Lavage de vitres pour les particuliers",
-    metaTitle: "Lavage de vitres pour particuliers",
+    metaTitle: "Laveur de vitres pour particuliers",
     metaDescription:
       "Fenêtres, baies vitrées, vérandas, fenêtres de toit : lavage de vos vitres intérieur et extérieur, une fois ou deux fois par an. Devis gratuit en 2 minutes.",
     intro:
@@ -71,7 +71,7 @@ export const SERVICE_PAGES: readonly ServicePage[] = [
     places: ["commerce"],
     shortName: "Commerces et bureaux",
     h1: "Lavage de vitrines et de vitres de bureaux",
-    metaTitle: "Lavage de vitrines et de bureaux",
+    metaTitle: "Nettoyage de vitrines et bureaux",
     metaDescription:
       "Vitrines, portes d'entrée, façades vitrées, bureaux : lavage ponctuel ou régulier, en dehors de vos heures d'ouverture si besoin. Devis gratuit pour les pros.",
     intro:
@@ -111,7 +111,7 @@ export const SERVICE_PAGES: readonly ServicePage[] = [
     h1: "Lavage des vitres des parties communes",
     metaTitle: "Lavage de vitres en copropriété",
     metaDescription:
-      "Portes vitrées des halls, sas, fenêtres des cages d'escalier : lavage régulier des vitres des parties communes pour syndics et conseils syndicaux. Devis gratuit.",
+      "Portes vitrées des halls, sas, fenêtres des cages d'escalier : lavage des vitres des parties communes pour syndics et conseils syndicaux. Devis gratuit.",
     intro:
       "Portes vitrées des halls, sas d'entrée, fenêtres des paliers et des cages d'escalier : pour les syndics et les conseils syndicaux, des parties communes accueillantes toute l'année.",
     included: [

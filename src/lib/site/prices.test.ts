@@ -1,0 +1,151 @@
+import { describe, expect, it } from "vitest";
+import type { PricingConfig, StoredWindowGrid, WindowGrid } from "@/lib/pricing";
+import { euros, pricesFaq, publicPrices } from "./prices";
+
+/** Grille de test (forme de la grille réelle des vitres). */
+function grid(overrides: Partial<WindowGrid> = {}): WindowGrid {
+  return {
+    articles: {
+      fenetres: { prixCents: 1000, minutes: 8 },
+      portesFenetres: { prixCents: 1500, minutes: 12 },
+      baies: { prixCents: 2500, minutes: 18 },
+      fenetresToit: { prixCents: 1200, minutes: 10 },
+      vitrines: null,
+      portesVitrees: null,
+      entrees: null,
+    },
+    cotesBp: { les_deux: 10_000, exterieur: 6000, interieur: 5000 },
+    salissureBp: { leger: 10_000, standard: 10_000, tres_sale: 12_500 },
+    petitsCarreauxBp: 5000,
+    encadrementsBp: 2000,
+    veranda: { prixCents: 16_000, minutes: 90 },
+    hauteurBp: { plain_pied: 0, un_etage: 0, plusieurs_etages: null },
+    etageSansAscenseur: { aPartirDe: 3, parEtageCents: 500 },
+    frequenceRemiseBp: { une_fois: 0, semestriel: 500, trimestriel: 1000, mensuel: 1500 },
+    visiteAuDelaDeVitres: null,
+    ...overrides,
+  };
+}
+
+const PARTICULIERS: StoredWindowGrid = { grid: grid(), minimumCents: 9000 };
+const PROS: StoredWindowGrid = {
+  grid: grid({
+    articles: {
+      fenetres: { prixCents: 1000, minutes: 8 },
+      portesFenetres: null,
+      baies: null,
+      fenetresToit: null,
+      vitrines: { prixCents: 2000, minutes: 10 },
+      portesVitrees: { prixCents: 1000, minutes: 6 },
+      entrees: null,
+    },
+    veranda: null,
+    visiteAuDelaDeVitres: 30,
+  }),
+  minimumCents: 5000,
+};
+
+function config(overrides: Partial<PricingConfig> = {}): PricingConfig {
+  return {
+    tvaMode: "franchise",
+    tauxTvaParticulierBp: 2000,
+    tauxTvaProBp: 2000,
+    plancherHoraireCents: 2600,
+    seuilDeuxAgentsMinutes: 240,
+    sap: { actif: false, numeroDeclaration: "" },
+    travelFees: { tranches: [] },
+    ...overrides,
+  };
+}
+
+describe("publicPrices", () => {
+  it("sans grille des particuliers : aucune page", () => {
+    expect(publicPrices({ particuliers: null, pros: PROS, config: config() })).toBeNull();
+  });
+
+  it("prix par vitre lus dans la grille, minimum, véranda et « dès » la fenêtre", () => {
+    const p = publicPrices({ particuliers: PARTICULIERS, pros: PROS, config: config() });
+    expect(p?.particuliers?.rows.map((r) => [r.item, r.cents])).toEqual([
+      ["fenetres", 1000],
+      ["portesFenetres", 1500],
+      ["baies", 2500],
+      ["fenetresToit", 1200],
+    ]);
+    expect(p?.particuliers).toMatchObject({ minimumCents: 9000, verandaCents: 16_000, taxLabel: "TVA non applicable" });
+    expect(p?.pros?.rows.map((r) => r.item)).toEqual(["fenetres", "vitrines", "portesVitrees"]);
+    expect(p?.pros?.verandaCents).toBeNull();
+    expect(p?.windowFromCents).toBe(1000);
+    expect(p?.vatFranchise).toBe(true);
+  });
+
+  it("formules et ajustements tirés de la grille", () => {
+    const p = publicPrices({ particuliers: PARTICULIERS, pros: null, config: config() });
+    expect(p?.formulas.map((f) => f.discountLabel)).toEqual(["−5 %", "−10 %", "−15 %"]);
+    expect(p?.adjustments).toEqual([
+      "Extérieur seulement : 60 % du prix d'une vitre.",
+      "Intérieur seulement : 50 % du prix d'une vitre.",
+      "Fenêtres à petits carreaux : +50 % sur les vitres.",
+      "Cadres et rebords lavés aussi : +20 % sur les vitres.",
+      "Vitres très encrassées (plusieurs années sans nettoyage) : +25 % sur les vitres.",
+      "Appartement sans ascenseur : +5 € par étage à partir du 3ᵉ.",
+      "Maison à plusieurs étages : prix établi après une visite.",
+    ]);
+  });
+
+  it("exemples calculés par le moteur de prix (minimum et remise compris)", () => {
+    const p = publicPrices({ particuliers: PARTICULIERS, pros: PROS, config: config() });
+    // Maison : 8 × 10 + 2 × 15 + 1 × 25 = 135 € ; tous les 3 mois : −10 % → 121,50 → 122 € (arrondi à l'euro).
+    expect(p?.examples[0]).toMatchObject({ audience: "particuliers", oneOffCents: 13_500, regular: { label: "tous les 3 mois", cents: 12_200 } });
+    // Appartement : 4 × 10 + 15 = 55 € → minimum de 90 € ; la remise ne passe pas sous le minimum.
+    expect(p?.examples[1]).toMatchObject({ oneOffCents: 9000, regular: null });
+    // Commerce : 2 × 20 + 10 = 50 €, minimum pro de 50 €.
+    expect(p?.examples[2]).toMatchObject({ audience: "pros", oneOffCents: 5000 });
+  });
+
+  it("un exemple que la grille ne chiffre pas est omis", () => {
+    const sansBaie = { ...PARTICULIERS, grid: grid({ articles: { ...grid().articles, baies: null } }) };
+    const p = publicPrices({ particuliers: sansBaie, pros: null, config: config() });
+    expect(p?.examples.map((e) => e.title)).toEqual(["Appartement avec ascenseur : 4 fenêtres et 1 porte-fenêtre, intérieur et extérieur"]);
+  });
+
+  it("TVA : TTC pour les particuliers, HT pour les pros", () => {
+    const p = publicPrices({ particuliers: PARTICULIERS, pros: PROS, config: config({ tvaMode: "assujetti" }) });
+    expect(p?.particuliers).toMatchObject({ taxLabel: "TTC", minimumCents: 10_800 });
+    expect(p?.particuliers?.rows[0].cents).toBe(1200);
+    expect(p?.pros).toMatchObject({ taxLabel: "HT", minimumCents: 5000 });
+    expect(p?.vatFranchise).toBe(false);
+  });
+
+  it("frais de déplacement : affichés seulement s'il y en a", () => {
+    expect(publicPrices({ particuliers: PARTICULIERS, pros: null, config: config({ travelFees: { tranches: [{ jusquaKm: 10, montantCents: 0 }] } }) })?.travel).toEqual([]);
+    const p = publicPrices({
+      particuliers: PARTICULIERS,
+      pros: null,
+      config: config({ travelFees: { tranches: [{ jusquaKm: 10, montantCents: 0 }, { jusquaKm: 20, montantCents: 1500 }] } }),
+    });
+    expect(p?.travel).toEqual([
+      { label: "Jusqu'à 10 km", cents: 0 },
+      { label: "De 10 à 20 km", cents: 1500 },
+    ]);
+  });
+});
+
+describe("pricesFaq", () => {
+  it("réponses construites avec les mêmes chiffres", () => {
+    const p = publicPrices({ particuliers: PARTICULIERS, pros: null, config: config() });
+    const faq = pricesFaq(p!, "Melun et Fontainebleau");
+    expect(faq[0].question).toBe("Combien coûte un lavage de vitres à Melun et Fontainebleau ?");
+    expect(faq[0].answer).toContain("fenêtres 10 €, portes-fenêtres 15 €, baies vitrées 25 €");
+    expect(faq[0].answer).toContain("Minimum de 90 € par passage.");
+    expect(faq[0].answer).toContain("135 €");
+    expect(faq[1].answer).toBe("Oui : −5 % 2 fois par an, −10 % tous les 3 mois, −15 % tous les mois sur le prix de chaque passage, sans engagement de durée.");
+  });
+});
+
+describe("euros", () => {
+  it("sans centimes inutiles", () => {
+    expect(euros(1000)).toBe("10 €");
+    expect(euros(1250)).toBe("12,50 €");
+    expect(euros(160_000)).toBe("1\u202f600 €");
+  });
+});

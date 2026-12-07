@@ -10,6 +10,7 @@ export function sitePageLabel(path: string): string {
   const clean = path.length > 1 ? path.replace(/\/+$/, "") : path;
   if (clean === "/") return "Accueil";
   if (clean === "/demande") return "Formulaire de devis";
+  if (clean === "/tarifs") return "Tarifs";
   if (clean === ZONE_PATH) return "Zone d'intervention";
   const commune = clean.startsWith(`${ZONE_PATH}/`) ? communeBySlug(clean.slice(ZONE_PATH.length + 1)) : null;
   if (commune) return `Page commune : ${commune.name}`;

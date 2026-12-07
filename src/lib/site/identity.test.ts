@@ -60,7 +60,7 @@ describe("identité du site", () => {
       "@id": "https://exemple.fr/#entreprise",
       name: "Albâtre",
       url: "https://exemple.fr/",
-      telephone: "01 99 00 00 00",
+      telephone: "+33199000000",
       areaServed: { "@type": "GeoCircle", geoRadius: 25000, geoMidpoint: { latitude: 48.54, longitude: 2.66 } },
     });
     expect(ld).not.toHaveProperty("email");
@@ -75,6 +75,7 @@ describe("identité du site", () => {
         { nom: "Secteur Melun", ville: "Melun", communes: ["77288"] },
         { nom: "Secteur Fontainebleau", ville: "Fontainebleau", communes: ["77186"] },
       ],
+      afficherTarifs: false,
     };
     const id = buildSiteIdentity(societe(), { ...zone, depotLabel: "Centre de zone entre Melun et Fontainebleau" }, site);
     expect(id).toMatchObject({ city: "Melun", department: "Seine-et-Marne", zoneName: "Sud Seine-et-Marne", mainCities: ["Melun", "Fontainebleau"] });

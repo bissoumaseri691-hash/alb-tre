@@ -1,13 +1,13 @@
 /**
  * Réglages > « Site et prestations » : prestations proposées, présentation de la zone sur le
- * site (nom, secteurs, communes), check-list des interventions.
+ * site (nom, secteurs, communes), page Tarifs, check-list des interventions.
  */
 import { ActionForm } from "@/components/ui/action-form";
 import { Card } from "@/components/ui/page";
 import { COMMUNES } from "@/content/communes";
 import { SERVICES, SERVICE_KEYS } from "@/lib/domain";
 import type { SettingValue } from "@/lib/settings";
-import { saveChecklistAction, saveOfferedServicesAction, saveSiteAction } from "./actions";
+import { saveChecklistAction, saveOfferedServicesAction, saveSiteAction, saveSitePricesAction } from "./actions";
 
 const EXTRA_SECTOR_ROWS = 2;
 
@@ -71,6 +71,21 @@ export function SiteTab({
           <p className="field-hint mt-3">
             Communes qui ont un texte et donc une page sur le site :{" "}
             {COMMUNES.map((c) => `${c.name} (${c.citycode})`).join(", ")}. Une autre commune peut être citée dans un secteur mais n&apos;aura pas de page.
+          </p>
+        </ActionForm>
+      </Card>
+
+      <Card
+        title="Page Tarifs du site"
+        description="Publie une page /tarifs et la mention « dès … la fenêtre » à partir de la grille tarifaire des vitres (onglet Grille tarifaire). Les prix se modifient dans la grille, jamais ici."
+      >
+        <ActionForm action={saveSitePricesAction} submitLabel="Enregistrer">
+          <label className="flex items-center gap-3 text-sm">
+            <input type="checkbox" name="afficherTarifs" defaultChecked={site.afficherTarifs} className="size-4" />
+            Afficher les prix sur le site
+          </label>
+          <p className="field-hint mt-2">
+            Recherches fréquentes : « prix laveur de vitres », « tarif nettoyage vitres ». Sans grille des particuliers, la page n&apos;existe pas.
           </p>
         </ActionForm>
       </Card>

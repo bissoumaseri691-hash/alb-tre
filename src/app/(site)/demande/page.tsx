@@ -29,10 +29,10 @@ function windowsOnly(offered: readonly string[]): boolean {
 
 export async function generateMetadata(): Promise<Metadata> {
   const { identity, indexable, offered } = await loadSiteContext();
-  const where = mainCitiesLabel(identity);
+  const city = identity.mainCities[0] ?? identity.city;
   const vitres = windowsOnly(offered);
   const title = vitres
-    ? `Devis gratuit de lavage de vitres${where ? ` à ${where}` : ""} | ${identity.name}`
+    ? `Devis gratuit de lavage de vitres${city ? ` à ${city}` : ""} | ${identity.name}`
     : `Demande de devis de nettoyage | ${identity.name}`;
   const description = vitres
     ? "Décrivez vos vitres en 3 étapes : nombre et type de vitres, accès, photos. Devis gratuit et sans engagement, préparé à partir de vos réponses."

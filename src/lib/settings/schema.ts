@@ -67,6 +67,11 @@ export const SiteSettingsSchema = z.object({
     )
     .max(8)
     .default([]),
+  /**
+   * Page « Tarifs » et prix « dès … » sur le site, tirés de la grille des vitres (décision du
+   * dirigeant). Désactivée par défaut : le site ne publie aucun prix sans son accord.
+   */
+  afficherTarifs: z.boolean().default(false),
 });
 
 const AgentSwitchSchema = z.object({
@@ -378,6 +383,7 @@ export const SETTINGS_DEFAULTS: { [K in SettingKey]: SettingValue<K> } = {
   site: {
     nomZone: "",
     secteurs: [],
+    afficherTarifs: false,
   },
   // Points de départ (SPEC : plancher 26 €/h) ; TVA, équipe et crédit d'impôt à régler.
   devis: {
