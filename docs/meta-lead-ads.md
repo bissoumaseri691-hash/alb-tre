@@ -90,6 +90,8 @@ La correspondance « clé de question Meta → champ de la fiche » est le régl
 }
 ```
 
+Formulaire **v2** (7 décembre 2026, id `2250583209143148`) : clés `type_de_bien` (options `maison`, `appartement`, `commerce_bureaux`, `copropriete`), `nombre_de_vitres` → `quantity`, `frequence` → `frequence` (options `une_fois`, `semestriel`, `trimestriel`, `mensuel`), `date_souhaitee`. Le type de lieu et la fréquence sont enregistrés dans `leads.options.indications` et repris par le moteur de prix.
+
 Les **clés** sont celles que Meta renvoie dans `field_data[].name` : pour une question personnalisée, Meta génère une clé à partir du libellé (elle peut différer de l'exemple). Pour la connaître : créer un lead de test (§7), puis lire le lead brut conservé dans la fiche (`leads.raw_payload`), et ajouter la clé au réglage. Champs cibles acceptés : voir `META_TARGET_FIELDS` dans `src/lib/meta/mapping.ts`. Une réponse non reconnue n'est jamais perdue : elle reste dans les réponses brutes et l'extraction IA de l'agent 1 s'en sert.
 
 ## 7. Tester

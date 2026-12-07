@@ -5,13 +5,14 @@
  * une grille DÉSACTIVE l'ancienne ligne et en crée une nouvelle (historique des tarifs : un
  * devis garde la trace de la grille qui l'a calculé). La base est reçue en paramètre.
  */
-import { and, desc, eq } from "drizzle-orm";
-import { priceRules } from "@/db/schema";
+import { and, desc, eq, ne } from "drizzle-orm";
+import { leads, priceRules } from "@/db/schema";
 import type { DbOrTx } from "@/db/types";
 import { getActiveServiceArea, NoActiveServiceAreaError } from "@/lib/geo";
-import { isWindowService, type ServiceKey } from "@/lib/domain";
+import { isWindowService, type ServiceKey, type WindowPlace } from "@/lib/domain";
 import { getSetting } from "@/lib/settings";
-import type { PricingConfig } from "./engine";
+import type { PricingConfig, WelcomeOfferApplied } from "./engine";
+import { civilDateIn, welcomeOfferFor } from "./welcome";
 import { readTravelFees, WindowGridSchema, type TravelFees } from "./window-grid-schema";
 import type { StoredWindowGrid, WindowGrid } from "./window-grid";
 
@@ -78,4 +79,29 @@ export async function loadPricingConfig(db: DbOrTx): Promise<PricingConfig> {
     sap: { actif: devis.sapActif, numeroDeclaration: devis.sapNumeroDeclaration },
     travelFees,
   };
+}
+
+/**
+ * Offre de bienvenue applicable à une demande, ou null : réglage actif, demande arrivée dans
+ * les dates, lieu concerné, et contact qui n'a encore rien signé (1re intervention).
+ */
+export async function loadWelcomeOffer(
+  db: DbOrTx,
+  request: { leadId: string; contactId: string; receivedAt: Date; place: WindowPlace },
+): Promise<WelcomeOfferApplied | null> {
+  const offer = await getSetting(db, "offreBienvenue");
+  if (!offer.active) return null;
+  const [horaires, signed] = await Promise.all([
+    getSetting(db, "horaires"),
+    db
+      .select({ id: leads.id })
+      .from(leads)
+      .where(and(eq(leads.contactId, request.contactId), ne(leads.id, request.leadId), eq(leads.status, "signe")))
+      .limit(1),
+  ]);
+  return welcomeOfferFor(offer, {
+    place: request.place,
+    requestDate: civilDateIn(request.receivedAt, horaires.fuseau),
+    returningClient: signed.length > 0,
+  });
 }

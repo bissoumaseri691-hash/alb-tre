@@ -10,7 +10,7 @@ import { loadLeadContext } from "@/agents/collecte/context";
 import { quotes, type Quote } from "@/db/schema";
 import type { DbOrTx } from "@/db/types";
 import { withTransaction } from "@/lib/crm/utils";
-import { loadPricingConfig, loadWindowGrid, priceWindows, windowPricingInput, type PricingResult } from "@/lib/pricing";
+import { loadPricingConfig, loadWelcomeOffer, loadWindowGrid, priceWindows, windowPricingInput, type PricingResult } from "@/lib/pricing";
 import { DEVIS_EVENT_TYPES, recordDevisEventOnce } from "./journal";
 import type { DevisDeps, PrepareResult } from "./types";
 
@@ -68,8 +68,8 @@ export async function prepareQuoteStep(deps: Pick<DevisDeps, "db">, leadId: stri
   // Une personne a déplacé la demande : l'agent ne fait rien (son choix prime).
   if (lead.status !== "qualifie") return { status: "inchange" };
 
-  const input = windowPricingInput(lead, contact.type);
-  if (!input) {
+  const baseInput = windowPricingInput(lead, contact.type);
+  if (!baseInput) {
     await recordDevisEventOnce(db, {
       leadId: lead.id,
       type: DEVIS_EVENT_TYPES.nonChiffre,
@@ -79,7 +79,13 @@ export async function prepareQuoteStep(deps: Pick<DevisDeps, "db">, leadId: stri
     return { status: "hors_moteur" };
   }
 
-  const [stored, config] = await Promise.all([loadWindowGrid(db, input.service), loadPricingConfig(db)]);
+  const [stored, config, welcomeOffer] = await Promise.all([
+    loadWindowGrid(db, baseInput.service),
+    loadPricingConfig(db),
+    loadWelcomeOffer(db, { leadId: lead.id, contactId: contact.id, receivedAt: lead.receivedAt, place: baseInput.details.lieu }),
+  ]);
+  // Offre de bienvenue : gardée dans l'entrée enregistrée avec le devis (trace du calcul).
+  const input = { ...baseInput, welcomeOffer };
   const result = priceWindows(input, stored, config);
 
   return withTransaction(db, async (tx) => {

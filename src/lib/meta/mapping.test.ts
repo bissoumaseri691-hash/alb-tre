@@ -14,6 +14,8 @@ import {
   parseRooms,
   parseSoilingLevel,
   parseSurfaceM2,
+  parseWindowFrequency,
+  parseWindowPlace,
   parseYesNo,
 } from "./mapping";
 
@@ -370,5 +372,42 @@ describe("mapMetaLeadToIncoming", () => {
     expect(incoming.receivedAt).toEqual(RECEIVED_AT);
     expect(incoming.consent?.at).toEqual(RECEIVED_AT);
     expect(incoming.meta).toEqual({ pageId: "102938475610293", formId: null, campaignId: null, adsetId: null, adId: null });
+  });
+});
+
+describe("formulaire vitres v2 : lieu et fréquence pour le moteur de prix", () => {
+  it("lieu d'après la clé ou le libellé de l'option ; ambigu ou inconnu : rien", () => {
+    expect(parseWindowPlace("maison")).toBe("maison");
+    expect(parseWindowPlace("Appartement")).toBe("appartement");
+    expect(parseWindowPlace("commerce_bureaux")).toBe("commerce");
+    expect(parseWindowPlace("Copropriété (parties communes)")).toBe("copropriete");
+    expect(parseWindowPlace("maison ou appartement")).toBeNull();
+    expect(parseWindowPlace("château")).toBeNull();
+    expect(parseWindowPlace("")).toBeNull();
+  });
+
+  it("fréquence d'après la clé ou le libellé ; « une fois par mois » est mensuel", () => {
+    expect(parseWindowFrequency("une_fois")).toBe("une_fois");
+    expect(parseWindowFrequency("Une seule fois")).toBe("une_fois");
+    expect(parseWindowFrequency("semestriel")).toBe("semestriel");
+    expect(parseWindowFrequency("2 fois par an")).toBe("semestriel");
+    expect(parseWindowFrequency("trimestriel")).toBe("trimestriel");
+    expect(parseWindowFrequency("Tous les 3 mois")).toBe("trimestriel");
+    expect(parseWindowFrequency("mensuel")).toBe("mensuel");
+    expect(parseWindowFrequency("Une fois par mois")).toBe("mensuel");
+    expect(parseWindowFrequency("je ne sais pas")).toBeNull();
+  });
+
+  it("lead du formulaire v2 : indications enregistrées dans les options, réponses brutes gardées", () => {
+    const incoming = map(
+      lead({ type_de_bien: "maison", nombre_de_vitres: "12", frequence: "trimestriel", date_souhaitee: "dans_le_mois", full_name: "Paul Martin", phone_number: "+33612345678" }),
+    );
+    expect(incoming.options).toEqual({ indications: { lieu: "maison", frequence: "trimestriel" } });
+    expect(incoming.known.quantity).toBe(12);
+    expect(incoming.answers.frequence).toBe("trimestriel");
+    // Formulaire v1 (sans fréquence) : le lieu seul.
+    expect(map(lead({ type_de_bien: "appartement", nombre_de_vitres: "6" })).options).toEqual({ indications: { lieu: "appartement" } });
+    // Rien d'utile : pas d'options.
+    expect(map(lead({ full_name: "Paul Martin" })).options).toBeUndefined();
   });
 });

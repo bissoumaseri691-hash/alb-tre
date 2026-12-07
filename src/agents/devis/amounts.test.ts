@@ -21,6 +21,7 @@ const QUOTE: PricedQuote = {
   onSiteMinutes: 40,
   belowCost: false,
   taxCredit: { creditCents: 3780, resteAChargeCents: 3780, mention: "" },
+  followingPassages: null,
   assumptions: [],
 };
 

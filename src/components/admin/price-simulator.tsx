@@ -32,17 +32,21 @@ import {
 } from "@/lib/domain";
 import { priceWindows, type PricingConfig } from "@/lib/pricing/engine";
 import { formatEuros } from "@/lib/pricing/money";
+import type { WelcomeOfferSettings } from "@/lib/pricing/welcome";
 import type { StoredWindowGrid } from "@/lib/pricing/window-grid";
 
 export function PriceSimulator({
   places,
   grids,
   config,
+  welcome,
 }: {
   places: readonly WindowPlace[];
   /** Grille active par prestation de vitres (null : aucune). */
   grids: Partial<Record<string, StoredWindowGrid | null>>;
   config: PricingConfig;
+  /** Réglage de l'offre de bienvenue (appliquée si « Nouveau client » est coché). */
+  welcome: WelcomeOfferSettings;
 }) {
   const [place, setPlace] = useState<WindowPlace>(places[0] ?? "maison");
   const [counts, setCounts] = useState<Partial<Record<WindowItem, number>>>({ fenetres: 8, baies: 2 });
@@ -55,6 +59,7 @@ export function PriceSimulator({
   const [elevator, setElevator] = useState(false);
   const [distance, setDistance] = useState("8");
   const [pro, setPro] = useState(false);
+  const [newClient, setNewClient] = useState(welcome.active);
 
   const service = WINDOW_PLACE_SERVICE[place];
   const items = WINDOW_ITEMS_BY_PLACE[place];
@@ -70,6 +75,8 @@ export function PriceSimulator({
       options: extras.filter((e) => placeExtras.includes(e)),
     };
     const km = Number(distance.replace(",", "."));
+    // Dates de l'offre ignorées ici : le simulateur montre le prix « si l'offre s'applique ».
+    const offerApplies = newClient && welcome.active && welcome.remiseBp > 0 && welcome.lieux.includes(place);
     return priceWindows(
       {
         service,
@@ -79,11 +86,12 @@ export function PriceSimulator({
         floor: place === "appartement" ? floor : null,
         hasElevator: place === "appartement" ? elevator : null,
         distanceKm: distance.trim() === "" || !Number.isFinite(km) ? null : km,
+        welcomeOffer: offerApplies ? { remiseBp: welcome.remiseBp, libelle: welcome.libelle } : null,
       },
       grids[service] ?? null,
       config,
     );
-  }, [place, items, counts, sides, height, frequency, extras, placeExtras, distance, service, pro, soiling, floor, elevator, grids, config]);
+  }, [place, items, counts, sides, height, frequency, extras, placeExtras, distance, service, pro, soiling, floor, elevator, grids, config, newClient, welcome]);
 
   const select = "control h-11";
 
@@ -194,6 +202,12 @@ export function PriceSimulator({
               Client professionnel
             </label>
           ) : null}
+          {welcome.active ? (
+            <label className="flex items-center gap-2">
+              <input type="checkbox" className="size-4" checked={newClient} onChange={(e) => setNewClient(e.target.checked)} />
+              Nouveau client (offre de bienvenue)
+            </label>
+          ) : null}
         </div>
       </div>
 
@@ -249,6 +263,7 @@ export function PriceSimulator({
               ) : null}
             </dl>
             {result.vatMention ? <p className="text-xs text-muted-foreground">{result.vatMention}</p> : null}
+            {result.followingPassages ? <p className="text-sm">{result.followingPassages.mention}</p> : null}
             <p className="text-sm">
               Temps de travail : {formatMinutes(result.estimatedMinutes)} · {result.agentsCount > 1 ? `${result.agentsCount} personnes, ${formatMinutes(result.onSiteMinutes)} sur place` : "1 personne"}
             </p>

@@ -1,5 +1,5 @@
 import type { IncomingLead, KnownLeadFields } from "@/lib/crm/types";
-import { SERVICES, SERVICE_KEYS, type ContactType, type ServiceKey, type SoilingLevel } from "@/lib/domain";
+import { SERVICES, SERVICE_KEYS, type ContactType, type ServiceKey, type SoilingLevel, type WindowFrequency, type WindowPlace } from "@/lib/domain";
 import type { MetaLead } from "./graph";
 
 /**
@@ -45,6 +45,7 @@ export const META_TARGET_FIELDS = [
   "date_souhaitee",
   "floor",
   "elevator",
+  "frequence",
   "message",
 ] as const;
 export type MetaTargetField = (typeof META_TARGET_FIELDS)[number];
@@ -82,6 +83,9 @@ const TARGET_ALIASES: Record<string, MetaTargetField> = {
   etage: "floor",
   ascenseur: "elevator",
   commentaire: "message",
+  frequence_souhaitee: "frequence",
+  rythme: "frequence",
+  frequency: "frequence",
 };
 
 /** Champ cible d'une valeur du réglage (nom exact ou synonyme, ex. « code_postal ») ; `null` si inconnu. */
@@ -354,6 +358,34 @@ export function parseSoilingLevel(raw: string | null | undefined): SoilingLevel 
   return null;
 }
 
+/**
+ * Lieu des vitres d'après le type de bien (clé ou libellé de l'option Meta : « maison »,
+ * « commerce_bureaux »…) ; null si absent ou ambigu.
+ */
+export function parseWindowPlace(raw: string | null | undefined): WindowPlace | null {
+  const text = clean(raw);
+  if (!text) return null;
+  const n = normalizeText(text);
+  const found = new Set<WindowPlace>();
+  if (/\b(maison|pavillon|villa|longere)\b/.test(n)) found.add("maison");
+  if (/\b(appartement|appart|studio|t[1-6])\b/.test(n)) found.add("appartement");
+  if (/\b(commerce|commerces|boutique|magasin|bureau|bureaux|local|vitrine|vitrines)\b/.test(n)) found.add("commerce");
+  if (/\b(copropriete|parties communes|syndic|immeuble|residence)\b/.test(n)) found.add("copropriete");
+  return found.size === 1 ? [...found][0] : null;
+}
+
+/** Fréquence souhaitée (clé ou libellé : « trimestriel », « Tous les 3 mois »…) ; null si absente ou inconnue. */
+export function parseWindowFrequency(raw: string | null | undefined): WindowFrequency | null {
+  const text = clean(raw);
+  if (!text) return null;
+  const n = normalizeText(text);
+  if (/\b(mensuel|mensuelle|tous les mois|chaque mois|(une|1) fois par mois)\b/.test(n)) return "mensuel";
+  if (/\b(trimestriel|trimestrielle|tous les (3|trois) mois|(4|quatre) fois par an|quatre saisons)\b/.test(n)) return "trimestriel";
+  if (/\b(semestriel|semestrielle|tous les (6|six) mois|(2|deux) fois par an|deux saisons)\b/.test(n)) return "semestriel";
+  if (/\b(une fois|une seule fois|1 fois|ponctuel|ponctuelle|une_fois)\b|^une fois$/.test(n)) return "une_fois";
+  return null;
+}
+
 /** Code postal : « 77 000 » -> « 77000 » ; sinon la valeur nettoyée. */
 function cleanPostcode(raw: string | null): string | null {
   if (!raw) return null;
@@ -448,6 +480,13 @@ export function mapMetaLeadToIncoming(lead: MetaLead, opts: MapMetaLeadOptions):
   const elevator = parseYesNo(single("elevator"));
   if (elevator !== null) known.hasElevator = elevator;
 
+  // --- Indications pour le moteur de prix (formulaire court) : lieu et fréquence ---
+  const indications: { lieu?: WindowPlace; frequence?: WindowFrequency } = {};
+  const place = parseWindowPlace(single("type_de_bien"));
+  if (place) indications.lieu = place;
+  const frequency = parseWindowFrequency(single("frequence"));
+  if (frequency) indications.frequence = frequency;
+
   // --- Type de client : seulement s'il est explicite ---
   const companyName = get("company_name");
   const contactType: ContactType | null =
@@ -483,6 +522,7 @@ export function mapMetaLeadToIncoming(lead: MetaLead, opts: MapMetaLeadOptions):
     known,
     message: get("message"),
     photos: [],
+    ...(Object.keys(indications).length > 0 ? { options: { indications } } : {}),
     meta: {
       pageId: opts.pageId ?? null,
       formId: lead.form_id ?? null,

@@ -60,6 +60,8 @@ export const QuoteDocumentSchema = z.object({
   totalTtcCents: z.number().int(),
   mentionTva: z.string().nullable(),
   creditImpot: z.object({ creditCents: z.number().int(), resteAChargeCents: z.number().int(), mention: z.string() }).nullable(),
+  /** Offre de bienvenue sur un passage régulier : prix des passages suivants (absent des anciens devis). */
+  passagesSuivants: z.object({ totalHtCents: z.number().int(), totalTtcCents: z.number().int(), mention: z.string() }).nullish(),
   conditionsPaiement: z.string(),
 });
 
@@ -94,6 +96,7 @@ const LineSchema = z.object({
 const EngineResultSchema = z.looseObject({
   vatMention: z.string().nullish(),
   taxCredit: z.object({ creditCents: z.number().int(), resteAChargeCents: z.number().int(), mention: z.string() }).nullish(),
+  followingPassages: z.object({ totalHtCents: z.number().int(), totalTtcCents: z.number().int(), mention: z.string() }).nullish(),
 });
 
 function fullName(c: { firstName: string | null; lastName: string | null }): string {
@@ -164,6 +167,8 @@ export async function freezeQuoteDocument(tx: DbOrTx, quoteId: string, now: Date
     mentionTva: quote.vatRateBp === null ? (engine.success && engine.data.vatMention ? engine.data.vatMention : "TVA non applicable, art. 293 B du CGI") : null,
     // Le crédit d'impôt calculé par le moteur ne vaut plus pour un montant modifié à la main.
     creditImpot: !modified && engine.success && engine.data.taxCredit ? engine.data.taxCredit : null,
+    // Prix des passages suivants calculé par le moteur : seulement si le montant n'a pas été modifié.
+    passagesSuivants: !modified && engine.success && engine.data.followingPassages ? engine.data.followingPassages : null,
     conditionsPaiement: devis.conditionsPaiement,
   };
   const inputs = { ...((quote.inputs as Record<string, unknown>) ?? {}), document };

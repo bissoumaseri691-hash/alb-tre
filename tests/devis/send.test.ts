@@ -184,6 +184,41 @@ describe("contenu figé et PDF", () => {
     expect(loaded.getTitle()).toBe(`Devis ${number}`);
   });
 
+  it("offre de bienvenue sur un abonnement : ligne de remise et prix des passages suivants imprimés", async () => {
+    const offer = await getSetting(t.db, "offreBienvenue");
+    await setSetting(t.db, "offreBienvenue", { ...offer, active: true, remiseBp: 2000, du: null, au: null, lieux: ["maison"] }, null);
+    try {
+      const contact = await insertContact(t.db, { firstName: "Paul", lastName: "Martin", type: "particulier", email: "paul.martin@exemple.fr", consentAt: NOW });
+      const lead = await insertLead(t.db, {
+        contactId: contact.id,
+        status: "qualifie",
+        service: "vitres",
+        city: "Melun",
+        postcode: "77000",
+        distanceKm: 4,
+        qualifiedAt: NOW,
+        receivedAt: NOW,
+        options: { vitres: { lieu: "maison", quantites: { fenetres: 10 }, cotes: "les_deux", hauteur: "plain_pied", frequence: "semestriel", options: [] } },
+      });
+      const llm = createFakeLlmClient([JSON.stringify({ descriptif: "Lavage de 10 fenêtres.", message: "Voici notre proposition." })]);
+      await prepareQuoteForLead({ db: t.db, llm, telegram: createFakeTelegramClient(), appUrl: "https://app.exemple.fr", now: () => NOW }, lead.id);
+      const [q] = await t.db.select().from(quotes).where(eq(quotes.leadId, lead.id));
+      // 10 fenêtres à 10 € : -20 % (offre) au lieu de -10 % (2 fois par an).
+      expect((q.lines as Array<{ code: string; amountCents: number }>).find((l) => l.code === "bienvenue")?.amountCents).toBe(-2000);
+      const engine = (q.inputs as { resultat: { followingPassages: { totalHtCents: number; mention: string } } }).resultat.followingPassages;
+      expect(engine.totalHtCents).toBe(9000);
+      expect(engine.mention).toContain("Passages suivants (2 fois par an)");
+
+      await validateQuote(t.db, { quoteId: q.id, userId: ownerId, now: NOW });
+      const [row] = await t.db.select().from(quotes).where(eq(quotes.id, q.id));
+      expect(readQuoteDocument(row)?.passagesSuivants).toEqual(engine);
+      const pdf = await quotePdf(t.db, q.id);
+      expect((await PDFDocument.load(pdf!.bytes)).getPageCount()).toBe(1);
+    } finally {
+      await setSetting(t.db, "offreBienvenue", offer, null);
+    }
+  });
+
   it("beaucoup de lignes et des caractères hors police : plusieurs pages, sans erreur", async () => {
     const q = await pendingQuote();
     await validateQuote(t.db, { quoteId: q.id, userId: ownerId, now: NOW });

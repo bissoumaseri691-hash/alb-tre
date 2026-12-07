@@ -12,6 +12,7 @@ import {
   parseWindowGridForm,
   saveDevisSettings,
   saveTravelFees,
+  saveWelcomeOfferSettings,
   saveWindowGridSettings,
   windowGridFields,
 } from "@/lib/dashboard/pricing-settings";
@@ -171,5 +172,39 @@ describe("frais de déplacement", () => {
     const [area] = await t.db.select().from(serviceAreas).limit(1);
     expect(area.travelFees).toEqual({ tranches: [{ jusquaKm: 10, montantCents: 0 }, { jusquaKm: 18, montantCents: 850 }] });
     expect((await saveTravelFees(t.db, employee, form({ trancheKm: ["5"], trancheMontant: ["0"] }))).ok).toBe(false);
+  });
+});
+
+describe("offre de bienvenue", () => {
+  const OFFER = { active: "on", remise: "20", du: "2026-12-08", au: "2026-12-31", libelle: "Offre de bienvenue, 1re intervention", lieux: ["maison"] };
+
+  it("désactivée par défaut", async () => {
+    expect(await getSetting(t.db, "offreBienvenue")).toMatchObject({ active: false, remiseBp: 2000, du: null, au: null, lieux: ["maison"] });
+  });
+
+  it("enregistre taux, dates et lieux ; dates vides = sans limite", async () => {
+    expect((await saveWelcomeOfferSettings(t.db, owner, form(OFFER))).ok).toBe(true);
+    expect(await getSetting(t.db, "offreBienvenue")).toEqual({
+      active: true,
+      remiseBp: 2000,
+      du: "2026-12-08",
+      au: "2026-12-31",
+      lieux: ["maison"],
+      libelle: "Offre de bienvenue, 1re intervention",
+    });
+    expect((await saveWelcomeOfferSettings(t.db, owner, form({ ...OFFER, du: "", au: "", lieux: ["appartement", "maison"] }))).ok).toBe(true);
+    expect(await getSetting(t.db, "offreBienvenue")).toMatchObject({ du: null, au: null, lieux: ["maison", "appartement"] });
+  });
+
+  it("refuse une remise hors 1-50 %, des dates à l'envers, aucun lieu ; employé refusé", async () => {
+    const fields = async (values: Record<string, string | string[]>) => {
+      const r = await saveWelcomeOfferSettings(t.db, owner, form(values));
+      return r.ok ? [] : Object.keys(r.fieldErrors ?? {});
+    };
+    expect(await fields({ ...OFFER, remise: "60" })).toEqual(["remise"]);
+    expect(await fields({ ...OFFER, du: "2026-12-31", au: "2026-12-08" })).toEqual(["au"]);
+    expect(await fields({ ...OFFER, lieux: [] })).toEqual(["lieux"]);
+    expect(await fields({ ...OFFER, au: "2026-02-30" })).toEqual(["au"]);
+    expect((await saveWelcomeOfferSettings(t.db, employee, form(OFFER))).ok).toBe(false);
   });
 });

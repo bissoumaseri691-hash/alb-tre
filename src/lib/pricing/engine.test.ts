@@ -327,3 +327,66 @@ describe("visite nécessaire et hypothèses", () => {
     ]);
   });
 });
+
+describe("offre de bienvenue (1re intervention)", () => {
+  // Maison : 8 fenêtres (80 €) + 2 baies (50 €) = 130 € de prestations, plain-pied, 5 km.
+  const HOME = house({ fenetres: 8, baies: 2 });
+  const WELCOME = { remiseBp: 2000, libelle: "Offre de bienvenue, 1re intervention" };
+
+  it("33. passage unique : -20 % sur les prestations, une ligne dédiée, pas de passages suivants", () => {
+    const q = quote(input(HOME, { welcomeOffer: WELCOME }));
+    expect(amounts(q)).toMatchObject({ bienvenue: -2600 });
+    expect(q.lines.find((l) => l.code === "bienvenue")?.label).toBe("Offre de bienvenue, 1re intervention (-20 %)");
+    expect(q.totalHtCents).toBe(10400);
+    expect(q.followingPassages).toBeNull();
+    // Sans offre : prix normal, aucune ligne.
+    const plain = quote(input(HOME));
+    expect(plain.totalHtCents).toBe(13000);
+    expect(plain.lines.some((l) => l.code === "bienvenue")).toBe(false);
+    expect(quote(input(HOME, { welcomeOffer: null })).totalHtCents).toBe(13000);
+  });
+
+  it("34. abonnement : l'offre remplace la remise de fréquence (non cumulable), passages suivants indiqués", () => {
+    const q = quote(input(house({ fenetres: 8, baies: 2 }, { frequence: "trimestriel" }), { welcomeOffer: WELCOME }));
+    expect(amounts(q).bienvenue).toBe(-2600);
+    expect(q.lines.some((l) => l.code === "frequence")).toBe(false);
+    expect(q.totalHtCents).toBe(10400);
+    // Passages suivants : 130 € - 15 % = 110,50 € → 111 € à l'euro.
+    expect(q.followingPassages).toEqual({
+      totalHtCents: 11100,
+      totalTtcCents: 11100,
+      mention: "Offre valable pour la 1re intervention. Passages suivants (tous les 3 mois) : 111,00 € par passage.",
+    });
+  });
+
+  it("35. remise de fréquence plus forte que l'offre : la fréquence s'applique, l'écart est signalé", () => {
+    const q = quote(input(house({ fenetres: 8, baies: 2 }, { frequence: "mensuel" }), { welcomeOffer: { ...WELCOME, remiseBp: 1000 } }));
+    expect(amounts(q)).toMatchObject({ frequence: -2600 });
+    expect(q.lines.some((l) => l.code === "bienvenue")).toBe(false);
+    expect(q.followingPassages).toBeNull();
+    expect(q.assumptions).toContain("Offre de bienvenue (-10 %) non appliquée : la remise de passage régulier (-20 %) est plus forte.");
+    // À égalité, l'offre s'applique (c'est celle de la publicité).
+    expect(amounts(quote(input(house({ fenetres: 8, baies: 2 }, { frequence: "mensuel" }), { welcomeOffer: WELCOME }))).bienvenue).toBe(-2600);
+  });
+
+  it("36. le minimum de facturation reste dû après l'offre ; la hauteur est remisée avec le reste", () => {
+    const small = quote(input(house({ fenetres: 3 }), { welcomeOffer: WELCOME }));
+    expect(amounts(small)).toMatchObject({ bienvenue: -600, minimum: 3600 });
+    expect(small.totalHtCents).toBe(6000);
+    // 1 étage (+10 %) : 130 + 13 = 143 € ; -20 % = -28,60 € ; 114,40 € → 114 €.
+    const upstairs = quote(input(house({ fenetres: 8, baies: 2 }, { hauteur: "un_etage" }), { welcomeOffer: WELCOME }));
+    expect(amounts(upstairs)).toMatchObject({ hauteur: 1300, bienvenue: -2860 });
+    expect(upstairs.totalHtCents).toBe(11400);
+  });
+
+  it("37. TVA facturée : le prix des passages suivants est donné TTC", () => {
+    const config: PricingConfig = { ...CONFIG, tvaMode: "assujetti", tauxTvaParticulierBp: 1000 };
+    const q = quote(input(house({ fenetres: 8, baies: 2 }, { frequence: "trimestriel" }), { welcomeOffer: WELCOME }), STORED, config);
+    expect(q.totalTtcCents).toBe(11440);
+    expect(q.followingPassages).toEqual({
+      totalHtCents: 11100,
+      totalTtcCents: 12210,
+      mention: "Offre valable pour la 1re intervention. Passages suivants (tous les 3 mois) : 122,10 € TTC par passage.",
+    });
+  });
+});

@@ -359,3 +359,42 @@ describe("câblage Inngest", () => {
     expect(sent).toContainEqual(expect.objectContaining({ name: "collecte/lead.qualifie", data: { leadId: lead.id }, id: quoteReprocessEventId(lead.id) }));
   });
 });
+
+describe("offre de bienvenue", () => {
+  const OFFER = { active: true, remiseBp: 2000, du: "2026-12-01", au: "2026-12-31", lieux: ["maison" as const], libelle: "Offre de bienvenue, 1re intervention" };
+
+  beforeAll(async () => {
+    await setSetting(t.db, "offreBienvenue", OFFER, null);
+  });
+  afterAll(async () => {
+    await setSetting(t.db, "offreBienvenue", SETTINGS_DEFAULTS.offreBienvenue, null);
+  });
+
+  async function preparedLines(leadId: string) {
+    const r = await prepareQuoteStep({ db: t.db }, leadId);
+    expect(r.status).toBe("cree");
+    const [quote] = await quotesOf(leadId);
+    return { quote, lines: quote.lines as Array<{ code: string; amountCents: number }> };
+  }
+
+  it("nouveau client, demande dans les dates : -20 % sur le pré-devis, offre gardée dans l'entrée du calcul", async () => {
+    // 10 fenêtres standard = 100 € ; -20 % = 80 €.
+    const lead = await qualifiedLead({ quantity: 10, receivedAt: NOW });
+    const { quote, lines } = await preparedLines(lead.id);
+    expect(lines.find((l) => l.code === "bienvenue")?.amountCents).toBe(-2000);
+    const withoutOffer = await engineQuote({ ...lead });
+    expect(quote.totalHtCents).toBe(withoutOffer.totalHtCents - 2000);
+    expect((quote.inputs as { entree: { welcomeOffer: unknown } }).entree.welcomeOffer).toEqual({ remiseBp: 2000, libelle: OFFER.libelle });
+  });
+
+  it("client qui a déjà signé une prestation, ou demande arrivée après la fin de l'offre : prix normal", async () => {
+    const lead = await qualifiedLead({ quantity: 10, receivedAt: NOW });
+    await insertLead(t.db, { contactId: lead.contactId, status: "signe", service: "vitres", quantity: 8 });
+    const returning = await preparedLines(lead.id);
+    expect(returning.lines.some((l) => l.code === "bienvenue")).toBe(false);
+    expect(returning.quote.totalHtCents).toBe((await engineQuote(lead)).totalHtCents);
+
+    const late = await qualifiedLead({ quantity: 10, receivedAt: new Date("2027-01-01T09:00:00Z") });
+    expect((await preparedLines(late.id)).lines.some((l) => l.code === "bienvenue")).toBe(false);
+  });
+});

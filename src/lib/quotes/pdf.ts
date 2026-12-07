@@ -367,7 +367,7 @@ export async function renderQuotePdf(doc: QuoteDocument): Promise<Uint8Array> {
   const totalLabel = doc.tauxTvaBp === null ? "Total à payer" : "Total TTC";
   const before: Array<{ label: string; value: string }> = [{ label: "Total HT", value: formatEuros(doc.totalHtCents) }];
   if (doc.tauxTvaBp !== null) before.push({ label: `TVA (${formatPercent(doc.tauxTvaBp)})`, value: formatEuros(doc.tvaCents) });
-  w.ensure(before.length * 17 + 40 + (doc.creditImpot ? 70 : 0));
+  w.ensure(before.length * 17 + 40 + (doc.creditImpot ? 70 : 0) + (doc.passagesSuivants ? 30 : 0));
   w.y -= 2;
   for (const t of before) {
     w.text(t.label, totalsX, { size: 9.5 });
@@ -394,6 +394,10 @@ export async function renderQuotePdf(doc: QuoteDocument): Promise<Uint8Array> {
   if (doc.creditImpot?.mention) {
     w.y -= 2;
     w.paragraph(doc.creditImpot.mention, totalsX, RIGHT - totalsX, { size: 7.5, color: MUTED, leading: 10 });
+  }
+  if (doc.passagesSuivants?.mention) {
+    w.y -= 2;
+    w.paragraph(doc.passagesSuivants.mention, totalsX, RIGHT - totalsX, { size: 8, color: INK, leading: 11 });
   }
 
   // --- Conditions et bon pour accord, côte à côte ------------------------------------------------

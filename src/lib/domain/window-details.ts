@@ -28,6 +28,23 @@ export const WindowDetailsSchema = z.object({
   options: z.array(z.enum(WINDOW_EXTRAS)).max(WINDOW_EXTRAS.length),
 });
 
+/**
+ * Indications d'un formulaire COURT (formulaire instantané Meta) : lieu et fréquence souhaitée,
+ * sans détail par type de vitre. Enregistrées dans `leads.options.indications`.
+ */
+export const WindowHintsSchema = z.object({
+  lieu: z.enum(WINDOW_PLACES).optional(),
+  frequence: z.enum(WINDOW_FREQUENCIES).optional(),
+});
+export type WindowHints = z.infer<typeof WindowHintsSchema>;
+
+/** Indications d'une demande (`leads.options.indications`) ; vides si absentes ou invalides. */
+export function readWindowHints(options: unknown): WindowHints {
+  if (typeof options !== "object" || options === null) return {};
+  const parsed = WindowHintsSchema.safeParse((options as { indications?: unknown }).indications);
+  return parsed.success ? parsed.data : {};
+}
+
 /** Lit le détail des vitres d'une demande (`leads.options`) ; null s'il est absent ou invalide. */
 export function readWindowDetails(options: unknown): WindowDetails | null {
   if (typeof options !== "object" || options === null) return null;

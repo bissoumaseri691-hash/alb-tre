@@ -189,6 +189,7 @@ export const META_TARGET_LABELS: Record<MetaTargetField, string> = {
   date_souhaitee: "Date souhaitée",
   floor: "Étage",
   elevator: "Ascenseur",
+  frequence: "Fréquence souhaitée (vitres)",
   message: "Message libre",
 };
 

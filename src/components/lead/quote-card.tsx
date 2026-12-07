@@ -90,6 +90,7 @@ export function QuoteCard({ quote, count, canDecide = false }: { quote: QuoteVie
               ) : null}
             </dl>
             {quote.vatMention ? <p className="text-xs text-muted-foreground">{quote.vatMention}</p> : null}
+            {quote.followingPassages ? <p className="text-xs">{quote.followingPassages}</p> : null}
             {quote.workTime ? <p>Temps de travail : {quote.workTime}</p> : null}
             {quote.belowCost ? (
               <p className="rounded-card border border-danger bg-danger-soft px-3 py-2 text-danger-strong">

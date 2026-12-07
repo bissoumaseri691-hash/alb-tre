@@ -23,6 +23,7 @@ import {
   WINDOW_ITEM_LABELS,
   WINDOW_SIDES,
   WINDOW_SIDES_LABELS,
+  WINDOW_PLACES,
   WINDOW_SERVICES,
   windowPlacesForService,
   type ServiceKey,
@@ -32,7 +33,7 @@ import {
 import { getActiveServiceArea } from "@/lib/geo";
 import { parseEurosToCents, parsePercentToBp, saveWindowGrid, TravelFeesSchema, type TravelFees, type WindowGrid } from "@/lib/pricing";
 import { formatQuoteNumber, yearIn } from "@/lib/quotes/numbering";
-import { getSetting, updateSetting } from "@/lib/settings";
+import { getSetting, OffreBienvenueSettingsSchema, updateSetting } from "@/lib/settings";
 import { can } from "@/lib/auth";
 import { actionError, actionErrorFromZod, actionOk, type ActionResult } from "./context";
 import { FORBIDDEN, formObject, type Actor } from "./settings";
@@ -243,6 +244,57 @@ export async function saveDevisSettings(db: Db, actor: Actor, form: FormData): P
     conditionsPaiement: v.conditionsPaiement,
   }));
   return actionOk("Réglages des devis enregistrés.");
+}
+
+// ---------------------------------------------------------------------------
+// Offre de bienvenue
+// ---------------------------------------------------------------------------
+
+const optionalDate = z
+  .string()
+  .trim()
+  .optional()
+  .transform((v) => (v ? v : null));
+
+export const WelcomeOfferFormSchema = z.object({
+  active: z
+    .string()
+    .optional()
+    .transform((v) => v === "on"),
+  remise: z
+    .string({ error: "Remise : indiquez un pourcentage." })
+    .trim()
+    .transform((v, ctx) => {
+      const bp = parsePercentToBp(v);
+      if (bp === null || bp < 100 || bp > 5000) {
+        ctx.addIssue({ code: "custom", message: "Remise : pourcentage entre 1 et 50 attendu (ex. 20)." });
+        return z.NEVER;
+      }
+      return bp;
+    }),
+  du: optionalDate,
+  au: optionalDate,
+  libelle: z.string({ error: "Indiquez le libellé de la ligne du devis." }).trim(),
+});
+
+/**
+ * Offre de bienvenue (remise sur la 1re intervention, celle des publicités). Lieux : cases
+ * `lieux` répétées. Validation finale par le schéma du réglage (dates, ordre, libellé).
+ */
+export async function saveWelcomeOfferSettings(db: Db, actor: Actor, form: FormData): Promise<ActionResult> {
+  if (!can(actor, "settings:edit")) return actionError(FORBIDDEN);
+  const parsed = WelcomeOfferFormSchema.safeParse(formObject(form));
+  if (!parsed.success) return actionErrorFromZod(parsed.error);
+  const lieux = WINDOW_PLACES.filter((p) => form.getAll("lieux").includes(p));
+  const value = { active: parsed.data.active, remiseBp: parsed.data.remise, du: parsed.data.du, au: parsed.data.au, lieux, libelle: parsed.data.libelle };
+  const checked = OffreBienvenueSettingsSchema.safeParse(value);
+  if (!checked.success) return actionErrorFromZod(checked.error);
+  await updateSetting(db, "offreBienvenue", actor.id, () => checked.data);
+  return actionOk(
+    checked.data.active
+      ? "Offre de bienvenue enregistrée et active : les prochains pré-devis des nouveaux clients concernés l'appliqueront."
+      : "Offre de bienvenue enregistrée (désactivée).",
+  );
 }
 
 // ---------------------------------------------------------------------------

@@ -20,6 +20,8 @@ import {
   WINDOW_HEIGHT_LABELS,
   WINDOW_ITEM_HINTS,
   WINDOW_ITEM_LABELS,
+  WINDOW_PLACES,
+  WINDOW_PLACE_LABELS,
   WINDOW_SIDES,
   WINDOW_SIDES_LABELS,
   offeredWindowPlaces,
@@ -27,7 +29,7 @@ import {
 } from "@/lib/domain";
 import type { PricingConfig, StoredWindowGrid, TravelFees } from "@/lib/pricing";
 import type { SettingValue } from "@/lib/settings";
-import { saveDevisAction, saveNumberingAction, saveTravelFeesAction, saveWindowGridAction } from "./actions";
+import { saveDevisAction, saveNumberingAction, saveTravelFeesAction, saveWelcomeOfferAction, saveWindowGridAction } from "./actions";
 
 /** Centimes → « 12,50 » / « 12 » (valeur d'un champ). */
 function eurosValue(cents: number | null | undefined): string {
@@ -89,10 +91,20 @@ function nextNumberLabel(n: SettingValue<"numerotation">): string {
   return `${n.prefixe}${year}-${String(next).padStart(4, "0")}`;
 }
 
+/** « Active : -20 %, demandes du 8 au 31 décembre 2026, maison. » */
+function welcomeSummary(w: SettingValue<"offreBienvenue">): string {
+  if (!w.active) return "Désactivée : aucune remise de bienvenue sur les devis.";
+  const fmt = (d: string) => new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${d}T00:00:00Z`));
+  const dates = w.du && w.au ? `demandes du ${fmt(w.du)} au ${fmt(w.au)}` : w.au ? `demandes jusqu'au ${fmt(w.au)}` : w.du ? `demandes à partir du ${fmt(w.du)}` : "sans date de fin";
+  const places = w.lieux.map((p) => WINDOW_PLACE_LABELS[p].toLowerCase()).join(", ");
+  return `Active : -${percentValue(w.remiseBp)} % sur la 1re intervention, ${dates}, ${places}.`;
+}
+
 export function GridTab({
   offered,
   grids,
   devis,
+  welcome,
   numbering,
   travelFees,
   config,
@@ -100,6 +112,7 @@ export function GridTab({
   offered: readonly string[];
   grids: Partial<Record<ServiceKey, StoredWindowGrid | null>>;
   devis: SettingValue<"devis">;
+  welcome: SettingValue<"offreBienvenue">;
   numbering: SettingValue<"numerotation">;
   travelFees: TravelFees;
   config: PricingConfig;
@@ -163,6 +176,51 @@ export function GridTab({
         </ActionForm>
       </Card>
 
+      <Card title="Offre de bienvenue" description={welcomeSummary(welcome)}>
+        <ActionForm action={saveWelcomeOfferAction} submitLabel="Enregistrer">
+          <label className="flex items-start gap-3 text-sm">
+            <input type="checkbox" name="active" defaultChecked={welcome.active} className="mt-1 size-4" />
+            <span>
+              <span className="font-medium">Appliquer l&apos;offre aux pré-devis</span>
+              <span className="field-hint block">
+                Pour la 1re intervention d&apos;un nouveau client (personne qui n&apos;a encore rien signé), demande arrivée entre les dates ci-dessous. Non
+                cumulable avec la remise de passage régulier : la plus forte s&apos;applique, et le devis indique le prix des passages suivants.
+              </span>
+            </span>
+          </label>
+          <div className="mt-4 grid gap-4 sm:grid-cols-2">
+            <Input name="remise" label="Remise" value={percentValue(welcome.remiseBp)} suffix="%" idSuffix="bienvenue" hint="Celle annoncée dans vos publicités (ex. 20)." />
+            <Input name="libelle" label="Libellé sur le devis" value={welcome.libelle} idSuffix="bienvenue" inputMode="text" hint="Suivi du taux, ex. « (-20 %) »." />
+            <div>
+              <label htmlFor="grille-bienvenue-du" className="label">
+                Demandes reçues à partir du
+              </label>
+              <input id="grille-bienvenue-du" name="du" type="date" defaultValue={welcome.du ?? ""} className="control" />
+              <p className="field-hint">Vide : dès maintenant.</p>
+            </div>
+            <div>
+              <label htmlFor="grille-bienvenue-au" className="label">
+                Jusqu&apos;au (inclus)
+              </label>
+              <input id="grille-bienvenue-au" name="au" type="date" defaultValue={welcome.au ?? ""} className="control" />
+              <p className="field-hint">Vide : sans date de fin.</p>
+            </div>
+          </div>
+          <fieldset className="mt-4">
+            <legend className="label">Lieux concernés</legend>
+            <div className="flex flex-wrap gap-4">
+              {WINDOW_PLACES.map((p) => (
+                <label key={p} className="flex items-center gap-2 text-sm">
+                  <input type="checkbox" name="lieux" value={p} defaultChecked={welcome.lieux.includes(p)} className="size-4" />
+                  {WINDOW_PLACE_LABELS[p]}
+                </label>
+              ))}
+            </div>
+            <p className="field-hint">« Forfait Maison ou Véranda » : cochez Maison (la véranda est une option de la maison).</p>
+          </fieldset>
+        </ActionForm>
+      </Card>
+
       <Card
         title="Numérotation des devis"
         description={`Chaque devis validé reçoit le numéro suivant, sans trou ni doublon. Prochain numéro : ${nextNumberLabel(numbering)}.`}
@@ -204,7 +262,7 @@ export function GridTab({
 
       {places.length > 0 ? (
         <Card title="Essayer un calcul" description="Le vrai moteur de prix, avec les grilles enregistrées. Rien n'est envoyé ni enregistré.">
-          <PriceSimulator places={places} grids={grids} config={config} />
+          <PriceSimulator places={places} grids={grids} config={config} welcome={welcome} />
         </Card>
       ) : null}
     </div>

@@ -14,7 +14,7 @@ import {
   saveTemplate,
   saveZoneSettings,
 } from "@/lib/dashboard/settings";
-import { saveDevisSettings, saveNumberingSettings, saveTravelFees, saveWindowGridSettings } from "@/lib/dashboard/pricing-settings";
+import { saveDevisSettings, saveNumberingSettings, saveTravelFees, saveWelcomeOfferSettings, saveWindowGridSettings } from "@/lib/dashboard/pricing-settings";
 import { saveChecklistSettings, saveOfferedServices, saveSitePricesSettings, saveSiteSettings } from "@/lib/dashboard/site-settings";
 import { saveAdsSettings } from "@/lib/dashboard/ads-settings";
 import { saveVeilleSettings } from "@/lib/dashboard/veille-settings";
@@ -128,6 +128,15 @@ export async function saveDevisAction(_prev: ActionState, form: FormData): Promi
   const user = await requirePermission("settings:edit");
   return runAction("reglages.devis", async () => {
     const result = await saveDevisSettings(getDb(), user, form);
+    if (result.ok) revalidatePath("/reglages");
+    return result;
+  });
+}
+
+export async function saveWelcomeOfferAction(_prev: ActionState, form: FormData): Promise<ActionResult> {
+  const user = await requirePermission("settings:edit");
+  return runAction("reglages.offre_bienvenue", async () => {
+    const result = await saveWelcomeOfferSettings(getDb(), user, form);
     if (result.ok) revalidatePath("/reglages");
     return result;
   });

@@ -3,10 +3,11 @@
  *
  * Le détail des vitres vient du formulaire du site (`leads.options.vitres`). Une demande qui
  * n'a qu'un nombre total de vitres (formulaire Meta, saisie à la main, complément) est chiffrée
- * comme autant de fenêtres standard, et l'hypothèse est signalée à la personne qui valide.
+ * comme autant de fenêtres standard, et l'hypothèse est signalée à la personne qui valide ; le
+ * lieu et la fréquence donnés par un formulaire court (`leads.options.indications`) sont repris.
  */
 import { isWindowService, WINDOW_PLACE_SERVICE, type ContactType, type ServiceKey, type WindowPlace } from "@/lib/domain";
-import { readWindowDetails } from "@/lib/domain/window-details";
+import { readWindowDetails, readWindowHints } from "@/lib/domain/window-details";
 import type { Lead } from "@/db/schema";
 import type { WindowPricingInput } from "./engine";
 
@@ -28,9 +29,11 @@ export function windowPricingInput(lead: PricingLead, clientType: ContactType | 
   // Le détail doit correspondre à la prestation (la prestation a pu être corrigée à la main).
   if (details && WINDOW_PLACE_SERVICE[details.lieu] !== service) details = null;
   if (!details) {
-    const place = DEFAULT_PLACE[service] ?? "maison";
+    const hints = readWindowHints(lead.options);
+    // Lieu déclaré dans le formulaire, s'il correspond à la prestation (sinon le lieu par défaut).
+    const place = hints.lieu && WINDOW_PLACE_SERVICE[hints.lieu] === service ? hints.lieu : (DEFAULT_PLACE[service] ?? "maison");
     const quantity = lead.quantity ?? 0;
-    details = { lieu: place, quantites: quantity > 0 ? { fenetres: quantity } : {}, options: [] };
+    details = { lieu: place, quantites: quantity > 0 ? { fenetres: quantity } : {}, options: [], ...(hints.frequence ? { frequence: hints.frequence } : {}) };
     if (quantity > 0) assumptions.push(`Pas de détail par type de vitre : ${quantity} fenêtre(s) standard comptée(s).`);
   } else if (lead.quantity !== null && lead.quantity !== undefined) {
     // Quantité corrigée sur la fiche : le détail par type n'est plus à jour.

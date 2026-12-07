@@ -9,7 +9,9 @@
  *     → prestations ;
  *  4. majoration de hauteur sur les prestations (maison, commerce, copropriété), ou supplément
  *     par étage sans ascenseur (appartement) ;
- *  5. remise de fréquence (passage régulier) sur ce qui précède ;
+ *  5. remise sur ce qui précède : offre de bienvenue (1re intervention, si l'appelant l'a jugée
+ *     applicable) OU remise de fréquence (passage régulier), jamais les deux : la plus forte
+ *     s'applique ; avec l'offre sur un passage régulier, le prix des passages suivants est donné ;
  *  6. frais de déplacement selon la distance ;
  *  7. minimum de facturation, puis arrondi à l'euro ;
  *  8. TVA (ou franchise), TTC, crédit d'impôt éventuel ;
@@ -32,7 +34,7 @@ import {
   type SoilingLevel,
   type WindowDetails,
 } from "@/lib/domain";
-import { BP_ONE, applyBp, formatPercent, roundToEuro } from "./money";
+import { BP_ONE, applyBp, formatEuros, formatPercent, roundToEuro } from "./money";
 import type { StoredWindowGrid } from "./window-grid";
 
 export type PricingConfig = {
@@ -56,7 +58,18 @@ export type WindowPricingInput = {
   distanceKm: number | null;
   /** Hypothèses déjà faites en construisant l'entrée (affichées à la personne qui valide). */
   assumptions?: readonly string[];
+  /**
+   * Offre de bienvenue déjà jugée applicable à cette demande par l'appelant (réglage actif,
+   * dates, lieu, nouveau client : `welcomeOfferFor`). Absente ou null : aucune offre.
+   */
+  welcomeOffer?: WelcomeOfferApplied | null;
 };
+
+/** Offre de bienvenue à appliquer : taux (points de base) et libellé de la ligne du devis. */
+export type WelcomeOfferApplied = { remiseBp: number; libelle: string };
+
+/** Prix d'un passage régulier sans l'offre de bienvenue (devis d'un abonnement avec l'offre). */
+export type FollowingPassages = { totalHtCents: number; totalTtcCents: number; mention: string };
 
 export type QuoteLine = {
   code: string;
@@ -96,6 +109,8 @@ export type PricedQuote = {
   /** Prix HT sous le plancher horaire × temps estimé. */
   belowCost: boolean;
   taxCredit: { creditCents: number; resteAChargeCents: number; mention: string } | null;
+  /** Offre de bienvenue appliquée à un passage régulier : prix des passages suivants ; sinon null. */
+  followingPassages: FollowingPassages | null;
   assumptions: string[];
 };
 
@@ -216,11 +231,19 @@ export function priceWindows(input: WindowPricingInput, stored: StoredWindowGrid
 
   if (reasons.length > 0) return { kind: "visite", reasons, assumptions };
 
-  // 5. Remise de fréquence
+  // 5. Offre de bienvenue OU remise de fréquence (non cumulables : la plus forte s'applique)
   const frequency = d.frequence ?? "une_fois";
   const discountBp = grid.frequenceRemiseBp[frequency];
+  const welcome = input.welcomeOffer && input.welcomeOffer.remiseBp > 0 ? input.welcomeOffer : null;
+  const welcomeApplied = welcome !== null && welcome.remiseBp >= discountBp;
+  if (welcome && !welcomeApplied) {
+    assumptions.push(`Offre de bienvenue (-${formatPercent(welcome.remiseBp)}) non appliquée : la remise de passage régulier (-${formatPercent(discountBp)}) est plus forte.`);
+  }
   let discountCents = 0;
-  if (discountBp > 0) {
+  if (welcome && welcomeApplied) {
+    discountCents = -applyBp(prestationsCents + accessCents, welcome.remiseBp);
+    lines.push(line("bienvenue", `${welcome.libelle} (-${formatPercent(welcome.remiseBp)})`, discountCents));
+  } else if (discountBp > 0) {
     discountCents = -applyBp(prestationsCents + accessCents, discountBp);
     lines.push(line("frequence", `Remise passage régulier (${WINDOW_FREQUENCY_LABELS[frequency].toLowerCase()}, -${formatPercent(discountBp)})`, discountCents));
   }
@@ -267,6 +290,20 @@ export function priceWindows(input: WindowPricingInput, stored: StoredWindowGrid
   // Prix HT / heures de travail < plancher horaire (comparaison entière).
   const belowCost = totalHt * 60 < config.plancherHoraireCents * estimatedMinutes;
 
+  // Offre de bienvenue sur un passage régulier : les passages suivants, au prix sans l'offre.
+  let followingPassages: FollowingPassages | null = null;
+  if (welcomeApplied && frequency !== "une_fois") {
+    const regular = priceWindows({ ...input, welcomeOffer: null, assumptions: [] }, stored, config);
+    if (regular.kind === "devis") {
+      const price = vatRateBp === null ? formatEuros(regular.totalTtcCents) : `${formatEuros(regular.totalTtcCents)} TTC`;
+      followingPassages = {
+        totalHtCents: regular.totalHtCents,
+        totalTtcCents: regular.totalTtcCents,
+        mention: `Offre valable pour la 1re intervention. Passages suivants (${WINDOW_FREQUENCY_LABELS[frequency].toLowerCase()}) : ${price} par passage.`,
+      };
+    }
+  }
+
   return {
     kind: "devis",
     lines,
@@ -282,6 +319,7 @@ export function priceWindows(input: WindowPricingInput, stored: StoredWindowGrid
     onSiteMinutes,
     belowCost,
     taxCredit,
+    followingPassages,
     assumptions,
   };
 }

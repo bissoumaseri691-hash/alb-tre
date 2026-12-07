@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { AGENT_KEYS, SERVICE_KEYS, type AgentKey, type ServiceKey } from "@/lib/domain";
+import { AGENT_KEYS, SERVICE_KEYS, WINDOW_PLACES, type AgentKey, type ServiceKey } from "@/lib/domain";
 
 /**
  * Réglages en base (table `settings`, clé -> JSON).
@@ -177,6 +177,31 @@ export const NotificationsSettingsSchema = z.object({
   whatsappLangue: z.string().trim().regex(/^[a-z]{2,3}(_[A-Z]{2})?$/, "Code de langue attendu (fr, fr_FR…)").default("fr"),
 });
 
+const civilDateField = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Date AAAA-MM-JJ attendue.")
+  .refine((v) => !Number.isNaN(Date.parse(`${v}T00:00:00Z`)) && new Date(`${v}T00:00:00Z`).toISOString().startsWith(v), "Date invalide.");
+
+/**
+ * Offre de bienvenue : remise sur la 1re intervention d'un nouveau client, celle qu'annoncent
+ * les publicités. Appliquée par le moteur de prix (non cumulable avec la remise de passage
+ * régulier : la plus forte s'applique) aux demandes ARRIVÉES entre `du` et `au` (inclus, fuseau
+ * des réglages). Désactivée par défaut.
+ */
+export const OffreBienvenueSettingsSchema = z
+  .object({
+    active: z.boolean(),
+    /** Remise en points de base (2000 = 20 %), de 1 à 50 %. */
+    remiseBp: z.number().int().min(100).max(5000),
+    du: civilDateField.nullable(),
+    au: civilDateField.nullable(),
+    /** Lieux concernés (maison seulement par défaut : « forfait Maison ou Véranda »). */
+    lieux: z.array(z.enum(WINDOW_PLACES)).min(1, "Choisissez au moins un lieu.").max(WINDOW_PLACES.length),
+    /** Libellé de la ligne du devis, suivi du taux (« … (-20 %) »). */
+    libelle: z.string().trim().min(3, "Libellé trop court.").max(80, "80 caractères au plus."),
+  })
+  .refine((v) => !v.du || !v.au || v.du <= v.au, { message: "La date de fin doit suivre la date de début.", path: ["au"] });
+
 /**
  * Devis (phase 2) : TVA, plancher horaire, validité, équipe, crédit d'impôt « services à la
  * personne ». Les PRIX sont dans `price_rules` (Réglages > Grille tarifaire).
@@ -282,6 +307,7 @@ export const SETTINGS_SCHEMAS = {
   notifications: NotificationsSettingsSchema,
   site: SiteSettingsSchema,
   devis: DevisSettingsSchema,
+  offreBienvenue: OffreBienvenueSettingsSchema,
   numerotation: NumerotationSettingsSchema,
   interventions: InterventionsSettingsSchema,
   publicite: PubliciteSettingsSchema,
@@ -363,6 +389,8 @@ export const SETTINGS_DEFAULTS: { [K in SettingKey]: SettingValue<K> } = {
       service: "service",
       surface: "surface_m2",
       date_souhaitee: "date_souhaitee",
+      nombre_de_vitres: "quantity",
+      frequence: "frequence",
     },
     alerteLeadNonTraiteMinutes: 30,
     validiteLienComplementJours: 14,
@@ -402,6 +430,7 @@ export const SETTINGS_DEFAULTS: { [K in SettingKey]: SettingValue<K> } = {
     sapNumeroDeclaration: "",
     conditionsPaiement: "",
   },
+  offreBienvenue: { active: false, remiseBp: 2000, du: null, au: null, lieux: ["maison"], libelle: "Offre de bienvenue, 1re intervention" },
   numerotation: { prefixe: "D", annee: null, dernier: 0 },
   // Point de départ pour le lavage de vitres ; à adapter par le dirigeant.
   interventions: {

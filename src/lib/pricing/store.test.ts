@@ -106,6 +106,16 @@ describe("entrée du moteur depuis une demande", () => {
     expect(shop?.details).toEqual({ lieu: "commerce", quantites: { fenetres: 6 }, options: [] });
   });
 
+  it("formulaire court (Meta) : lieu et fréquence repris s'ils correspondent à la prestation", () => {
+    const flat = windowPricingInput({ ...base, quantity: 5, options: { indications: { lieu: "appartement", frequence: "trimestriel" } } }, null);
+    expect(flat?.details).toEqual({ lieu: "appartement", quantites: { fenetres: 5 }, options: [], frequence: "trimestriel" });
+    // Lieu d'une autre prestation (commerce pour des vitres de particulier) : lieu par défaut, fréquence gardée.
+    const mismatch = windowPricingInput({ ...base, quantity: 5, options: { indications: { lieu: "commerce", frequence: "mensuel" } } }, null);
+    expect(mismatch?.details).toEqual({ lieu: "maison", quantites: { fenetres: 5 }, options: [], frequence: "mensuel" });
+    // Indications illisibles : ignorées.
+    expect(windowPricingInput({ ...base, quantity: 5, options: { indications: { lieu: "chateau" } } }, null)?.details).toEqual({ lieu: "maison", quantites: { fenetres: 5 }, options: [] });
+  });
+
   it("prestation qui n'est pas des vitres : pas de calcul", () => {
     expect(windowPricingInput({ ...base, service: "canape" }, null)).toBeNull();
     expect(windowPricingInput({ ...base, service: null }, null)).toBeNull();

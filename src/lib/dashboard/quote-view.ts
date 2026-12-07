@@ -33,6 +33,8 @@ export type QuoteView = {
   visitReasons: string[];
   /** Hypothèses faites pour calculer (à vérifier avant de valider). */
   assumptions: string[];
+  /** Offre de bienvenue sur un passage régulier : mention des passages suivants (imprimée sur le devis). */
+  followingPassages: string | null;
   description: string | null;
   coverMessage: string | null;
   createdAt: Date;
@@ -42,6 +44,7 @@ const ResultSchema = z.looseObject({
   kind: z.enum(["devis", "visite"]),
   vatMention: z.string().nullish(),
   taxCredit: z.object({ resteAChargeCents: z.number().int() }).nullish(),
+  followingPassages: z.object({ mention: z.string() }).nullish(),
   onSiteMinutes: z.number().nullish(),
   reasons: z.array(z.object({ detail: z.string() })).optional(),
   assumptions: z.array(z.string()).optional(),
@@ -94,6 +97,9 @@ export function toQuoteView(quote: Quote): QuoteView {
         : `${formatMinutes(quote.estimatedMinutes)} · ${people > 1 ? `${people} personnes${onSite ? `, ${formatMinutes(onSite)} sur place` : ""}` : "1 personne"}`,
     visitReasons: result?.kind === "visite" ? (result.reasons ?? []).map((r) => r.detail) : [],
     assumptions: result?.assumptions ?? [],
+    // Comme le crédit d'impôt : ne vaut plus pour un montant modifié à la main.
+    followingPassages:
+      result?.followingPassages && !(quote.finalHtCents !== null && quote.finalHtCents !== quote.computedHtCents) ? result.followingPassages.mention : null,
     description: quote.description,
     coverMessage: quote.coverMessage,
     createdAt: quote.createdAt,
