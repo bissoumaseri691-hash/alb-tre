@@ -113,10 +113,11 @@ export default async function ReglagesPage({ searchParams }: Props) {
   } else if (tab === "utilisateurs") {
     content = <UsersTab items={await loadUsers(db)} currentUserId={user.id} />;
   } else if (tab === "grille") {
-    const [collecte, devis, welcome, numbering, travelFees, config, ...stored] = await Promise.all([
+    const [collecte, devis, welcome, contract, numbering, travelFees, config, ...stored] = await Promise.all([
       loadSettingsValue(db, "collecte"),
       loadSettingsValue(db, "devis"),
       loadSettingsValue(db, "offreBienvenue"),
+      loadSettingsValue(db, "contrat"),
       loadSettingsValue(db, "numerotation"),
       loadTravelFees(db),
       loadPricingConfig(db),
@@ -126,7 +127,7 @@ export default async function ReglagesPage({ searchParams }: Props) {
       WINDOW_SERVICES.map((service, i) => [service, stored[i] ? { grid: stored[i].grid, minimumCents: stored[i].minimumCents } : null]),
     );
     content = (
-      <GridTab offered={collecte.prestationsProposees} grids={grids} devis={devis} welcome={welcome} numbering={numbering} travelFees={travelFees} config={config} />
+      <GridTab offered={collecte.prestationsProposees} grids={grids} devis={devis} welcome={welcome} contract={contract} numbering={numbering} travelFees={travelFees} config={config} />
     );
   } else if (tab === "site") {
     const [collecte, site, interventions] = await Promise.all([

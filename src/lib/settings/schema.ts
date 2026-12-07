@@ -183,6 +183,30 @@ const civilDateField = z
   .refine((v) => !Number.isNaN(Date.parse(`${v}T00:00:00Z`)) && new Date(`${v}T00:00:00Z`).toISOString().startsWith(v), "Date invalide.");
 
 /**
+ * Contrat d'entretien (prestations à passages réguliers) : clauses réglables, imprimées sur le
+ * contrat produit avec un devis mensuel, trimestriel ou semestriel. Le contrat est FIGÉ à la
+ * validation du devis : changer ces réglages ne modifie pas un contrat déjà établi.
+ * Textes de départ à faire relire par un juriste avant le premier contrat.
+ */
+export const ContratSettingsSchema = z.object({
+  /** Durée d'engagement en mois ; 0 = sans engagement (résiliable à tout moment, avec préavis). */
+  dureeMois: z.number().int().min(0).max(24),
+  /** Préavis de résiliation, en jours. */
+  preavisJours: z.number().int().min(0).max(90),
+  /** Délai pour reporter un passage sans frais, en heures. */
+  delaiReportHeures: z.number().int().min(0).max(168),
+  /** Garantie de résultat (celle annoncée dans les publicités). Vide : article omis. */
+  garantie: z.string().trim().max(600),
+  /**
+   * Médiateur de la consommation (nom et site ou adresse) : obligatoire envers les particuliers
+   * (art. L612-1 du Code de la consommation). Vide : « [à compléter] » en rouge sur le contrat.
+   */
+  mediateur: z.string().trim().max(400),
+  /** Clauses ajoutées en fin de contrat (facultatif). */
+  clausesSupplementaires: z.string().trim().max(3000),
+});
+
+/**
  * Offre de bienvenue : remise sur la 1re intervention d'un nouveau client, celle qu'annoncent
  * les publicités. Appliquée par le moteur de prix (non cumulable avec la remise de passage
  * régulier : la plus forte s'applique) aux demandes ARRIVÉES entre `du` et `au` (inclus, fuseau
@@ -308,6 +332,7 @@ export const SETTINGS_SCHEMAS = {
   site: SiteSettingsSchema,
   devis: DevisSettingsSchema,
   offreBienvenue: OffreBienvenueSettingsSchema,
+  contrat: ContratSettingsSchema,
   numerotation: NumerotationSettingsSchema,
   interventions: InterventionsSettingsSchema,
   publicite: PubliciteSettingsSchema,
@@ -431,6 +456,15 @@ export const SETTINGS_DEFAULTS: { [K in SettingKey]: SettingValue<K> } = {
     conditionsPaiement: "",
   },
   offreBienvenue: { active: false, remiseBp: 2000, du: null, au: null, lieux: ["maison"], libelle: "Offre de bienvenue, 1re intervention" },
+  contrat: {
+    dureeMois: 0,
+    preavisJours: 30,
+    delaiReportHeures: 48,
+    garantie:
+      "Zéro trace : si une trace subsiste, le client la signale dans les 48 heures qui suivent le passage ; le prestataire repasse gratuitement dans les 48 heures ouvrées.",
+    mediateur: "",
+    clausesSupplementaires: "",
+  },
   numerotation: { prefixe: "D", annee: null, dernier: 0 },
   // Point de départ pour le lavage de vitres ; à adapter par le dirigeant.
   interventions: {

@@ -1,5 +1,6 @@
+import { PDFDocument, StandardFonts } from "pdf-lib";
 import { describe, expect, it } from "vitest";
-import { addressLines, quoteConditions, quoteLegalLines } from "./pdf";
+import { addressLines, quoteConditions, quoteLegalLines, wrapText } from "./pdf";
 
 const base = {
   validiteJours: 30,
@@ -60,5 +61,16 @@ describe("addressLines", () => {
   it("sans code postal précédé d'une virgule : inchangée", () => {
     expect(addressLines("77300 Fontainebleau")).toBe("77300 Fontainebleau");
     expect(addressLines("  ")).toBe("");
+  });
+});
+
+describe("wrapText", () => {
+  it("« [à compléter] » n'est jamais coupé (il doit rester repérable, en rouge)", async () => {
+    const font = await (await PDFDocument.create()).embedFont(StandardFonts.Helvetica);
+    const text = "Le client peut recourir gratuitement au médiateur de la consommation : [à compléter].";
+    for (let width = 60; width <= 400; width += 7) {
+      const lines = wrapText(font, text, 9, width);
+      expect(lines.some((l) => l.includes("[à compléter]."))).toBe(true);
+    }
   });
 });

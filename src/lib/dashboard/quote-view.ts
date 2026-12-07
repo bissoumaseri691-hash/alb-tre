@@ -5,6 +5,7 @@
 import { z } from "zod";
 import type { Quote } from "@/db/schema";
 import { formatEuros, formatPercent } from "@/lib/pricing/money";
+import { readContractDocument } from "@/lib/quotes/contract";
 import { QUOTE_STATUS_LABELS, formatMinutes } from "./format";
 
 export type QuoteLineView = { label: string; detail: string | null; amount: string };
@@ -14,6 +15,8 @@ export type QuoteView = {
   version: number;
   /** Numéro attribué à la validation (« D2026-0001 »). */
   number: string | null;
+  /** Contrat d'entretien figé à la validation (passages réguliers) : PDF téléchargeable. */
+  hasContract: boolean;
   /** Modifié par une personne avant validation (montant final différent du montant calculé). */
   modified: boolean;
   status: Quote["status"];
@@ -72,6 +75,7 @@ export function toQuoteView(quote: Quote): QuoteView {
     id: quote.id,
     version: quote.version,
     number: quote.number,
+    hasContract: quote.number !== null && readContractDocument(quote) !== null,
     modified: quote.finalHtCents !== null && quote.computedHtCents !== null && quote.finalHtCents !== quote.computedHtCents,
     status: quote.status,
     statusLabel: QUOTE_STATUS_LABELS[quote.status],

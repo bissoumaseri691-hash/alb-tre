@@ -32,6 +32,11 @@ export function QuoteCard({ quote, count, canDecide = false }: { quote: QuoteVie
               PDF
             </a>
           ) : null}
+          {quote.hasContract ? (
+            <a href={`/devis/${quote.id}/contrat`} className="text-sm font-semibold underline underline-offset-4" target="_blank" rel="noopener">
+              Contrat (PDF)
+            </a>
+          ) : null}
           {canDecide ? (
             <Link href={`/devis/${quote.id}`} className="text-sm font-semibold underline underline-offset-4">
               {quote.status === "a_valider" ? "Valider ou modifier" : "Ouvrir"}

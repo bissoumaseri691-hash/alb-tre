@@ -33,7 +33,7 @@ import {
 import { getActiveServiceArea } from "@/lib/geo";
 import { parseEurosToCents, parsePercentToBp, saveWindowGrid, TravelFeesSchema, type TravelFees, type WindowGrid } from "@/lib/pricing";
 import { formatQuoteNumber, yearIn } from "@/lib/quotes/numbering";
-import { getSetting, OffreBienvenueSettingsSchema, updateSetting } from "@/lib/settings";
+import { ContratSettingsSchema, getSetting, OffreBienvenueSettingsSchema, updateSetting } from "@/lib/settings";
 import { can } from "@/lib/auth";
 import { actionError, actionErrorFromZod, actionOk, type ActionResult } from "./context";
 import { FORBIDDEN, formObject, type Actor } from "./settings";
@@ -295,6 +295,33 @@ export async function saveWelcomeOfferSettings(db: Db, actor: Actor, form: FormD
       ? "Offre de bienvenue enregistrée et active : les prochains pré-devis des nouveaux clients concernés l'appliqueront."
       : "Offre de bienvenue enregistrée (désactivée).",
   );
+}
+
+// ---------------------------------------------------------------------------
+// Contrat d'entretien (passages réguliers)
+// ---------------------------------------------------------------------------
+
+export const ContractFormSchema = z.object({
+  dureeMois: intField("Durée d'engagement", 0, 24),
+  preavisJours: intField("Préavis", 0, 90),
+  delaiReportHeures: intField("Délai de report", 0, 168),
+  garantie: z.string().trim().max(600, "Garantie : 600 caractères au plus.").default(""),
+  mediateur: z.string().trim().max(400, "Médiateur : 400 caractères au plus.").default(""),
+  clausesSupplementaires: z.string().trim().max(3000, "Clauses particulières : 3 000 caractères au plus.").default(""),
+});
+
+/**
+ * Clauses du contrat d'entretien. Elles s'appliquent aux contrats établis APRÈS l'enregistrement :
+ * un contrat déjà établi garde son texte (figé à la validation du devis).
+ */
+export async function saveContractSettings(db: Db, actor: Actor, form: FormData): Promise<ActionResult> {
+  if (!can(actor, "settings:edit")) return actionError(FORBIDDEN);
+  const parsed = ContractFormSchema.safeParse(formObject(form));
+  if (!parsed.success) return actionErrorFromZod(parsed.error);
+  const checked = ContratSettingsSchema.safeParse(parsed.data);
+  if (!checked.success) return actionErrorFromZod(checked.error);
+  await updateSetting(db, "contrat", actor.id, () => checked.data);
+  return actionOk("Clauses du contrat enregistrées : elles valent pour les prochains devis validés.");
 }
 
 // ---------------------------------------------------------------------------

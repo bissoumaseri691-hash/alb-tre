@@ -15,6 +15,7 @@ import type { Db, DbOrTx } from "@/db/types";
 import { changeLeadStatus, recordLeadEvent } from "@/lib/crm";
 import { isUuid } from "@/lib/crm/utils";
 import { MODIFICATION_REASON_THRESHOLD_BP, deviationBp, totalsFromLines } from "./math";
+import { freezeContractDocument } from "./contract";
 import { freezeQuoteDocument } from "./document";
 import { takeNextQuoteNumber } from "./numbering";
 
@@ -116,8 +117,8 @@ export async function validateQuote(db: Db, input: DecisionBase): Promise<{ numb
       .update(quotes)
       .set({ status: "valide", number, finalHtCents: quote.totalHtCents, validatedBy: input.userId, validatedAt: now, updatedAt: now })
       .where(eq(quotes.id, quote.id));
-    // Contenu du PDF figé avec le numéro (même transaction).
-    if (number) await freezeQuoteDocument(tx, quote.id, now);
+    // Contenu du PDF figé avec le numéro (même transaction), et le contrat s'il y a des passages réguliers.
+    if (number) await freezeContractDocument(tx, quote.id, await freezeQuoteDocument(tx, quote.id, now));
     await closeApproval(tx, quote.id, { status: "valide", userId: input.userId, comment: null, now });
     await recordLeadEvent(tx, {
       leadId: quote.leadId,
@@ -180,7 +181,7 @@ export async function modifyAndValidateQuote(
         updatedAt: now,
       })
       .where(eq(quotes.id, quote.id));
-    await freezeQuoteDocument(tx, quote.id, now);
+    await freezeContractDocument(tx, quote.id, await freezeQuoteDocument(tx, quote.id, now));
     await closeApproval(tx, quote.id, { status: "modifie", userId: input.userId, comment: reason, now });
     await recordLeadEvent(tx, {
       leadId: quote.leadId,

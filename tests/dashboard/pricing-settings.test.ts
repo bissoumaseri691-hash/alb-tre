@@ -10,6 +10,7 @@ import type { CurrentUser } from "@/lib/auth/types";
 import {
   parseTravelRows,
   parseWindowGridForm,
+  saveContractSettings,
   saveDevisSettings,
   saveTravelFees,
   saveWelcomeOfferSettings,
@@ -206,5 +207,39 @@ describe("offre de bienvenue", () => {
     expect(await fields({ ...OFFER, lieux: [] })).toEqual(["lieux"]);
     expect(await fields({ ...OFFER, au: "2026-02-30" })).toEqual(["au"]);
     expect((await saveWelcomeOfferSettings(t.db, employee, form(OFFER))).ok).toBe(false);
+  });
+});
+
+describe("contrat d'entretien", () => {
+  const CONTRACT = {
+    dureeMois: "12",
+    preavisJours: "30",
+    delaiReportHeures: "48",
+    garantie: "Repassage gratuit sous 48 heures.",
+    mediateur: "  Médiateur Exemple, 1 rue X, 75000 Paris  ",
+    clausesSupplementaires: "",
+  };
+
+  it("enregistre les clauses (textes nettoyés)", async () => {
+    expect((await saveContractSettings(t.db, owner, form(CONTRACT))).ok).toBe(true);
+    expect(await getSetting(t.db, "contrat")).toEqual({
+      dureeMois: 12,
+      preavisJours: 30,
+      delaiReportHeures: 48,
+      garantie: "Repassage gratuit sous 48 heures.",
+      mediateur: "Médiateur Exemple, 1 rue X, 75000 Paris",
+      clausesSupplementaires: "",
+    });
+  });
+
+  it("refuse des nombres hors limites ; employé refusé", async () => {
+    const fields = async (values: Record<string, string>) => {
+      const r = await saveContractSettings(t.db, owner, form(values));
+      return r.ok ? [] : Object.keys(r.fieldErrors ?? {});
+    };
+    expect(await fields({ ...CONTRACT, dureeMois: "36" })).toEqual(["dureeMois"]);
+    expect(await fields({ ...CONTRACT, preavisJours: "-1" })).toEqual(["preavisJours"]);
+    expect(await fields({ ...CONTRACT, delaiReportHeures: "abc" })).toEqual(["delaiReportHeures"]);
+    expect((await saveContractSettings(t.db, employee, form(CONTRACT))).ok).toBe(false);
   });
 });

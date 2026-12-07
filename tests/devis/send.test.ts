@@ -17,9 +17,11 @@ import { createFakeTelegramClient } from "@/lib/notify";
 import { saveWindowGrid, type WindowGrid } from "@/lib/pricing";
 import {
   QuoteDecisionError,
+  contractPdf,
   createQuoteAttachmentResolver,
   quotePdf,
   quoteSendKey,
+  readContractDocument,
   readQuoteDocument,
   refuseQuote,
   renderQuotePdf,
@@ -88,7 +90,7 @@ async function setSimulation(on: boolean) {
 }
 
 /** Pré-devis « à valider » préparé par l'agent 2, client avec email et consentement. */
-async function pendingQuote(contactValues: Record<string, unknown> = {}): Promise<Quote> {
+async function pendingQuote(contactValues: Record<string, unknown> = {}, leadValues: Record<string, unknown> = {}): Promise<Quote> {
   const contact = await insertContact(t.db, {
     firstName: "Léa",
     lastName: "Durand",
@@ -108,6 +110,7 @@ async function pendingQuote(contactValues: Record<string, unknown> = {}): Promis
     addressLabel: "12 Rue des Lilas 77000 Melun",
     distanceKm: 4,
     qualifiedAt: NOW,
+    ...leadValues,
   });
   const llm = createFakeLlmClient([JSON.stringify({ descriptif: "Lavage de 6 fenêtres des deux côtés.", message: "Voici notre proposition pour vos vitres." })]);
   await prepareQuoteForLead({ db: t.db, llm, telegram: createFakeTelegramClient(), appUrl: "https://app.exemple.fr", now: () => NOW }, lead.id);
@@ -301,5 +304,41 @@ describe("envoi au client", () => {
     await validateQuote(t.db, { quoteId: q.id, userId: ownerId, now: NOW });
     expect(await sendQuoteToClient(messaging(), { quoteId: q.id, userId: ownerId })).toEqual({ status: "sans_email" });
     expect(await sendMessagesOf(q.id)).toHaveLength(0);
+  });
+});
+
+describe("contrat d'entretien (passages réguliers)", () => {
+  it("devis trimestriel validé : contrat figé avec lui, même référence et mêmes montants, PDF téléchargeable", async () => {
+    const q = await pendingQuote({ firstName: "Anne", email: "anne@exemple.fr" }, { options: { indications: { frequence: "trimestriel" } } });
+    expect(await contractPdf(t.db, q.id)).toBeNull();
+    const { number } = await validateQuote(t.db, { quoteId: q.id, userId: ownerId, now: NOW });
+    const [row] = await t.db.select().from(quotes).where(eq(quotes.id, q.id));
+    const doc = readQuoteDocument(row);
+    const contract = readContractDocument(row);
+    expect(contract).not.toBeNull();
+    expect(contract?.reference).toBe(number);
+    expect(contract?.formule).toBe("Quatre saisons");
+    expect(contract?.consommateur).toBe(true);
+    expect(contract?.prix.parPassage.ttcCents).toBe(doc?.totalTtcCents);
+    expect(contract?.client.nom).toBe(doc?.client.nom);
+
+    // Changer les clauses ensuite ne modifie pas un contrat déjà établi.
+    const terms = await getSetting(t.db, "contrat");
+    await setSetting(t.db, "contrat", { ...terms, dureeMois: 12 }, null);
+    const pdf = await contractPdf(t.db, q.id);
+    expect(pdf?.filename).toBe(`contrat-${number}.pdf`);
+    expect((await PDFDocument.load(pdf!.bytes)).getPageCount()).toBeGreaterThanOrEqual(2);
+    const [after] = await t.db.select().from(quotes).where(eq(quotes.id, q.id));
+    expect(readContractDocument(after)?.articles).toEqual(contract?.articles);
+    await setSetting(t.db, "contrat", terms, null);
+  });
+
+  it("passage unique : aucun contrat", async () => {
+    const q = await pendingQuote({ firstName: "Paul", email: "paul@exemple.fr" }, { options: { indications: { frequence: "une_fois" } } });
+    await validateQuote(t.db, { quoteId: q.id, userId: ownerId, now: NOW });
+    const [row] = await t.db.select().from(quotes).where(eq(quotes.id, q.id));
+    expect(readQuoteDocument(row)).not.toBeNull();
+    expect(readContractDocument(row)).toBeNull();
+    expect(await contractPdf(t.db, q.id)).toBeNull();
   });
 });

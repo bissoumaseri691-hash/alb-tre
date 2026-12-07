@@ -29,7 +29,7 @@ import {
 } from "@/lib/domain";
 import type { PricingConfig, StoredWindowGrid, TravelFees } from "@/lib/pricing";
 import type { SettingValue } from "@/lib/settings";
-import { saveDevisAction, saveNumberingAction, saveTravelFeesAction, saveWelcomeOfferAction, saveWindowGridAction } from "./actions";
+import { saveContractAction, saveDevisAction, saveNumberingAction, saveTravelFeesAction, saveWelcomeOfferAction, saveWindowGridAction } from "./actions";
 
 /** Centimes → « 12,50 » / « 12 » (valeur d'un champ). */
 function eurosValue(cents: number | null | undefined): string {
@@ -91,6 +91,13 @@ function nextNumberLabel(n: SettingValue<"numerotation">): string {
   return `${n.prefixe}${year}-${String(next).padStart(4, "0")}`;
 }
 
+/** « Sans engagement, préavis 30 jours. » */
+function contractSummary(c: SettingValue<"contrat">): string {
+  const engagement = c.dureeMois === 0 ? "Sans engagement" : `Engagement de ${c.dureeMois} mois, reconduit tacitement`;
+  const notice = c.preavisJours > 0 ? `préavis de ${c.preavisJours} jours` : "sans préavis";
+  return `Pour les formules à passages réguliers, téléchargeable avec le devis validé. ${engagement}, ${notice}.`;
+}
+
 /** « Active : -20 %, demandes du 8 au 31 décembre 2026, maison. » */
 function welcomeSummary(w: SettingValue<"offreBienvenue">): string {
   if (!w.active) return "Désactivée : aucune remise de bienvenue sur les devis.";
@@ -105,6 +112,7 @@ export function GridTab({
   grids,
   devis,
   welcome,
+  contract,
   numbering,
   travelFees,
   config,
@@ -113,6 +121,7 @@ export function GridTab({
   grids: Partial<Record<ServiceKey, StoredWindowGrid | null>>;
   devis: SettingValue<"devis">;
   welcome: SettingValue<"offreBienvenue">;
+  contract: SettingValue<"contrat">;
   numbering: SettingValue<"numerotation">;
   travelFees: TravelFees;
   config: PricingConfig;
@@ -218,6 +227,52 @@ export function GridTab({
             </div>
             <p className="field-hint">« Forfait Maison ou Véranda » : cochez Maison (la véranda est une option de la maison).</p>
           </fieldset>
+        </ActionForm>
+      </Card>
+
+      <Card title="Contrat d'entretien" description={contractSummary(contract)}>
+        {!contract.mediateur.trim() ? (
+          <Alert tone="warning" className="mb-4" title="Médiateur de la consommation à choisir">
+            Obligatoire avant de signer un contrat avec un particulier. Tant qu&apos;il manque, le contrat affiche « [à compléter] » en rouge.
+          </Alert>
+        ) : null}
+        <ActionForm action={saveContractAction} submitLabel="Enregistrer">
+          <div className="grid gap-4 sm:grid-cols-3">
+            <Input name="dureeMois" label="Durée d'engagement" value={String(contract.dureeMois)} suffix="mois" idSuffix="contrat" inputMode="numeric" hint="0 : sans engagement, résiliable à tout moment." />
+            <Input name="preavisJours" label="Préavis de résiliation" value={String(contract.preavisJours)} suffix="jours" idSuffix="contrat" inputMode="numeric" />
+            <Input name="delaiReportHeures" label="Report d'un passage sans frais" value={String(contract.delaiReportHeures)} suffix="heures avant" idSuffix="contrat" inputMode="numeric" />
+          </div>
+          <div className="mt-4 grid gap-4">
+            <div>
+              <label htmlFor="grille-contrat-garantie" className="label">
+                Garantie
+              </label>
+              <textarea id="grille-contrat-garantie" name="garantie" className="control" rows={2} maxLength={600} defaultValue={contract.garantie} />
+              <p className="field-hint">Vide : pas d&apos;article « Garantie ».</p>
+            </div>
+            <div>
+              <label htmlFor="grille-contrat-mediateur" className="label">
+                Médiateur de la consommation
+              </label>
+              <textarea
+                id="grille-contrat-mediateur"
+                name="mediateur"
+                className="control"
+                rows={2}
+                maxLength={400}
+                defaultValue={contract.mediateur}
+                placeholder="Nom du médiateur, adresse postale et site internet"
+              />
+              <p className="field-hint">Celui auquel vous avez adhéré. Obligatoire pour les particuliers.</p>
+            </div>
+            <div>
+              <label htmlFor="grille-contrat-clausesSupplementaires" className="label">
+                Clauses particulières
+              </label>
+              <textarea id="grille-contrat-clausesSupplementaires" name="clausesSupplementaires" className="control" rows={3} maxLength={3000} defaultValue={contract.clausesSupplementaires} />
+              <p className="field-hint">Ajoutées en dernier article. Vide : pas d&apos;article. Les changements valent pour les prochains devis validés ; un contrat déjà établi ne change pas.</p>
+            </div>
+          </div>
         </ActionForm>
       </Card>
 

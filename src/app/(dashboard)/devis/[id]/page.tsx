@@ -57,9 +57,16 @@ export default async function QuotePage({ params }: Props) {
             title="Envoyer au client"
             description="Par email, le PDF en pièce jointe. Rien ne part avant ce clic : il vaut validation de l'email."
             actions={
-              <a href={`/devis/${quote.id}/pdf`} className={buttonClasses({ variant: "secondary", size: "sm" })} target="_blank" rel="noopener">
-                Télécharger le PDF
-              </a>
+              <div className="flex flex-wrap gap-2">
+                <a href={`/devis/${quote.id}/pdf`} className={buttonClasses({ variant: "secondary", size: "sm" })} target="_blank" rel="noopener">
+                  Télécharger le PDF
+                </a>
+                {quote.hasContract ? (
+                  <a href={`/devis/${quote.id}/contrat`} className={buttonClasses({ variant: "secondary", size: "sm" })} target="_blank" rel="noopener">
+                    Contrat d&apos;entretien (PDF)
+                  </a>
+                ) : null}
+              </div>
             }
           >
             <dl className="mb-4 grid gap-1 text-sm sm:grid-cols-[9rem_1fr]">

@@ -20,6 +20,8 @@ import { isUuid } from "@/lib/crm/utils";
 import type { EmailAttachment, MessagingDeps } from "@/lib/messaging";
 import { sanitizeFirstName } from "@/lib/messaging/sanitize";
 import { sendApprovedMessage, sendTemplatedMessage } from "@/lib/messaging/send";
+import { contractPdfFilename, readContractDocument } from "./contract";
+import { renderContractPdf } from "./contract-pdf";
 import { QuoteDecisionError, QuoteNotFoundError } from "./decide";
 import { readQuoteDocument } from "./document";
 import { quotePdfFilename, renderQuotePdf } from "./pdf";
@@ -55,6 +57,15 @@ export async function quotePdf(db: DbOrTx, quoteId: string): Promise<{ filename:
   const doc = quote ? readQuoteDocument(quote) : null;
   if (!doc) return null;
   return { filename: quotePdfFilename(doc), bytes: await renderQuotePdf(doc) };
+}
+
+/** PDF du contrat d'entretien d'un devis validé à passages réguliers ; null s'il n'y en a pas. */
+export async function contractPdf(db: DbOrTx, quoteId: string): Promise<{ filename: string; bytes: Uint8Array } | null> {
+  if (!isUuid(quoteId)) return null;
+  const [quote] = await db.select({ inputs: quotes.inputs }).from(quotes).where(eq(quotes.id, quoteId)).limit(1);
+  const doc = quote ? readContractDocument(quote) : null;
+  if (!doc) return null;
+  return { filename: contractPdfFilename(doc), bytes: await renderContractPdf(doc) };
 }
 
 /** Pièces jointes des emails d'envoi de devis (à brancher dans `MessagingDeps.attachmentsFor`). */
