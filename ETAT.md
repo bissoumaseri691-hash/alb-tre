@@ -87,7 +87,7 @@ Autres documents : `docs/architecture.md`, `docs/deploiement.md`, `docs/securite
 
 ## Journal (les plus récents en premier)
 
-- **7 déc., 19 h** — Menu hamburger sous 1024 px (`mobile-nav.tsx` ; sur téléphone l'appel passe de l'en-tête au menu) et photo de l'équipe dans le bandeau cookies (`CONSENT_PHOTO`, thème vitres). **Testé sur la démo, pas encore commité : attend l'accord du dirigeant.**
+- **7 déc., 19 h** — Menu hamburger sous 1024 px (`mobile-nav.tsx` ; sur téléphone l'appel passe de l'en-tête au menu) et photo de l'équipe dans le bandeau cookies (`CONSENT_PHOTO`, thème vitres). En ligne (`82e5649`), vérifié sur le vrai site à 320 et 390 px.
 - **7 déc., 18 h 30** — Analyse de l'architecture : règles de `CLAUDE.md` respectées partout (vérifié par recherche dans le code). Corrigé : montants négatifs des alertes (« -12,-50 € »), mentions légales qui niaient le cookie publicitaire alors que le pixel est actif, `brand.ts` déplacé de `components/` vers `lib/dashboard/`, dépendances indirectes mises à jour (alertes critique et élevées de `pnpm audit` levées), `ETAT.md` raccourci (170 Ko → archive `docs/historique.md`) (`8d0d563`, en ligne).
 - **7 déc., 17 h 50** — Titres en Fraunces, haut de page réécrit (« Des vitres impeccables à … », prix d'appel), section crédit d'impôt masquée tant que le numéro SAP manque (`4078336`).
 - **7 déc., 16 h 15** — Photos de l'équipe sur l'accueil et dans la zone d'intervention (`d2beab8`).
