@@ -16,6 +16,12 @@ export const CompanySettingsSchema = z.object({
   raisonSociale: z.string().default(""),
   siret: z.string().default(""),
   adresse: z.string().default(""),
+  /**
+   * Adresse affichée dans les mentions légales du site à la place de `adresse` (siège au domicile
+   * du dirigeant : adresse de domiciliation, ou commune seule en attendant). Vide : `adresse`.
+   * Les devis et contrats portent toujours `adresse` (mention obligatoire).
+   */
+  adressePublique: z.string().default(""),
   telephone: z.string().default(""),
   email: z.string().default(""),
   siteWeb: z.string().default(""),
@@ -354,6 +360,7 @@ export const SETTINGS_DEFAULTS: { [K in SettingKey]: SettingValue<K> } = {
     raisonSociale: "",
     siret: "",
     adresse: "",
+    adressePublique: "",
     telephone: "",
     email: "",
     siteWeb: "",

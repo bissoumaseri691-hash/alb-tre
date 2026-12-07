@@ -11,7 +11,7 @@ Personne ne peut garantir la première place : Google et les assistants classent
 3. **Fiche Google** (aujourd'hui : « Albâtre - Service de nettoyage », 0 avis, 6 photos, aucun site web, absente des 20 premiers résultats Maps pour « nettoyage de vitres » autour de Melun) :
    - catégorie principale **« Entreprise de nettoyage de vitres »** (c'est celle des concurrents en tête : J M Soares 94 avis, K-Vitres 73 avis, YAK Clean 140 avis) ; garder « Service de nettoyage » en catégorie secondaire ;
    - nom : « Albâtre » seulement ;
-   - **adresse** : la fiche est placée vers Guignes (environ 25 km à l'est de Melun) alors que l'adresse de l'entreprise est 41G avenue de Corbeil à Melun ; mettre l'adresse de Melun (masquée si tu ne reçois pas de clients) : la proximité compte beaucoup sur Maps ;
+   - **adresse** : la fiche est placée vers Guignes (environ 25 km à l'est de Melun) alors que l'adresse de l'entreprise est à Melun ; mettre l'adresse de Melun (masquée si tu ne reçois pas de clients) : la proximité compte beaucoup sur Maps ;
    - **site web** : l'adresse du site avec `?utm_source=google&utm_medium=fiche` ;
    - description : la fiche parle de canapés, matelas, fin de chantier, Val-de-Marne, Saint-Maur ; le site ne parle que de vitres autour de Melun et Fontainebleau. Aligner les deux sur ce que tu fais vraiment ;
    - **avis** : objectif 20 avis réels dans les premiers mois (demande à chaque client) ;

@@ -54,7 +54,7 @@ describe("quoteLegalLines (pied de page)", () => {
 
 describe("addressLines", () => {
   it("passe à la ligne avant le code postal", () => {
-    expect(addressLines("41G avenue de Corbeil, 77000 Melun")).toBe("41G avenue de Corbeil\n77000 Melun");
+    expect(addressLines("12 rue des Lilas, 77000 Melun")).toBe("12 rue des Lilas\n77000 Melun");
     expect(addressLines("12 rue des Lilas, bâtiment B, 77000 Melun")).toBe("12 rue des Lilas, bâtiment B\n77000 Melun");
   });
 

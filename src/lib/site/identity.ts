@@ -215,16 +215,15 @@ export function localBusinessJsonLd(
   if (identity.profiles.length > 0) data.sameAs = identity.profiles.map((p) => p.url);
   if (identity.phone) data.telephone = internationalPhone(identity.phone);
   if (identity.email) data.email = identity.email;
-  if (identity.address) {
-    data.address = identity.address.postcode
-      ? {
-          "@type": "PostalAddress",
-          ...(identity.address.street ? { streetAddress: identity.address.street } : {}),
-          postalCode: identity.address.postcode,
-          addressLocality: identity.address.city,
-          addressCountry: "FR",
-        }
-      : identity.address.raw;
+  // Commune seulement, jamais la rue : l'entreprise se déplace chez ses clients et l'adresse du siège
+  // (souvent un domicile) ne figure que dans les mentions légales et sur les devis (obligation légale).
+  if (identity.address?.postcode) {
+    data.address = {
+      "@type": "PostalAddress",
+      postalCode: identity.address.postcode,
+      addressLocality: identity.address.city,
+      addressCountry: "FR",
+    };
   }
   const areas: JsonLd[] = [];
   if (identity.areaCenter && identity.radiusKm) {

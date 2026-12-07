@@ -152,3 +152,21 @@ Objectif : restauration complète en moins d'une heure, perte de données maxima
 - Sentry : une erreur volontaire en staging apparaît dans l'environnement `staging`, sans email ni téléphone en clair.
 - Dans le projet Sentry : *Settings* > *Security & Privacy* : activer le « Data Scrubber » et « Prevent Storing of IP Addresses » (seconde ligne de défense, en plus du masquage du code).
 - Telegram : une notification de test ne contient que prénom, service, montant et lien.
+
+## 9. Domaine albatre-nettoyage.fr (IONOS, 7 décembre 2026)
+
+Domaine acheté chez IONOS, DNS gérés chez IONOS (la boîte `devis@albatre-nettoyage.fr` y est aussi). Déjà fait : domaine et `www` attachés au projet Vercel `alb-tre` ; domaine déclaré chez Resend (`eu-west-1`, id `125d5b77-416e-4722-9c92-4933c6069c4b`).
+
+Enregistrements à saisir chez IONOS (Domaines & SSL > albatre-nettoyage.fr > DNS). **Ne pas toucher aux enregistrements MX et TXT du nom `@`** : ils font marcher la boîte IONOS.
+
+| Type | Nom | Valeur | Pour |
+| --- | --- | --- | --- |
+| A | `@` | `76.76.21.21` (remplace l'adresse IONOS ; supprimer l'enregistrement AAAA de `@`) | site |
+| CNAME | `www` | `cname.vercel-dns.com` (remplace les A et AAAA de `www`) | site |
+| TXT | `resend._domainkey` | `p=MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQC2OYESfUcXF4ABZB+Kjs2G2syEF8qnWhlvksO+Q7IjJtvHU8Y5oORPaeRdzK3RozA3xklaHJYDRfPXDWuAokH3oUr80Xou9YyC3swxMQSWLhPwt0AaCqFxqHjW2Y8aB66xYkbEq/S15muRRPvfeVIsRObpfTg7btYOtBKDS4pMgQIDAQAB` | email (signature) |
+| MX | `send` | `feedback-smtp.eu-west-1.amazonses.com`, priorité 10 | email (retours) |
+| TXT | `send` | `v=spf1 include:amazonses.com ~all` | email (expéditeur autorisé) |
+| CNAME | `rsend` | `send.forge.rmta.net` | email (demandé par Resend) |
+| TXT | `_dmarc` | `v=DMARC1; p=none;` (seulement s'il n'existe pas déjà) | email (politique) |
+
+**Fait le 7 décembre 2026** : enregistrements saisis par le dirigeant et publiés ; domaine vérifié chez Resend ; clé Resend `vercel-production-envoi` (envoi seulement, limitée à ce domaine) écrite directement dans Vercel (`RESEND_API_KEY`) ; `EMAIL_FROM` = `Albâtre <devis@albatre-nettoyage.fr>` ; `APP_URL` = `https://albatre-nettoyage.fr` ; `www` redirigé (308) vers le domaine nu ; production redéployée ; email d'essai livré à la boîte `devis@`. Vérifié : pas de `X-Robots-Tag` sur le domaine, lien canonique et `sitemap.xml` sur le domaine, pages du CRM renvoyées vers `albatre-crm.vercel.app`. **Ne jamais rediriger ni retirer `alb-tre-nniinn.vercel.app`** (webhooks Meta et Inngest) ni `albatre-crm.vercel.app`.

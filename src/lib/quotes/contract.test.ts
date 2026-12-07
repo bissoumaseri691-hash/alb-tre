@@ -17,7 +17,7 @@ const QUOTE: QuoteDocument = {
     formeJuridique: "Entrepreneur individuel",
     siret: "918 771 320 00036",
     rcs: "RNE",
-    adresse: "41G avenue de Corbeil, 77000 Melun",
+    adresse: "12 rue des Lilas, 77000 Melun",
     telephone: "06 00 00 00 00",
     email: "contact@exemple.fr",
     siteWeb: "https://albatre.exemple.fr/",
@@ -175,7 +175,7 @@ describe("renderContractPdf", () => {
 
   it("formulaire type : destinataire et référence du contrat déjà remplis", () => {
     const form = withdrawalFormLines(build());
-    expect(form.recipient).toBe("Seri BISSOUMA EI, 41G avenue de Corbeil, 77000 Melun, contact@exemple.fr");
+    expect(form.recipient).toBe("Seri BISSOUMA EI, 12 rue des Lilas, 77000 Melun, contact@exemple.fr");
     expect(form.intro.join(" ")).toContain("réf. D2026-0007");
     expect(earlyStartRequest()).toContain("14 jours");
   });

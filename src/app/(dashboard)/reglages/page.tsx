@@ -233,7 +233,13 @@ function CompanyTab({ company }: { company: SettingValue<"societe"> }) {
           <TextField name="nom" label="Nom commercial" value={company.nom} required hint="Affiché aux clients : « Assistant automatique de … »." />
           <TextField name="raisonSociale" label="Raison sociale" value={company.raisonSociale} />
           <TextField name="siret" label="SIRET" value={company.siret} inputMode="numeric" hint="14 chiffres ; la clé de contrôle est vérifiée." />
-          <TextField name="adresse" label="Adresse du siège" value={company.adresse} />
+          <TextField name="adresse" label="Adresse du siège" value={company.adresse} hint="Imprimée sur les devis et les contrats (mention obligatoire)." />
+          <TextField
+            name="adressePublique"
+            label="Adresse affichée sur le site"
+            value={company.adressePublique}
+            hint="Vide : l'adresse du siège. Si le siège est votre domicile, indiquez ici une adresse de domiciliation : la loi demande une adresse complète dans les mentions légales."
+          />
           <TextField name="telephone" label="Téléphone" value={company.telephone} type="tel" inputMode="tel" hint="Variable {{telephone_societe}} des messages." />
           <TextField name="email" label="Email" value={company.email} type="email" inputMode="email" />
           <TextField name="siteWeb" label="Site web" value={company.siteWeb} inputMode="url" />

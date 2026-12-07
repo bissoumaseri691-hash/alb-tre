@@ -1,6 +1,6 @@
 # État du projet
 
-Dernière mise à jour : 7 décembre 2026, 19 h.
+Dernière mise à jour : 8 décembre 2026, 0 h 15.
 
 Ce fichier dit où en est le projet et comment le reprendre. Il doit rester **court** (moins de 150 lignes) : une conversation neuve le lit en entier. Le cahier des charges est `SPEC.md`, les règles de code `CLAUDE.md`. Tout le détail d'avant (décisions, essais, identifiants, incidents) est dans `docs/historique.md` : ne pas le lire en entier, chercher la section utile (`grep -n "^## " docs/historique.md`).
 
@@ -14,21 +14,21 @@ Ce fichier dit où en est le projet et comment le reprendre. Il doit rester **co
 
 ## État actuel
 
-- **En ligne** : site public https://alb-tre-nniinn.vercel.app, CRM https://albatre-crm.vercel.app (même application Vercel, projet `nniinn/alb-tre`, dépôt GitHub `bissoumaseri691-hash/alb-tre`). Base Supabase (UE), migrations appliquées jusqu'à `0004_agenda`.
+- **En ligne** : site public **https://albatre-nettoyage.fr** (domaine IONOS, DNS chez IONOS ; `APP_URL` depuis le 7 décembre ; `www` y renvoie ; l'ancienne adresse https://alb-tre-nniinn.vercel.app marche toujours, sans redirection), CRM https://albatre-crm.vercel.app (même application Vercel, projet `nniinn/alb-tre`, dépôt GitHub `bissoumaseri691-hash/alb-tre`). Base Supabase (UE), migrations appliquées jusqu'à `0004_agenda`.
 - **Code** : toutes les phases de la SPEC sont codées et testées (collecte, devis, relances, interventions, avis, publicité Meta, veille B2B, RGPD, sauvegardes), plus l'agenda de l'équipe, le contrat d'entretien PDF et le site vitrine (thème vitres).
-- **Mode de démarrage** : le dirigeant rappelle lui-même chaque demande. Aucun email ni SMS client ne peut partir (ni `RESEND_API_KEY` ni `BREVO_API_KEY`). Le site annonce un rappel, pas un message automatique.
+- **Mode de démarrage** : le dirigeant rappelle lui-même chaque demande. **Email branché le 7 décembre** (Resend, domaine vérifié, `RESEND_API_KEY` limitée à l'envoi et `EMAIL_FROM` = `devis@albatre-nettoyage.fr` dans Vercel) : un envoi décidé à la main dans le CRM part désormais pour de vrai ; les agents restent en simulation. Pas de SMS (`BREVO_API_KEY` absente). Le site annonce un rappel, pas un message automatique.
 - **Simulation** : générale coupée ; gardée par agent pour `collecte`, `devis`, `relances`, `veille` ; coupée pour `pub` (renvoi des étapes à Meta seulement ; `publicite.ecritureMeta` = false, aucune écriture chez Meta).
 - **Alertes internes** : WhatsApp (API officielle, numéro de test Meta), modèles approuvés `nouvelle_demande_recue` et `demande_en_attente_rappel`. Telegram non utilisé (compte du dirigeant limité).
 - **Prix** : grille des vitres enregistrée, franchise de TVA, formules −5 / −10 / −15 %, offre de bienvenue −20 % (maison) active depuis le 7 décembre, page `/tarifs` activée. Crédit d'impôt désactivé (pas de déclaration SAP).
 - **Meta** : formulaires → CRM vérifiés de bout en bout ; formulaire v2 (avec la fréquence) prêt ; renvoi des étapes (API Conversions) en marche ; pixel du site après consentement. **Aucune campagne lancée.**
-- **Référencement** : le site n'est **pas indexable** tant qu'il est sur l'adresse automatique de Vercel (`X-Robots-Tag: noindex` ajouté par Vercel). Il faut le domaine.
+- **Référencement** : le site est indexable sur `albatre-nettoyage.fr` (plus de `noindex`, lien canonique et `sitemap.xml` sur le domaine). Reste la Search Console (compte Google du dirigeant).
 - **Clients** : aucun vrai client en base au 7 décembre (essais du dirigeant et prospects de test).
 
 ## En attente du dirigeant
 
-- **Acheter `albatre-nettoyage.com`** (vercel.com, équipe nniinn), puis dire « acheté, go ». Débloque l'email (Resend) **et** le référencement. Marche à suivre prête : `docs/historique.md`, « Vidéos de l'accueil et email ».
-- **Numéro WhatsApp d'envoi** et accord, pour le message automatique au client.
-- **Changer les codes collés dans la conversation** : clé secrète de l'app Meta, jetons de `albatre-crm`, clé Resend « Full access », clé SMTP Brevo. Marche à suivre : `docs/historique.md`, « Reprendre ici », point 4.
+- **Après le branchement du domaine (7 décembre)** : (1) Search Console : ajouter la propriété `albatre-nettoyage.fr` et envoyer `https://albatre-nettoyage.fr/sitemap.xml` ; (2) mettre la nouvelle adresse du site sur la fiche Google, la Page Facebook et dans les publicités ; (3) décider quand couper la simulation des agents `collecte` et `devis` (messages automatiques aux clients).
+- **Message WhatsApp automatique au client : en attente (décision du 7 décembre)**. Le 07 50 88 45 91 est le WhatsApp du dirigeant (il reçoit les alertes) : Meta refuse un numéro à la fois dans l'application et dans l'API. Choix du dirigeant : **un 2e numéro dédié** à l'envoi (à fournir). Rien n'est codé : canal `whatsapp` de `lib/messaging`, consentement, modèle Meta, et réception des réponses des clients (webhook) à prévoir.
+- **Changer les codes collés dans la conversation** : clé secrète de l'app Meta, jetons de `albatre-crm`, clé Resend « Full access » (à supprimer dans Resend : la production utilise sa propre clé `vercel-production-envoi`), clé SMTP Brevo. Marche à suivre : `docs/historique.md`, « Reprendre ici », point 4.
 - **Crédit d'impôt** : déclaration « services à la personne » (NOVA), puis Réglages > Devis. La section du site et la mention des devis apparaissent alors seules. Règle des 30 % d'activité hors particuliers à confirmer auprès de la DDETS.
 - **Contrat d'entretien** : adhérer à un médiateur de la consommation (Réglages > Grille > Contrat d'entretien) ; faire relire le contrat par un juriste.
 - **Avant les premières interventions** : assurance RC Pro ; vérifier le code APE (lavage de vitres, 81.22Z).
@@ -41,7 +41,6 @@ Ce fichier dit où en est le projet et comment le reprendre. Il doit rester **co
 - **5b-2** : brouillon d'email B2B par prospect (file « À valider », désinscription, contrôle d'opposition). **5b-3** : permis de construire (Sitadel). **5b-4** : tableau mensuel source → signés. Détail : `docs/historique.md`, « Phase 5 ».
 - **4d** : essai de l'écriture chez Meta sur un compte publicitaire de test.
 - **Phase 6** : jeu de 50 vraies demandes pour l'évaluation (quand il y aura des clients).
-- **Après l'achat du domaine** : email (Resend), `APP_URL`, Search Console ; puis couper la simulation de l'agent `devis`.
 - **Plus tard** : réponses aux avis Google (API Google Business Profile, accès à demander à Google).
 - **Améliorations notées par l'analyse du 7 décembre** (aucune urgente) :
   - index sur `approvals.lead_id`, `agent_runs.lead_id`, `messages.contact_id` (utiles à la purge RGPD quand le volume montera ; migration `0005` à appliquer à la vraie base) ;
@@ -54,7 +53,7 @@ Ce fichier dit où en est le projet et comment le reprendre. Il doit rester **co
 - Ne jamais envoyer de formulaire sur l'application branchée à la vraie base : les essais se font sur la démo (`pnpm demo --port 3400`, données fictives dans `.demo/`).
 - Un seul `next dev` à la fois dans ce dossier (`pnpm demo`, `pnpm smoke` et `pnpm dev` s'excluent). Ne pas toucher au port 3100 (autre projet du dirigeant).
 - Secrets : le dirigeant les écrit lui-même dans les fichiers `.env.*.local` (ignorés par git) ; ne jamais les afficher ni les recopier.
-- `alb-tre-nniinn.vercel.app` ne doit jamais être redirigée : les webhooks Meta et Inngest pointent dessus.
+- `alb-tre-nniinn.vercel.app` ne doit jamais être redirigée ni retirée du projet : les webhooks Meta et Inngest pointent dessus.
 - Un formulaire Meta ne se modifie pas : en créer un nouveau et archiver l'ancien. Un modèle WhatsApp supprimé garde son nom bloqué 30 jours.
 - Titres du site : `@theme inline` n'émet pas `--font-display` ; les règles CSS nomment `--font-fraunces` directement.
 - Captures d'écran : `playwright-core` du projet voisin `the-core` (lecture seule) avec le Chrome installé.
@@ -69,7 +68,7 @@ Ce fichier dit où en est le projet et comment le reprendre. Il doit rester **co
 | Formulaire Meta v2 (à utiliser) | `2250583209143148` |
 | Formulaire Meta v1 (à archiver) | `1082349851480034` |
 | Jeu de données CRM / pixel | `1039891141723446` |
-| Domaine Resend (`eu-west-1`) | `81591e90-366b-410b-8aac-abe73e62f777` |
+| Domaine Resend `albatre-nettoyage.fr` (`eu-west-1`) | `125d5b77-416e-4722-9c92-4933c6069c4b` |
 
 ## Commandes
 
@@ -87,6 +86,8 @@ Autres documents : `docs/architecture.md`, `docs/deploiement.md`, `docs/securite
 
 ## Journal (les plus récents en premier)
 
+- **8 déc., 0 h 15** — Demandes du dirigeant : email de contact = `devis@albatre-nettoyage.fr` et site web = nouveau domaine (réglage Société, vraie base) ; adresse postale retirée du pied de page, des données structurées (commune seule) et de la politique de confidentialité (elle reste dans les mentions légales et sur les devis : obligation légale) ; « Un seul interlocuteur » remplacé par « Un suivi de bout en bout » (les rendez-vous seront gérés par des assistants).
+- **7 déc., 21 h** — Domaine `albatre-nettoyage.fr` branché : DNS saisis par le dirigeant, site en HTTPS, `www` → domaine nu, `APP_URL` changée, Resend vérifié, clé d'envoi et `EMAIL_FROM` dans Vercel, production redéployée, email d'essai livré à `devis@albatre-nettoyage.fr`. WhatsApp client mis en attente (2e numéro dédié choisi).
 - **7 déc., 19 h** — Menu hamburger sous 1024 px (`mobile-nav.tsx` ; sur téléphone l'appel passe de l'en-tête au menu) et photo de l'équipe dans le bandeau cookies (`CONSENT_PHOTO`, thème vitres). En ligne (`82e5649`), vérifié sur le vrai site à 320 et 390 px.
 - **7 déc., 18 h 30** — Analyse de l'architecture : règles de `CLAUDE.md` respectées partout (vérifié par recherche dans le code). Corrigé : montants négatifs des alertes (« -12,-50 € »), mentions légales qui niaient le cookie publicitaire alors que le pixel est actif, `brand.ts` déplacé de `components/` vers `lib/dashboard/`, dépendances indirectes mises à jour (alertes critique et élevées de `pnpm audit` levées), `ETAT.md` raccourci (170 Ko → archive `docs/historique.md`) (`8d0d563`, en ligne).
 - **7 déc., 17 h 50** — Titres en Fraunces, haut de page réécrit (« Des vitres impeccables à … », prix d'appel), section crédit d'impôt masquée tant que le numéro SAP manque (`4078336`).

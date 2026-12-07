@@ -43,6 +43,8 @@ describe("haut de l'accueil", () => {
     expect(withFormulas.map((c) => c.text).join(" ")).toContain("remise");
     expect(without.map((c) => c.text).join(" ")).not.toContain("remise");
     expect(heroCommitments("nettoyage", { formulas: true })).toBe(COMMITMENTS);
+    // Rendez-vous et intervention ne sont pas forcément assurés par la même personne : on ne le promet pas.
+    for (const c of [...withFormulas, ...COMMITMENTS]) expect(`${c.title} ${c.text}`).not.toMatch(/même personne|seul interlocuteur|un interlocuteur/i);
   });
 });
 

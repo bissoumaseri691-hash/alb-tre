@@ -93,7 +93,7 @@ export const SERVICE_GROUPS: readonly ServiceGroup[] = [
     id: "professionnels",
     theme: "nettoyage",
     title: "Entretien des locaux",
-    pitch: "Un entretien régulier, planifié avec vous, et un interlocuteur qui connaît vos locaux.",
+    pitch: "Un entretien régulier, planifié avec vous, et une équipe qui connaît vos locaux.",
     services: [
       { key: "bureaux_commerces", name: "Bureaux et commerces", detail: "Passages réguliers, en dehors de vos heures d'ouverture si besoin." },
       { key: "parties_communes", name: "Parties communes", detail: "Halls, escaliers, paliers : pour les syndics et les copropriétés." },
@@ -194,7 +194,7 @@ export type Commitment = { title: string; text: string };
 
 export const COMMITMENTS: ReadonlyArray<Commitment> = [
   { title: "Devis gratuit", text: "Sans engagement, établi à partir de votre besoin réel." },
-  { title: "Un interlocuteur", text: "La même personne suit votre demande, du premier échange à l'intervention." },
+  { title: "Un suivi simple", text: "Notre équipe suit votre demande, du premier échange à l'intervention." },
   { title: "Particuliers et pros", text: "Logements, commerces, bureaux et copropriétés." },
 ];
 
@@ -206,7 +206,7 @@ export function heroCommitments(theme: SiteTheme, opts: { formulas: boolean }): 
   if (theme !== "vitres") return COMMITMENTS;
   return [
     { title: "Devis gratuit en 2 minutes", text: "Sans engagement, établi d'après vos vitres. Photos bienvenues." },
-    { title: "Un seul interlocuteur", text: "La même personne vous suit, de votre demande jusqu'au dernier coup de raclette." },
+    { title: "Un suivi de bout en bout", text: "Notre équipe vous accompagne, de votre demande jusqu'au dernier coup de raclette." },
     opts.formulas
       ? { title: "Une fois ou toute l'année", text: "Passage ponctuel ou formule régulière, avec une remise à chaque passage." }
       : COMMITMENTS[2],

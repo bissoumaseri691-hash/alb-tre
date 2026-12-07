@@ -159,7 +159,6 @@ export function SiteFooter({
                 </a>
               </li>
             ) : null}
-            {identity.address ? <li className="py-[0.2rem]">{identity.address.raw}</li> : null}
             <li>
               <Link href="/demande" className="site-footer-link">
                 Demander un devis gratuit

@@ -69,6 +69,7 @@ export const CompanyFormSchema = z.object({
     .transform((v) => v.replace(/\s+/g, ""))
     .refine((v) => v === "" || isValidSiret(v), "SIRET invalide : 14 chiffres, clé de contrôle comprise."),
   adresse: text(300),
+  adressePublique: text(300),
   telephone: text(30).refine((v) => v === "" || normalizePhone(v) !== null, "Numéro de téléphone invalide."),
   email: text(200).transform((v, ctx) => {
     if (v === "") return "";

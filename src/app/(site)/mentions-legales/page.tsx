@@ -65,7 +65,7 @@ export default async function MentionsLegalesPage() {
             Forme juridique : <Value>{company.formeJuridique}</Value>
           </p>
           <p>
-            Siège : <Value>{company.adresse}</Value>
+            Siège : <Value>{company.adressePublique.trim() || company.adresse}</Value>
           </p>
           <p>
             SIRET : <Value>{company.siret}</Value>

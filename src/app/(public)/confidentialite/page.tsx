@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import type { ReactNode } from "react";
 import { loadPublicCompany } from "./company";
 import { describeController } from "./identity";
@@ -69,7 +70,9 @@ export default async function ConfidentialitePage() {
           </li>
           <li>Raison sociale : {c.legalName ?? <Missing>[à compléter]</Missing>}</li>
           <li>SIRET : {c.siret ?? <Missing>[à compléter]</Missing>}</li>
-          <li>Adresse : {c.address ?? <Missing>[à compléter]</Missing>}</li>
+          <li>
+            Adresse : {c.address ? <>indiquée dans les <Link href="/mentions-legales">mentions légales</Link></> : <Missing>[à compléter]</Missing>}
+          </li>
           <li>Contact pour vos données personnelles : {contactEmail}</li>
           {c.phone ? <li>Téléphone : {c.phone}</li> : null}
           {c.website ? <li>Site : {c.website}</li> : null}
@@ -204,8 +207,7 @@ export default async function ConfidentialitePage() {
           ))}
         </ul>
         <p>
-          Pour exercer ces droits, écrivez-nous à {contactEmail}
-          {c.address ? <> ou par courrier à l&apos;adresse : {c.address}</> : null}. Pour ne plus recevoir nos
+          Pour exercer ces droits, écrivez-nous à {contactEmail}. Pour ne plus recevoir nos
           messages, utilisez aussi le lien de désinscription présent dans chacun de nos emails et SMS. Nous
           répondons dans un délai d&apos;un mois ; une pièce justificative ne vous sera demandée qu&apos;en cas
           de doute raisonnable sur votre identité.

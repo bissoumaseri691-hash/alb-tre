@@ -38,6 +38,7 @@ const COMPANY = {
   raisonSociale: "Nettoyage Test SARL",
   siret: "732 829 320 00074",
   adresse: "1 rue de la Gare, 77000 Melun",
+  adressePublique: "77000 Melun",
   telephone: "01 99 00 00 00",
   email: "Contact@Exemple.fr",
   siteWeb: "exemple.fr",

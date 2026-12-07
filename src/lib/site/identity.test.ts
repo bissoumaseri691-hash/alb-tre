@@ -68,6 +68,16 @@ describe("identité du site", () => {
     expect(JSON.stringify(ld)).not.toContain("Paul Doumer");
   });
 
+  it("fiche entreprise : la commune du siège est publiée, jamais la rue", () => {
+    const id = buildSiteIdentity(societe({ nom: "Albâtre", adresse: "3 place Saint-Jean, 77000 Melun" }), zone);
+    const ld = localBusinessJsonLd(id, "https://exemple.fr/", []);
+    expect(ld).toMatchObject({ address: { "@type": "PostalAddress", postalCode: "77000", addressLocality: "Melun", addressCountry: "FR" } });
+    expect(JSON.stringify(ld)).not.toContain("Saint-Jean");
+    // Adresse sans code postal lisible : rien n'est publié plutôt que le texte brut.
+    const vague = buildSiteIdentity(societe({ nom: "Albâtre", adresse: "3 place Saint-Jean" }), zone);
+    expect(JSON.stringify(localBusinessJsonLd(vague, "https://exemple.fr/", []))).not.toContain("Saint-Jean");
+  });
+
   it("secteurs du site : villes principales, nom de zone et département tiré des communes", () => {
     const site = {
       nomZone: "Sud Seine-et-Marne",
