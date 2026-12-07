@@ -90,6 +90,15 @@ function nothingSent() {
 }
 
 describe("sendTemplatedMessage — envoi réel", () => {
+  it("email : la réponse du client va à l'email de la société (Réglages > Société)", async () => {
+    const societe = await getSetting(t.db, "societe");
+    await setSetting(t.db, "societe", { ...societe, email: " Contact@Exemple.fr " }, null);
+    const { contact, lead } = await setup();
+    const out = await sendTemplatedMessage(deps(), input({ contactId: contact.id, leadId: lead.id }));
+    expect(out.status).toBe("envoye");
+    expect(email.sent[0].replyTo).toBe("contact@exemple.fr");
+  });
+
   it("email : envoyé avec mention IA, pied de page de désinscription et clé d'idempotence", async () => {
     const { contact, lead } = await setup();
     const out = await sendTemplatedMessage(deps(), input({ contactId: contact.id, leadId: lead.id }));
@@ -110,6 +119,8 @@ describe("sendTemplatedMessage — envoi réel", () => {
     // En-têtes List-Unsubscribe (RFC 8058).
     expect(sent.headers?.["List-Unsubscribe"]).toMatch(/^<https:\/\/app\.exemple\.fr\/desinscription\/un-clic\?t=.+>$/);
     expect(sent.headers?.["List-Unsubscribe-Post"]).toBe("List-Unsubscribe=One-Click");
+    // Pas d'email de société réglé : pas d'adresse de réponse.
+    expect(sent.replyTo).toBeUndefined();
 
     const row = await messageRow(out.messageId);
     expect(row).toMatchObject({

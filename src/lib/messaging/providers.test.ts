@@ -74,6 +74,14 @@ describe("Resend (email)", () => {
       text: EMAIL.text,
       headers: EMAIL.headers,
     });
+    expect(client.calls[0].payload).not.toHaveProperty("replyTo");
+  });
+
+  it("adresse de réponse : transmise à Resend quand elle est fournie", async () => {
+    const client = fakeResend();
+    const provider = createResendEmailProvider({ client, appEnv: "production", from: "Société <devis@exemple.fr>" });
+    await provider.send({ ...EMAIL, replyTo: "patron@exemple.fr" });
+    expect(client.calls[0].payload).toMatchObject({ from: "Société <devis@exemple.fr>", replyTo: "patron@exemple.fr" });
   });
 
   it("staging : redirige tout vers EMAIL_REDIRECT_TO", async () => {

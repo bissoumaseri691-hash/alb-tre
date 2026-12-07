@@ -338,6 +338,12 @@ function finalizeContent(row: Message, company: Company, appUrl: string): string
  * En-têtes List-Unsubscribe (RFC 2369 / 8058). Le jeton est dérivé de la date de création du
  * message : un nouvel essai envoie exactement la même requête (exigé par l'idempotence Resend).
  */
+/** Réponse du client vers l'email de la société (Réglages > Société), s'il est valide. */
+function replyToFor(company: Company): { replyTo?: string } {
+  const replyTo = normalizeEmail(company.email);
+  return replyTo ? { replyTo } : {};
+}
+
 function emailHeaders(row: Message, appUrl: string): Record<string, string> | undefined {
   if (!row.recipient) return undefined;
   const token = createUnsubscribeToken({ kind: "email", value: row.recipient }, row.createdAt);
@@ -404,7 +410,7 @@ async function transition(
 }
 
 /** Appel au fournisseur pour un message `en_file` que l'on détient, puis enregistrement du résultat. */
-async function callProvider(deps: MessagingDeps, row: Message, companyName: string): Promise<SendOutcome> {
+async function callProvider(deps: MessagingDeps, row: Message, company: Company): Promise<SendOutcome> {
   const { db } = deps;
   const recipient = row.recipient;
   if (!recipient) throw new Error(`Message ${row.id} sans destinataire.`);
@@ -416,9 +422,10 @@ async function callProvider(deps: MessagingDeps, row: Message, companyName: stri
       const attachments = deps.attachmentsFor ? await deps.attachmentsFor(row) : [];
       const res = await deps.email.send({
         to: recipient,
-        subject: row.subject ?? `Message de ${companyName}`,
+        subject: row.subject ?? `Message de ${company.nom}`,
         text: row.content,
         idempotencyKey,
+        ...replyToFor(company),
         headers: emailHeaders(row, env().APP_URL),
         ...(attachments.length > 0 ? { attachments } : {}),
       });
@@ -522,7 +529,7 @@ async function deliverExisting(
     if (!current) throw new Error(`Message introuvable : ${row.id}`);
     return outcomeOf(current);
   }
-  return callProvider(deps, claimed[0], company.nom);
+  return callProvider(deps, claimed[0], company);
 }
 
 /** Étape 1 : un message existe déjà pour cette clé. */
@@ -646,7 +653,7 @@ export async function sendTemplatedMessage(deps: MessagingDeps, rawInput: SendTe
   // 8. Envoi réel.
   const queued = await insertMessage(db, { ...base, status: "en_file" });
   if (!queued) return resumeAfterConflict(deps, input.idempotencyKey, input.agent);
-  return callProvider(deps, queued, company.nom);
+  return callProvider(deps, queued, company);
 }
 
 const SendApprovedSchema = z.object({ messageId: z.uuid(), approverId: z.string().trim().min(1).max(100) });
