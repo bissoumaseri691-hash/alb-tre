@@ -1,10 +1,8 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { QuoteCard } from "@/components/site/quote-card";
 import { Breadcrumbs, CallToAction, FaqSection, breadcrumbJsonLd, type Crumb } from "@/components/site/sections";
-import { offeredServicePages } from "@/content/services";
-import { ZONE_PATH, publishedCommunes } from "@/lib/site/communes";
+import { publishedCommunes } from "@/lib/site/communes";
 import { businessEntityJsonLd, faqJsonLd, mainCitiesLabel, serializeJsonLd } from "@/lib/site/identity";
 import { prepareDemandeForm } from "@/lib/site/form";
 import { loadSiteContext, loadSitePrices } from "@/lib/site/load";
@@ -71,28 +69,43 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-function PriceTable({ table, title, id }: { table: PublicPriceTable; title: string; id: string }) {
+/** Une ligne « libellé … valeur », la même pour les prix, les remises et les suppléments. */
+function Row({ label, value, muted = false }: { label: string; value: string; muted?: boolean }) {
+  return (
+    <div className="flex items-baseline justify-between gap-4 py-3">
+      <dt className={muted ? "text-[#5B6670]" : undefined}>{label}</dt>
+      <dd className={`whitespace-nowrap font-semibold ${muted ? "text-[#5B6670]" : "text-[#1C2B3A]"}`}>{value}</dd>
+    </div>
+  );
+}
+
+function PriceTable({ table, title, id, showTax }: { table: PublicPriceTable; title: string; id: string; showTax: boolean }) {
   return (
     <article className="site-card p-6 sm:p-8" aria-labelledby={id}>
       <h3 id={id} className="font-display text-xl font-semibold">
         {title}
       </h3>
-      <p className="mt-1 text-sm text-[#5B6670]">Prix par vitre, intérieur et extérieur · {table.taxLabel}</p>
-      <dl className="mt-5 divide-y divide-[#E4DED3]">
+      {showTax ? <p className="mt-1 text-sm text-[#5B6670]">{table.taxLabel}</p> : null}
+      <dl className="mt-3 divide-y divide-[#E4DED3] text-lg">
         {table.rows.map((row) => (
-          <div key={row.item} className="flex items-baseline justify-between gap-4 py-3">
-            <dt>{row.label}</dt>
-            <dd className="font-display text-lg font-semibold text-[#1C2B3A]">{euros(row.cents)}</dd>
-          </div>
+          <Row key={row.item} label={row.label} value={euros(row.cents)} />
         ))}
-        {table.verandaCents !== null ? (
-          <div className="flex items-baseline justify-between gap-4 py-3">
-            <dt>Véranda (forfait)</dt>
-            <dd className="font-display text-lg font-semibold text-[#1C2B3A]">{euros(table.verandaCents)}</dd>
-          </div>
-        ) : null}
+        {table.verandaCents !== null ? <Row label="Véranda (forfait)" value={euros(table.verandaCents)} /> : null}
+        <Row label="Minimum par passage" value={euros(table.minimumCents)} muted />
       </dl>
-      <p className="mt-4 font-semibold text-[#3C4956]">Minimum par passage : {euros(table.minimumCents)}</p>
+    </article>
+  );
+}
+
+function RowsCard({ title, rows }: { title: string; rows: Array<{ label: string; value: string }> }) {
+  return (
+    <article className="site-card p-6">
+      <h3 className="font-display text-lg font-semibold">{title}</h3>
+      <dl className="mt-2 divide-y divide-[#E4DED3]">
+        {rows.map((r) => (
+          <Row key={r.label} label={r.label} value={r.value} />
+        ))}
+      </dl>
     </article>
   );
 }
@@ -104,7 +117,6 @@ export default async function PricesPage() {
   const form = await prepareDemandeForm("site-tarifs");
   const where = mainCitiesLabel(identity);
   const communes = publishedCommunes(site);
-  const services = offeredServicePages(offered);
   const faq = pricesFaq(prices, where);
   const crumbs: Crumb[] = [
     { name: "Accueil", path: "/" },
@@ -141,6 +153,17 @@ export default async function PricesPage() {
   const faqLd = faqJsonLd(faq);
   if (faqLd) jsonLd.push(faqLd);
   const from = prices.windowFromCents;
+  // Mention de TVA dite une seule fois quand elle est la même pour les deux grilles.
+  const sharedTax = !prices.pros || prices.pros.taxLabel === prices.particuliers?.taxLabel ? (prices.particuliers?.taxLabel ?? null) : null;
+  const variationCards = [
+    prices.formulas.length > 0
+      ? { title: "Passage régulier", rows: prices.formulas.map((f) => ({ label: FREQUENCY_TEXT[f.frequency], value: f.discountLabel })) }
+      : null,
+    prices.adjustments.length > 0 ? { title: "Selon vos vitres", rows: prices.adjustments } : null,
+    prices.travel.length > 0
+      ? { title: "Déplacement", rows: prices.travel.map((t) => ({ label: t.label, value: t.cents === 0 ? "offert" : euros(t.cents) })) }
+      : null,
+  ].filter((card) => card !== null);
 
   return (
     <>
@@ -150,17 +173,16 @@ export default async function PricesPage() {
         <div className="site-container grid items-start gap-10 py-10 lg:grid-cols-[1.05fr_0.95fr] lg:gap-14 lg:py-16">
           <div className="space-y-6 lg:pt-2">
             <Breadcrumbs items={crumbs} />
-            <p className="site-eyebrow">{where ? `Tarifs · ${where}` : "Tarifs"}</p>
             <h1 className="site-h1">{pageTitle(where)}</h1>
             <span className="site-vein" aria-hidden="true" />
-            <p className="max-w-xl text-lg leading-relaxed text-[#3C4956]">
-              {from !== null ? `Dès ${euros(from)} la fenêtre, intérieur et extérieur. ` : ""}
-              Ces prix sont ceux de la grille qui sert à établir nos devis : le vôtre est calculé à partir du nombre et du type de vitres,
-              puis vérifié par notre équipe avant de vous être envoyé.
-            </p>
-            <p className="max-w-xl text-[#3C4956]">
-              {prices.vatFranchise ? "TVA non applicable (art. 293 B du CGI) : le prix affiché est le prix payé." : "Prix TTC pour les particuliers, HT pour les professionnels."}
-            </p>
+            {from !== null ? (
+              <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-lg text-[#3C4956]">
+                <span>Dès</span>
+                <span className="font-display text-5xl font-semibold text-[#1C2B3A]">{euros(from)}</span>
+                <span>la fenêtre, intérieur et extérieur</span>
+              </p>
+            ) : null}
+            <p className="max-w-xl text-lg text-[#3C4956]">Devis gratuit, vérifié par notre équipe avant envoi.</p>
           </div>
           <QuoteCard mode="vitres" form={form} identity={identity} offered={offered} />
         </div>
@@ -168,45 +190,37 @@ export default async function PricesPage() {
 
       <section className="site-section" aria-labelledby="titre-grille">
         <div className="site-container">
-          <div className="max-w-2xl space-y-4">
-            <p className="site-eyebrow">Nos prix</p>
-            <h2 id="titre-grille" className="site-h2">
-              Le prix de chaque vitre
-            </h2>
+          <h2 id="titre-grille" className="site-h2">
+            Le prix de chaque vitre
+          </h2>
+          <p className="mt-3 text-[#5B6670]">Intérieur et extérieur compris{sharedTax ? ` · ${sharedTax}` : ""}</p>
+          <div className={`mt-8 grid gap-5 ${prices.pros ? "lg:grid-cols-2" : "max-w-xl"}`}>
+            {prices.particuliers ? <PriceTable table={prices.particuliers} title="Particuliers" id="titre-particuliers" showTax={!sharedTax} /> : null}
+            {prices.pros ? <PriceTable table={prices.pros} title="Commerces et bureaux" id="titre-pros" showTax={!sharedTax} /> : null}
           </div>
-          <div className={`mt-10 grid gap-5 ${prices.pros ? "lg:grid-cols-2" : "max-w-xl"}`}>
-            {prices.particuliers ? <PriceTable table={prices.particuliers} title="Particuliers : maisons et appartements" id="titre-particuliers" /> : null}
-            {prices.pros ? <PriceTable table={prices.pros} title="Commerces et bureaux" id="titre-pros" /> : null}
-          </div>
-          {offered.includes("vitres_copropriete") ? (
-            <p className="mt-6 text-[#3C4956]">Copropriétés : prix établi sur devis, selon le nombre d&apos;entrées et de paliers.</p>
-          ) : null}
+          {offered.includes("vitres_copropriete") ? <p className="mt-5 text-[#5B6670]">Copropriétés : sur devis.</p> : null}
         </div>
       </section>
 
       {prices.examples.length > 0 ? (
         <section className="site-section site-band" aria-labelledby="titre-exemples">
           <div className="site-container">
-            <div className="max-w-2xl space-y-4">
-              <p className="site-eyebrow">Exemples</p>
-              <h2 id="titre-exemples" className="site-h2">
-                Combien pour chez vous ?
-              </h2>
-              <p className="text-lg text-[#3C4956]">
-                Cas courants, calculés avec notre grille{prices.travel.length > 0 ? ", hors frais de déplacement" : ""}.
-              </p>
-            </div>
-            <ul className="mt-10 grid gap-5 md:grid-cols-3">
+            <h2 id="titre-exemples" className="site-h2">
+              Combien pour chez vous ?
+            </h2>
+            {prices.travel.length > 0 ? <p className="mt-3 text-[#5B6670]">Hors déplacement.</p> : null}
+            <ul className="mt-8 grid gap-5 md:grid-cols-3">
               {prices.examples.map((ex) => (
                 <li key={ex.title} className="site-card flex flex-col p-6">
-                  <p className="leading-relaxed text-[#3C4956]">{ex.title}</p>
+                  <h3 className="font-display text-lg font-semibold">{ex.title}</h3>
+                  <p className="text-sm text-[#5B6670]">{ex.detail}</p>
                   <p className="mt-4 font-display text-3xl font-semibold text-[#1C2B3A]">{euros(ex.oneOffCents)}</p>
-                  <p className="text-sm text-[#5B6670]">pour un passage · {ex.taxLabel}</p>
                   {ex.regular ? (
-                    <p className="mt-3 font-semibold text-[#3C4956]">
-                      {euros(ex.regular.cents)} par passage {ex.regular.label}
+                    <p className="mt-1 text-[#3C4956]">
+                      ou {euros(ex.regular.cents)} {ex.regular.label}
                     </p>
                   ) : null}
+                  {prices.vatFranchise ? null : <p className="mt-1 text-sm text-[#5B6670]">{ex.taxLabel}</p>}
                 </li>
               ))}
             </ul>
@@ -214,50 +228,20 @@ export default async function PricesPage() {
         </section>
       ) : null}
 
-      <section className="site-section" aria-labelledby="titre-variations">
-        <div className="site-container grid gap-10 lg:grid-cols-2">
-          <div className="space-y-4">
+      {variationCards.length > 0 ? (
+        <section className="site-section" aria-labelledby="titre-variations">
+          <div className="site-container">
             <h2 id="titre-variations" className="site-h2">
               Ce qui fait varier le prix
             </h2>
-            <ul className="space-y-3 text-[#3C4956]">
-              {prices.formulas.length > 0 ? (
-                <li>
-                  Passage régulier : {prices.formulas.map((f) => `${f.discountLabel} ${FREQUENCY_TEXT[f.frequency]}`).join(", ")}, sur le prix de chaque passage.
-                </li>
-              ) : null}
-              {prices.adjustments.map((a) => (
-                <li key={a}>{a}</li>
+            <div className={`mt-8 grid items-start gap-5 md:grid-cols-2 ${variationCards.length > 2 ? "lg:grid-cols-3" : ""}`}>
+              {variationCards.map((card) => (
+                <RowsCard key={card.title} title={card.title} rows={card.rows} />
               ))}
-            </ul>
-          </div>
-          {prices.travel.length > 0 ? (
-            <div className="space-y-4">
-              <h2 className="font-display text-2xl font-semibold">Déplacement</h2>
-              <dl className="divide-y divide-[#E4DED3]">
-                {prices.travel.map((t) => (
-                  <div key={t.label} className="flex items-baseline justify-between gap-4 py-3">
-                    <dt>{t.label}</dt>
-                    <dd className="font-semibold">{t.cents === 0 ? "offert" : euros(t.cents)}</dd>
-                  </div>
-                ))}
-              </dl>
             </div>
-          ) : null}
-        </div>
-        <div className="site-container mt-10 flex flex-wrap gap-4">
-          {services.map((s) => (
-            <Link key={s.slug} href={`/prestations/${s.slug}`} className="site-link-arrow">
-              {s.h1}
-            </Link>
-          ))}
-          {communes.length > 0 ? (
-            <Link href={ZONE_PATH} className="site-link-arrow">
-              Notre zone d&apos;intervention
-            </Link>
-          ) : null}
-        </div>
-      </section>
+          </div>
+        </section>
+      ) : null}
 
       <FaqSection title="Vos questions sur les prix" items={faq} />
 
@@ -266,4 +250,4 @@ export default async function PricesPage() {
   );
 }
 
-const FREQUENCY_TEXT = { semestriel: "2 fois par an", trimestriel: "tous les 3 mois", mensuel: "tous les mois" } as const;
+const FREQUENCY_TEXT = { semestriel: "2 fois par an", trimestriel: "Tous les 3 mois", mensuel: "Tous les mois" } as const;

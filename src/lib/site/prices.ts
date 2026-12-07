@@ -33,7 +33,10 @@ export type PublicPriceTable = {
 
 export type PriceExample = {
   audience: PriceAudience;
+  /** « Maison », « Appartement », « Commerce ». */
   title: string;
+  /** « 8 fenêtres, 2 portes-fenêtres et 1 baie vitrée ». */
+  detail: string;
   /** Prix d'un passage unique. */
   oneOffCents: number;
   /** Prix d'un passage avec la formule régulière la plus courante, si elle a une remise. */
@@ -48,13 +51,15 @@ export type PublicPrices = {
   windowFromCents: number | null;
   /** Formules d'abonnement (remises de la grille des particuliers). */
   formulas: SiteFormula[];
-  /** Ce qui fait varier le prix, avec les valeurs de la grille. */
-  adjustments: string[];
+  /** Ce qui fait varier le prix : libellé court et valeur de la grille (« Petits carreaux », « +50 % »). */
+  adjustments: PriceAdjustment[];
   /** Frais de déplacement par tranche ; vide si aucun frais. */
   travel: Array<{ label: string; cents: number }>;
   vatFranchise: boolean;
   examples: PriceExample[];
 };
+
+export type PriceAdjustment = { label: string; value: string };
 
 export type PricesInput = {
   /** Grille des particuliers (`vitres`). */
@@ -93,25 +98,25 @@ function table(stored: StoredWindowGrid | null, config: PricingConfig, audience:
   };
 }
 
-function adjustments(stored: StoredWindowGrid, config: PricingConfig): string[] {
+function adjustments(stored: StoredWindowGrid, config: PricingConfig): PriceAdjustment[] {
   const g = stored.grid;
-  const out: string[] = [];
-  if (g.cotesBp.exterieur > 0 && g.cotesBp.exterieur < BP_ONE) out.push(`Extérieur seulement : ${formatPercent(g.cotesBp.exterieur)} du prix d'une vitre.`);
-  if (g.cotesBp.interieur > 0 && g.cotesBp.interieur < BP_ONE) out.push(`Intérieur seulement : ${formatPercent(g.cotesBp.interieur)} du prix d'une vitre.`);
-  if (g.petitsCarreauxBp > 0) out.push(`Fenêtres à petits carreaux : +${formatPercent(g.petitsCarreauxBp)} sur les vitres.`);
-  if (g.encadrementsBp > 0) out.push(`Cadres et rebords lavés aussi : +${formatPercent(g.encadrementsBp)} sur les vitres.`);
-  if (g.salissureBp.tres_sale > BP_ONE) out.push(`Vitres très encrassées (plusieurs années sans nettoyage) : +${formatPercent(g.salissureBp.tres_sale - BP_ONE)} sur les vitres.`);
+  const out: PriceAdjustment[] = [];
+  if (g.cotesBp.exterieur > 0 && g.cotesBp.exterieur < BP_ONE) out.push({ label: "Extérieur seulement", value: `${formatPercent(g.cotesBp.exterieur)} du prix` });
+  if (g.cotesBp.interieur > 0 && g.cotesBp.interieur < BP_ONE) out.push({ label: "Intérieur seulement", value: `${formatPercent(g.cotesBp.interieur)} du prix` });
+  if (g.petitsCarreauxBp > 0) out.push({ label: "Petits carreaux", value: `+${formatPercent(g.petitsCarreauxBp)}` });
+  if (g.encadrementsBp > 0) out.push({ label: "Cadres et rebords", value: `+${formatPercent(g.encadrementsBp)}` });
+  if (g.salissureBp.tres_sale > BP_ONE) out.push({ label: "Vitres très encrassées", value: `+${formatPercent(g.salissureBp.tres_sale - BP_ONE)}` });
   const { aPartirDe, parEtageCents } = g.etageSansAscenseur;
   if (parEtageCents > 0) {
-    out.push(`Appartement sans ascenseur : +${euros(shown(parEtageCents, config, "particuliers"))} par étage à partir du ${aPartirDe}ᵉ.`);
+    out.push({ label: `Sans ascenseur, dès le ${aPartirDe}ᵉ étage`, value: `+${euros(shown(parEtageCents, config, "particuliers"))} par étage` });
   }
   for (const [height, label] of [
     ["un_etage", "Maison à un étage"],
     ["plusieurs_etages", "Maison à plusieurs étages"],
   ] as const) {
     const bp = g.hauteurBp[height];
-    if (bp === null) out.push(`${label} : prix établi après une visite.`);
-    else if (bp > 0) out.push(`${label} : +${formatPercent(bp)}.`);
+    if (bp === null) out.push({ label, value: "sur visite" });
+    else if (bp > 0) out.push({ label, value: `+${formatPercent(bp)}` });
   }
   return out;
 }
@@ -129,6 +134,7 @@ type ExampleSpec = {
   service: ServiceKey;
   clientType: ContactType;
   title: string;
+  detail: string;
   details: Omit<WindowDetails, "frequence">;
   floor: number | null;
   hasElevator: boolean | null;
@@ -140,7 +146,8 @@ const EXAMPLES: readonly ExampleSpec[] = [
     audience: "particuliers",
     service: "vitres",
     clientType: "particulier",
-    title: "Maison : 8 fenêtres, 2 portes-fenêtres et 1 baie vitrée, intérieur et extérieur",
+    title: "Maison",
+    detail: "8 fenêtres, 2 portes-fenêtres et 1 baie vitrée",
     details: { lieu: "maison", quantites: { fenetres: 8, portesFenetres: 2, baies: 1 }, cotes: "les_deux", hauteur: "un_etage", options: [] },
     floor: null,
     hasElevator: null,
@@ -149,7 +156,8 @@ const EXAMPLES: readonly ExampleSpec[] = [
     audience: "particuliers",
     service: "vitres",
     clientType: "particulier",
-    title: "Appartement avec ascenseur : 4 fenêtres et 1 porte-fenêtre, intérieur et extérieur",
+    title: "Appartement",
+    detail: "4 fenêtres et 1 porte-fenêtre, avec ascenseur",
     details: { lieu: "appartement", quantites: { fenetres: 4, portesFenetres: 1 }, cotes: "les_deux", options: [] },
     floor: 2,
     hasElevator: true,
@@ -158,7 +166,8 @@ const EXAMPLES: readonly ExampleSpec[] = [
     audience: "pros",
     service: "vitres_professionnels",
     clientType: "pro",
-    title: "Commerce : 2 vitrines et 1 porte vitrée, intérieur et extérieur",
+    title: "Commerce",
+    detail: "2 vitrines et 1 porte vitrée",
     details: { lieu: "commerce", quantites: { vitrines: 2, portesVitrees: 1 }, cotes: "les_deux", hauteur: "plain_pied", options: [] },
     floor: null,
     hasElevator: null,
@@ -195,6 +204,7 @@ function examples(input: PricesInput, formulas: SiteFormula[]): PriceExample[] {
       {
         audience: spec.audience,
         title: spec.title,
+        detail: spec.detail,
         oneOffCents: oneOff,
         regular: formula && regularCents !== null && regularCents < oneOff ? { label: FREQUENCY_ADJECTIVE[formula.frequency], cents: regularCents } : null,
         taxLabel: taxLabel(input.config, spec.audience),
@@ -237,26 +247,21 @@ export function pricesFaq(prices: PublicPrices, where: string | null): Array<{ q
     items.push({
       question: `Combien coûte un lavage de vitres${where ? ` à ${where}` : ""} ?`,
       answer:
-        `Le prix dépend du nombre et du type de vitres : ${unitList}, intérieur et extérieur compris. ` +
-        `Minimum de ${euros(p.minimumCents)} par passage.` +
-        (firstExample ? ` Exemple : ${lowerFirst(firstExample.title)}, ${euros(firstExample.oneOffCents)}.` : ""),
+        `Par vitre, intérieur et extérieur : ${unitList}. Minimum de ${euros(p.minimumCents)} par passage.` +
+        (firstExample ? ` Exemple : ${firstExample.title.toLowerCase()}, ${firstExample.detail}, ${euros(firstExample.oneOffCents)}.` : ""),
     });
   }
   if (prices.formulas.length > 0) {
     items.push({
       question: "Est-ce moins cher avec un passage régulier ?",
-      answer: `Oui : ${prices.formulas.map((f) => `${f.discountLabel} ${FREQUENCY_ADJECTIVE[f.frequency]}`).join(", ")} sur le prix de chaque passage, sans engagement de durée.`,
+      answer: `Oui : ${prices.formulas.map((f) => `${f.discountLabel} ${FREQUENCY_ADJECTIVE[f.frequency]}`).join(", ")}, sans engagement de durée.`,
     });
   }
   if (p) {
     items.push({
       question: "Le devis est-il gratuit ?",
-      answer: "Oui. Décrivez vos vitres dans le formulaire (photos bienvenues) : le devis est gratuit et sans engagement. Une visite est proposée seulement quand l'accès ou la hauteur l'exigent.",
+      answer: "Oui, gratuit et sans engagement. Une visite n'est proposée que si l'accès ou la hauteur l'exigent.",
     });
   }
   return items;
-}
-
-function lowerFirst(text: string): string {
-  return text.charAt(0).toLowerCase() + text.slice(1);
 }

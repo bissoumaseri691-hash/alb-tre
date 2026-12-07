@@ -82,20 +82,20 @@ describe("publicPrices", () => {
     const p = publicPrices({ particuliers: PARTICULIERS, pros: null, config: config() });
     expect(p?.formulas.map((f) => f.discountLabel)).toEqual(["−5 %", "−10 %", "−15 %"]);
     expect(p?.adjustments).toEqual([
-      "Extérieur seulement : 60 % du prix d'une vitre.",
-      "Intérieur seulement : 50 % du prix d'une vitre.",
-      "Fenêtres à petits carreaux : +50 % sur les vitres.",
-      "Cadres et rebords lavés aussi : +20 % sur les vitres.",
-      "Vitres très encrassées (plusieurs années sans nettoyage) : +25 % sur les vitres.",
-      "Appartement sans ascenseur : +5 € par étage à partir du 3ᵉ.",
-      "Maison à plusieurs étages : prix établi après une visite.",
+      { label: "Extérieur seulement", value: "60 % du prix" },
+      { label: "Intérieur seulement", value: "50 % du prix" },
+      { label: "Petits carreaux", value: "+50 %" },
+      { label: "Cadres et rebords", value: "+20 %" },
+      { label: "Vitres très encrassées", value: "+25 %" },
+      { label: "Sans ascenseur, dès le 3ᵉ étage", value: "+5 € par étage" },
+      { label: "Maison à plusieurs étages", value: "sur visite" },
     ]);
   });
 
   it("exemples calculés par le moteur de prix (minimum et remise compris)", () => {
     const p = publicPrices({ particuliers: PARTICULIERS, pros: PROS, config: config() });
     // Maison : 8 × 10 + 2 × 15 + 1 × 25 = 135 € ; tous les 3 mois : −10 % → 121,50 → 122 € (arrondi à l'euro).
-    expect(p?.examples[0]).toMatchObject({ audience: "particuliers", oneOffCents: 13_500, regular: { label: "tous les 3 mois", cents: 12_200 } });
+    expect(p?.examples[0]).toMatchObject({ audience: "particuliers", title: "Maison", detail: "8 fenêtres, 2 portes-fenêtres et 1 baie vitrée", oneOffCents: 13_500, regular: { label: "tous les 3 mois", cents: 12_200 } });
     // Appartement : 4 × 10 + 15 = 55 € → minimum de 90 € ; la remise ne passe pas sous le minimum.
     expect(p?.examples[1]).toMatchObject({ oneOffCents: 9000, regular: null });
     // Commerce : 2 × 20 + 10 = 50 €, minimum pro de 50 €.
@@ -105,7 +105,7 @@ describe("publicPrices", () => {
   it("un exemple que la grille ne chiffre pas est omis", () => {
     const sansBaie = { ...PARTICULIERS, grid: grid({ articles: { ...grid().articles, baies: null } }) };
     const p = publicPrices({ particuliers: sansBaie, pros: null, config: config() });
-    expect(p?.examples.map((e) => e.title)).toEqual(["Appartement avec ascenseur : 4 fenêtres et 1 porte-fenêtre, intérieur et extérieur"]);
+    expect(p?.examples.map((e) => e.title)).toEqual(["Appartement"]);
   });
 
   it("TVA : TTC pour les particuliers, HT pour les pros", () => {
@@ -137,8 +137,8 @@ describe("pricesFaq", () => {
     expect(faq[0].question).toBe("Combien coûte un lavage de vitres à Melun et Fontainebleau ?");
     expect(faq[0].answer).toContain("fenêtres 10 €, portes-fenêtres 15 €, baies vitrées 25 €");
     expect(faq[0].answer).toContain("Minimum de 90 € par passage.");
-    expect(faq[0].answer).toContain("135 €");
-    expect(faq[1].answer).toBe("Oui : −5 % 2 fois par an, −10 % tous les 3 mois, −15 % tous les mois sur le prix de chaque passage, sans engagement de durée.");
+    expect(faq[0].answer).toContain("Exemple : maison, 8 fenêtres, 2 portes-fenêtres et 1 baie vitrée, 135 €.");
+    expect(faq[1].answer).toBe("Oui : −5 % 2 fois par an, −10 % tous les 3 mois, −15 % tous les mois, sans engagement de durée.");
   });
 });
 
