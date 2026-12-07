@@ -1,6 +1,7 @@
 /**
  * En-tête et pied de page du site vitrine et des pages publiques (formulaires, confidentialité).
- * Composants serveur, sans JavaScript côté navigateur. Identité lue dans les réglages (props).
+ * Composants serveur ; seul le menu du téléphone (`MobileNav`) s'exécute dans le navigateur.
+ * Identité lue dans les réglages (props).
  */
 import Link from "next/link";
 import type { CommuneContent } from "@/content/communes";
@@ -10,6 +11,7 @@ import { ZONE_PATH, communePath } from "@/lib/site/communes";
 import type { SiteIdentity } from "@/lib/site/identity";
 import { CookieSettingsLink } from "./ad-consent";
 import { Logo } from "./logo";
+import { MobileNav } from "./mobile-nav";
 
 function PhoneIcon({ className }: { className?: string }) {
   return (
@@ -30,7 +32,7 @@ export function SiteHeader({ identity, hasZonePage, hasPricesPage = false }: { i
   ];
   return (
     <header className="site-header">
-      {/* Téléphone : logo réduit, bouton d'appel en icône, boutons resserrés (aucun débordement dès 320 px). */}
+      {/* Téléphone : logo réduit, « Devis gratuit » resserré, menu hamburger (l'appel est dans le menu) : aucun débordement dès 320 px. */}
       <div className="site-container flex h-16 items-center justify-between gap-2 sm:h-[4.5rem] sm:gap-4">
         <Link href="/" className="min-w-0 no-underline" aria-label={`${identity.name}, accueil`}>
           <Logo name={identity.name} size="header" />
@@ -48,9 +50,9 @@ export function SiteHeader({ identity, hasZonePage, hasPricesPage = false }: { i
         </nav>
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
           {identity.phoneHref ? (
-            <a href={identity.phoneHref} className="site-btn site-btn-ghost site-btn-call" aria-label={`Appeler le ${identity.phone}`}>
+            <a href={identity.phoneHref} className="site-btn site-btn-ghost max-sm:hidden" aria-label={`Appeler le ${identity.phone}`}>
               <PhoneIcon className="size-5" />
-              <span className="hidden sm:inline">{identity.phone}</span>
+              <span>{identity.phone}</span>
             </a>
           ) : null}
           <Link href="/#devis" className="site-btn site-btn-primary site-btn-header">
@@ -58,6 +60,7 @@ export function SiteHeader({ identity, hasZonePage, hasPricesPage = false }: { i
               Devis<span className="max-[359px]:sr-only"> gratuit</span>
             </span>
           </Link>
+          <MobileNav items={nav} phone={identity.phone} phoneHref={identity.phoneHref} />
         </div>
       </div>
     </header>

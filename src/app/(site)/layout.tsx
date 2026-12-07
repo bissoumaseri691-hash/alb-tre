@@ -4,7 +4,9 @@ import { AdConsent } from "@/components/site/ad-consent";
 import { SiteFooter, SiteHeader } from "@/components/site/chrome";
 import { siteFontClasses } from "@/components/site/fonts";
 import { LandingMemo } from "@/components/site/origin-fields";
+import { CONSENT_PHOTO } from "@/content/photos";
 import { offeredServicePages } from "@/content/services";
+import { siteTheme } from "@/content/site";
 import { offeredWindowPlaces } from "@/lib/domain";
 import { publishedCommunes } from "@/lib/site/communes";
 import { env } from "@/lib/env";
@@ -43,7 +45,15 @@ export default async function SiteLayout({ children }: { children: ReactNode }) 
         {children}
       </main>
       <SiteFooter identity={identity} offered={offered} servicePages={offeredServicePages(offered)} communes={communes} cookieSettings={pixelId !== null} hasPricesPage={prices !== null} />
-      {pixelId ? <AdConsent pixelId={pixelId} companyName={identity.name} city={identity.mainCities[0] ?? identity.city} /> : null}
+      {pixelId ? (
+        <AdConsent
+          pixelId={pixelId}
+          companyName={identity.name}
+          city={identity.mainCities[0] ?? identity.city}
+          // Visuel du bandeau : l'équipe au travail, seulement pour une société de vitres.
+          photo={siteTheme(offered) === "vitres" ? CONSENT_PHOTO : null}
+        />
+      ) : null}
     </div>
   );
 }

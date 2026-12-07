@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
@@ -14,6 +15,7 @@ import {
   readConsent,
   type ConsentChoice,
 } from "@/lib/site/consent";
+import type { ConsentPhoto } from "@/content/photos";
 import { LogoMark } from "./logo";
 
 type Fbq = ((...args: unknown[]) => void) & { callMethod?: (...args: unknown[]) => void; queue?: unknown[]; loaded?: boolean; version?: string; push?: unknown };
@@ -68,7 +70,7 @@ function subscribe(callback: () => void): () => void {
 const readChoice = (): ConsentChoice | null => readConsent(document.cookie);
 const serverChoice = (): "inconnu" => "inconnu";
 
-export function AdConsent({ pixelId, companyName, city }: { pixelId: string; companyName: string; city: string | null }) {
+export function AdConsent({ pixelId, companyName, city, photo = null }: { pixelId: string; companyName: string; city: string | null; photo?: ConsentPhoto | null }) {
   const pathname = usePathname();
   const choice = useSyncExternalStore(subscribe, readChoice, serverChoice);
   const [reopened, setReopened] = useState(false);
@@ -116,8 +118,26 @@ export function AdConsent({ pixelId, companyName, city }: { pixelId: string; com
   const copy = consentCopy({ companyName, city, afterLead: LEAD_PATHS.includes(pathname) });
   return (
     <div role="dialog" aria-modal="false" aria-labelledby="cookies-titre" aria-describedby="cookies-texte" className="site-consent">
+      {/* Visuel : l'équipe au travail. Bandeau en haut de la carte dès 640 px, vignette à côté du titre sur téléphone. */}
+      {photo ? (
+        <div className="site-consent-band" aria-hidden="true">
+          <Image src={photo.src} alt="" fill sizes="432px" placeholder="blur" className="object-cover" style={{ objectPosition: photo.band }} />
+        </div>
+      ) : null}
       <div className="flex items-center gap-3">
-        <LogoMark className="h-7 w-auto" />
+        {photo ? (
+          <span className="site-consent-thumb" aria-hidden="true">
+            <Image
+              src={photo.src}
+              alt=""
+              fill
+              sizes="160px"
+              className="object-cover"
+              style={{ objectPosition: photo.thumb.position, transformOrigin: photo.thumb.origin, transform: `scale(${photo.thumb.scale})` }}
+            />
+          </span>
+        ) : null}
+        <LogoMark className={photo ? "hidden h-7 w-auto sm:block" : "h-7 w-auto"} />
         <p id="cookies-titre" className="font-display text-[1.02rem] font-semibold leading-snug text-[#1C2B3A]">
           {copy.title}
         </p>

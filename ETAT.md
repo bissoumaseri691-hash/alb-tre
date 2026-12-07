@@ -1,6 +1,6 @@
 # État du projet
 
-Dernière mise à jour : 7 décembre 2026, 18 h 30.
+Dernière mise à jour : 7 décembre 2026, 19 h.
 
 Ce fichier dit où en est le projet et comment le reprendre. Il doit rester **court** (moins de 150 lignes) : une conversation neuve le lit en entier. Le cahier des charges est `SPEC.md`, les règles de code `CLAUDE.md`. Tout le détail d'avant (décisions, essais, identifiants, incidents) est dans `docs/historique.md` : ne pas le lire en entier, chercher la section utile (`grep -n "^## " docs/historique.md`).
 
@@ -87,7 +87,8 @@ Autres documents : `docs/architecture.md`, `docs/deploiement.md`, `docs/securite
 
 ## Journal (les plus récents en premier)
 
-- **7 déc., 18 h 30** — Analyse de l'architecture : règles de `CLAUDE.md` respectées partout (vérifié par recherche dans le code). Corrigé : montants négatifs des alertes (« -12,-50 € »), mentions légales qui niaient le cookie publicitaire alors que le pixel est actif, `brand.ts` déplacé de `components/` vers `lib/dashboard/`, dépendances indirectes mises à jour (alertes critique et élevées de `pnpm audit` levées), `ETAT.md` raccourci (170 Ko → archive `docs/historique.md`).
+- **7 déc., 19 h** — Menu hamburger sous 1024 px (`mobile-nav.tsx` ; sur téléphone l'appel passe de l'en-tête au menu) et photo de l'équipe dans le bandeau cookies (`CONSENT_PHOTO`, thème vitres). **Testé sur la démo, pas encore commité : attend l'accord du dirigeant.**
+- **7 déc., 18 h 30** — Analyse de l'architecture : règles de `CLAUDE.md` respectées partout (vérifié par recherche dans le code). Corrigé : montants négatifs des alertes (« -12,-50 € »), mentions légales qui niaient le cookie publicitaire alors que le pixel est actif, `brand.ts` déplacé de `components/` vers `lib/dashboard/`, dépendances indirectes mises à jour (alertes critique et élevées de `pnpm audit` levées), `ETAT.md` raccourci (170 Ko → archive `docs/historique.md`) (`8d0d563`, en ligne).
 - **7 déc., 17 h 50** — Titres en Fraunces, haut de page réécrit (« Des vitres impeccables à … », prix d'appel), section crédit d'impôt masquée tant que le numéro SAP manque (`4078336`).
 - **7 déc., 16 h 15** — Photos de l'équipe sur l'accueil et dans la zone d'intervention (`d2beab8`).
 - **7 déc., 07 h 45** — Contrat d'entretien PDF (`a3aeca6`), site sur téléphone sans débordement, nouveau bandeau cookies (`365f6e4`).

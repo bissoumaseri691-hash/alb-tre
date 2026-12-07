@@ -51,6 +51,19 @@ export const SITE_PHOTOS = {
   },
 } as const satisfies Record<string, SitePhoto>;
 
+/**
+ * Visuel du bandeau cookies (société de vitres) : la photo à la perche, cadrée sur la personne et
+ * le logo de sa tenue. `band` : cadrage du bandeau large (ordinateur) ; `thumb` : vignette carrée
+ * du téléphone, agrandie autour d'un point (la photo entière y serait illisible).
+ */
+export type ConsentPhoto = { src: StaticImageData; band: string; thumb: { position: string; origin: string; scale: number } };
+
+export const CONSENT_PHOTO: ConsentPhoto = {
+  src: facade,
+  band: "50% 57%",
+  thumb: { position: "50% 56%", origin: "90% 56%", scale: 2.4 },
+};
+
 /** Accueil d'une société de vitres : haut de page et zone d'intervention. */
 export const HOME_PHOTOS = { hero: SITE_PHOTOS.raclette, zone: SITE_PHOTOS.facade } as const;
 
