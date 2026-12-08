@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import type { Permission } from "@/lib/auth/roles";
 import {
   IconBarChart,
+  IconBroom,
   IconBuilding,
   IconCalendar,
   IconColumns,
@@ -14,7 +15,6 @@ import {
   IconMoreHorizontal,
   IconSearch,
   IconSliders,
-  IconSponge,
   IconUsers,
 } from "@/components/ui/icons";
 import { activeHref, navigationFor, pendingBadgeText, splitBottomBar, type NavIcon, type NavItem } from "./navigation";
@@ -29,7 +29,7 @@ const ICONS: Record<NavIcon, typeof IconInbox> = {
   sliders: IconSliders,
   search: IconSearch,
   megaphone: IconMegaphone,
-  sponge: IconSponge,
+  broom: IconBroom,
   building: IconBuilding,
 };
 

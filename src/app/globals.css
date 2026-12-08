@@ -167,24 +167,6 @@
 @layer components {
   /* ----- Carte ----------------------------------------------------------------- */
 
-  /* Emoji du système à la place d'un pictogramme (src/components/ui/icons.tsx). */
-  .emoji-icon {
-    @apply inline-grid size-5 shrink-0 place-items-center;
-    font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
-    font-size: 1.05rem;
-    font-style: normal;
-    font-weight: 400;
-    line-height: 1;
-  }
-
-  .emoji-icon.size-4 {
-    font-size: 0.875rem;
-  }
-
-  .emoji-icon[class*="size-3"] {
-    font-size: 0.75rem;
-  }
-
   .card {
     @apply rounded-card border border-border bg-card p-4 text-card-foreground shadow-sm;
   }
