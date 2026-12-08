@@ -58,13 +58,13 @@ export default async function AgendaPage({ searchParams }: Props) {
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <nav className="flex flex-wrap items-center gap-2" aria-label="Semaines">
           <Link href={agendaHref({ semaine: addDays(monday, -7), personne })} className="btn btn-secondary">
-            ← Précédente
+            Semaine précédente
           </Link>
           <Link href={agendaHref({ semaine: mondayOf(today), personne })} className="btn btn-ghost">
             Aujourd&apos;hui
           </Link>
           <Link href={agendaHref({ semaine: addDays(monday, 7), personne })} className="btn btn-secondary">
-            Suivante →
+            Semaine suivante
           </Link>
         </nav>
         <p className="text-lg font-semibold">{weekLabel(week.days)}</p>

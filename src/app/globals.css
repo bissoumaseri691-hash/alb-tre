@@ -167,6 +167,24 @@
 @layer components {
   /* ----- Carte ----------------------------------------------------------------- */
 
+  /* Emoji du système à la place d'un pictogramme (src/components/ui/icons.tsx). */
+  .emoji-icon {
+    @apply inline-grid size-5 shrink-0 place-items-center;
+    font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+    font-size: 1.05rem;
+    font-style: normal;
+    font-weight: 400;
+    line-height: 1;
+  }
+
+  .emoji-icon.size-4 {
+    font-size: 0.875rem;
+  }
+
+  .emoji-icon[class*="size-3"] {
+    font-size: 0.75rem;
+  }
+
   .card {
     @apply rounded-card border border-border bg-card p-4 text-card-foreground shadow-sm;
   }
@@ -555,7 +573,7 @@
     }
 
     .data-table th {
-      @apply border-b border-border bg-muted px-4 py-3 text-left text-xs font-semibold tracking-wide whitespace-nowrap text-muted-foreground uppercase;
+      @apply border-b border-border bg-muted px-4 py-3 text-left text-xs font-medium whitespace-nowrap text-muted-foreground;
     }
 
     .data-table td {
@@ -676,12 +694,13 @@
     @apply grid grid-cols-5 gap-1.5;
   }
 
+  /* Onglets des étapes : du texte, un trait sous l'étape en cours. Ni pastille ni cadre. */
   .call-step-tab {
-    @apply flex w-full min-h-11 cursor-pointer items-center gap-2 rounded-card border border-border bg-card px-2 py-1.5 text-left text-sm text-muted-foreground transition-colors;
+    @apply flex w-full min-h-11 cursor-pointer items-baseline gap-1.5 border-b-2 border-border px-1 py-1.5 text-left text-sm text-muted-foreground transition-colors hover:text-foreground;
   }
 
   .call-step-tab[data-state="current"] {
-    @apply border-brand bg-brand-soft text-foreground;
+    @apply border-brand text-foreground;
   }
 
   .call-step-tab[data-state="done"] {
@@ -689,15 +708,7 @@
   }
 
   .call-step-number {
-    @apply grid size-6 shrink-0 place-items-center rounded-full border border-border text-xs font-semibold;
-  }
-
-  .call-step-tab[data-state="current"] .call-step-number {
-    @apply border-brand bg-brand text-brand-foreground;
-  }
-
-  .call-step-tab[data-state="done"] .call-step-number {
-    @apply border-success bg-success-soft text-success-strong;
+    @apply shrink-0 text-sm font-semibold tabular-nums;
   }
 
   .call-panel {
@@ -712,28 +723,34 @@
   }
 
   .call-label {
-    @apply mb-1.5 text-xs font-semibold tracking-wide text-brand-ink uppercase;
+    @apply mb-1 text-sm text-muted-foreground;
   }
 
-  /* La phrase à lire : grande, aérée, sur un fond qui la détache du reste. */
+  /* La phrase à lire : plus grande que le reste, sans cadre ni fond. La taille suffit à la détacher. */
   .call-say {
-    @apply rounded-card border-l-4 border-brand bg-brand-soft px-4 py-3 text-lg leading-relaxed text-foreground;
+    @apply text-[1.2rem] leading-relaxed text-foreground;
   }
 
-  .call-question .call-say {
+  .call-question .call-say,
+  .call-details .call-say {
     @apply text-base;
   }
 
   .call-question-number {
-    @apply mr-2 inline-grid size-6 place-items-center rounded-full bg-brand align-middle text-xs font-semibold text-brand-foreground;
+    @apply mr-1.5 font-semibold text-muted-foreground;
+  }
+
+  .call-question-number::after {
+    content: ".";
   }
 
   .call-tips {
     @apply flex list-disc flex-col gap-1 border-t border-border pt-4 pl-5 text-sm text-muted-foreground;
   }
 
+  /* Passage à déplier : une ligne séparée par un filet, pas une boîte. */
   .call-details {
-    @apply rounded-card border border-border px-3 py-2 text-sm;
+    @apply border-t border-border pt-2.5 text-sm;
   }
 
   .call-details > summary {
@@ -741,7 +758,7 @@
   }
 
   .call-price {
-    @apply flex flex-wrap items-end justify-between gap-4 rounded-card border border-border bg-muted p-4;
+    @apply flex flex-wrap items-end justify-between gap-4;
   }
 
   .call-price-amount {
@@ -758,7 +775,7 @@
   }
 
   .call-slots thead th {
-    @apply text-xs font-semibold text-muted-foreground uppercase;
+    @apply text-xs font-medium text-muted-foreground;
   }
 
   .call-slots tbody th {
@@ -766,7 +783,7 @@
   }
 
   .call-form {
-    @apply rounded-card border border-border p-4;
+    @apply border-t border-border pt-4;
   }
 
   .call-outcome {
@@ -787,8 +804,9 @@
     }
   }
 
+  /* Ligne de contexte au-dessus d'un titre : en minuscules, discrète (pas de capitales espacées). */
   .page-eyebrow {
-    @apply mb-1 text-xs font-semibold tracking-wide text-brand-ink uppercase;
+    @apply mb-1 text-sm text-muted-foreground;
   }
 
   .page-title {

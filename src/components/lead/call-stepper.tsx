@@ -57,7 +57,7 @@ export function CallStepper({ steps }: { steps: CallStepView[] }) {
               onClick={() => go(i)}
             >
               <span className="call-step-number" aria-hidden="true">
-                {i < index ? "✓" : i + 1}
+                {i + 1}.
               </span>
               <span className="min-w-0">
                 <span className="block truncate font-semibold">{s.title}</span>
@@ -84,11 +84,11 @@ export function CallStepper({ steps }: { steps: CallStepView[] }) {
         ))}
         <div className="mt-6 flex items-center justify-between gap-3 border-t border-border pt-4">
           <button type="button" className="btn btn-secondary" onClick={() => go(index - 1)} disabled={index === 0}>
-            ← Précédent
+            Précédent
           </button>
           {index < last ? (
             <button type="button" className="btn btn-primary btn-lg" onClick={() => go(index + 1)}>
-              Suivant : {steps[index + 1].title} →
+              Suivant : {steps[index + 1].title}
             </button>
           ) : (
             <span className="text-sm text-muted-foreground">Dernière étape : notez l&apos;appel ci-dessus.</span>

@@ -36,40 +36,40 @@ export const CALL_STEPS: ReadonlyArray<{ id: CallStepId; title: string; time: st
 
 export const CALL_SCRIPT = {
   accroche: {
-    say: "Bonjour[[si:client]], je suis bien avec {client} ?[[/si]][[sinon:client]] ![[/sinon]] C'est {assistant} {deSociete}. Vous nous avez fait une demande de devis pour vos vitres[[si:commune]] à {commune}[[/si]] : je vous appelle pour faire le point en deux minutes. Vous avez un petit moment ?",
-    ifBusy: "Bien sûr, je ne vous dérange pas plus longtemps. À quel moment puis-je vous rappeler aujourd'hui ou demain ?",
+    say: "Bonjour[[si:client]], je suis bien avec {client} ?[[/si]][[sinon:client]] ![[/sinon]] C'est {assistant} {deSociete}. Vous nous avez demandé un devis pour vos vitres[[si:commune]] à {commune}[[/si]]. Je vous appelle pour voir ça avec vous. Vous avez deux minutes ?",
+    ifBusy: "Pas de souci, je ne vous dérange pas plus longtemps. Je vous rappelle plutôt en fin de journée, ou demain matin ?",
     voicemail:
-      "Bonjour, [[si:client]]ce message est pour {client}. [[/si]]C'est {assistant} {deSociete}, au sujet de votre demande de devis pour vos vitres. Je vous rappelle un peu plus tard[[si:telephoneSociete]] ; vous pouvez aussi nous joindre au {telephoneSociete}[[/si]]. Bonne journée !",
-    tips: ["Souriez et parlez lentement : la personne doit comprendre tout de suite qui appelle et pourquoi.", "Pas le bon moment ? Notez un rappel dans l'agenda (étape « Le créneau », type « Rappel téléphonique »)."],
+      "Bonjour, [[si:client]]ce message est pour {client}. [[/si]]C'est {assistant} {deSociete}, je vous appelle pour votre devis de vitres. Je réessaie un peu plus tard[[si:telephoneSociete]]. Vous pouvez aussi nous rappeler au {telephoneSociete}[[/si]]. Bonne journée !",
+    tips: ["Souriez, parlez lentement. La personne doit comprendre tout de suite qui appelle et pourquoi.", "Elle n'a pas le temps ? Notez un rappel dans l'agenda (étape « Le créneau », type « Rappel téléphonique »)."],
   },
   vitres: {
-    intro: "Parfait. Pour vous annoncer un prix juste, je vérifie quelques points avec vous.",
+    intro: "Parfait. Je vous pose quelques questions rapides, pour vous donner un prix juste.",
     questions: [
-      { id: "lieu", ask: "C'est bien pour {lieu}, intérieur et extérieur ?", fields: ["Lieu", "Côtés"] },
-      { id: "nombre", ask: "Vous comptez à peu près combien de fenêtres, de portes-fenêtres et de grandes baies vitrées ?", fields: ["Fenêtres", "Portes-fenêtres", "Baies vitrées", "Fenêtres de toit", "Vitrines", "Portes vitrées", "Entrées (halls)"] },
-      { id: "acces", ask: "Il y a un étage, des petits carreaux ou une véranda à prévoir ?", fields: ["Hauteur", "À prévoir aussi"] },
-      { id: "etat", ask: "Elles ont été lavées il y a moins de six mois, ou cela fait un moment ?", fields: ["Dernier nettoyage"] },
-      { id: "rythme", ask: "Vous pensez à un passage unique, ou à un entretien régulier ?", fields: ["Fréquence"] },
+      { id: "lieu", ask: "C'est bien pour {lieu}, à l'intérieur et à l'extérieur ?", fields: ["Lieu", "Côtés"] },
+      { id: "nombre", ask: "Vous avez à peu près combien de fenêtres ? Et des portes-fenêtres, des baies vitrées ?", fields: ["Fenêtres", "Portes-fenêtres", "Baies vitrées", "Fenêtres de toit", "Vitrines", "Portes vitrées", "Entrées (halls)"] },
+      { id: "acces", ask: "Il y a des vitres à l'étage ? Des petits carreaux, une véranda ?", fields: ["Hauteur", "À prévoir aussi"] },
+      { id: "etat", ask: "Elles ont été lavées il y a moins de six mois, ou ça fait plus longtemps ?", fields: ["Dernier nettoyage"] },
+      { id: "rythme", ask: "Vous voulez un seul passage, ou un entretien régulier ?", fields: ["Fréquence"] },
     ],
-    tips: ["Une réponse ne correspond pas à la fiche ? Corrigez la fiche, puis rechargez cette page : le prix se recalcule.", "La personne hésite sur le nombre de vitres ? Passez par les photos (étape suivante)."],
+    tips: ["La réponse ne correspond pas à la fiche ? Corrigez la fiche puis rechargez la page, le prix se recalcule.", "La personne ne sait pas compter ses vitres ? Demandez-lui des photos (étape suivante)."],
   },
   prix: {
-    say: "Très bien, c'est clair. D'après ce que vous me décrivez, nous sommes sur un forfait de {prix}[[si:prixSansOffre]], au lieu de {prixSansOffre}, grâce à notre offre de bienvenue sur la première intervention[[/si]], produits et matériel compris[[si:sansTva]], sans TVA à ajouter[[/si]].[[si:prixSuivants]] Les passages suivants seront à {prixSuivants}.[[/si]][[si:garantie]] Et vous avez notre garantie zéro trace : si une trace subsiste après notre passage, nous repassons gratuitement.[[/si]] Vous recevrez le devis par écrit.",
+    say: "D'accord, merci. Pour ce que vous me décrivez, nous sommes sur un forfait de {prix}[[si:prixSansOffre]], au lieu de {prixSansOffre}, grâce à notre offre de bienvenue sur la première intervention[[/si]], produits et matériel compris[[si:sansTva]], sans TVA à ajouter[[/si]].[[si:prixSuivants]] Les passages suivants seront à {prixSuivants}.[[/si]][[si:garantie]] Et vous avez notre garantie zéro trace : s'il reste une trace après notre passage, nous revenons gratuitement.[[/si]] Vous recevrez le devis par écrit.",
     photos:
-      "Pour ne pas vous annoncer un prix au hasard, le plus simple est de nous envoyer deux ou trois photos de vos vitres : une vue d'ensemble et une fenêtre de près. Nous vous confirmons le prix exact dès réception.",
+      "Pour ne pas vous donner un prix au hasard, le plus simple est de nous envoyer deux ou trois photos : une vue d'ensemble et une fenêtre de près. Nous vous confirmons le prix dès que nous les avons.",
     /** Proposée quand la personne demande un passage unique (ou n'a rien précisé) et que la grille donne une remise. */
     regular:
-      "Beaucoup de nos clients choisissent la formule {formule} : {formuleRythme}, avec {formuleRemise} de remise {porteeRemise}. Vos vitres restent nettes toute l'année. Souhaitez-vous que je vous l'indique sur le devis ?",
-    visit: "Pour ce type de chantier, nous préférons passer voir sur place avant de vous donner un prix : c'est gratuit et sans engagement. Je vous propose un créneau de visite.",
-    tips: ["N'annoncez que ce prix : il sort de la grille tarifaire. Aucune remise en dehors de celles affichées ici.", "Annoncez le prix, puis taisez-vous : laissez la personne réagir."],
+      "Beaucoup de clients prennent la formule {formule}, {formuleRythme}. Vous avez {formuleRemise} de remise {porteeRemise}, et vos vitres restent propres toute l'année. Je vous la note sur le devis ?",
+    visit: "Pour ce genre de chantier, nous préférons passer voir avant de donner un prix. C'est gratuit et sans engagement. Je vous propose un créneau ?",
+    tips: ["N'annoncez que ce prix, il vient de la grille. Pas de remise en dehors de celles affichées ici.", "Dites le prix, puis laissez un silence. La personne réagit d'elle-même."],
   },
   creneau: {
-    say: "Nous regroupons nos passages par secteur[[si:commune]] : nous serons du côté de {commune}[[/si]][[si:creneaux]] {creneaux}[[/si]][[sinon:creneaux]] dans les prochains jours[[/sinon]]. Qu'est-ce qui vous arrange le mieux ?",
+    say: "Nous regroupons nos passages par secteur[[si:commune]], et nous serons du côté de {commune}[[/si]][[si:creneaux]] {creneaux}[[/si]][[sinon:creneaux]] dans les prochains jours[[/sinon]]. Qu'est-ce qui vous arrange le mieux ?",
     tips: ["Proposez toujours deux créneaux précis, jamais « quand êtes-vous disponible ? ».", "Ne promettez que ce que vous notez dans l'agenda, à l'instant.", "Ne dites jamais qui viendra : l'équipe s'organise selon les tournées."],
   },
   cloture: {
     say: "Parfait[[si:rendezVous]], je note {rendezVous}[[/si]]. Vous recevez le récapitulatif par écrit. Merci beaucoup, très bonne journée !",
-    tips: ["Notez l'appel tout de suite : dans deux heures, les détails seront oubliés.", "Sans rendez-vous : dites quand vous rappelez, et notez ce rappel dans l'agenda."],
+    tips: ["Notez l'appel tout de suite. Dans deux heures, vous aurez oublié les détails.", "Pas de rendez-vous ? Dites quand vous rappelez, et notez ce rappel dans l'agenda."],
   },
 } as const;
 
@@ -110,11 +110,11 @@ export const CALL_OBJECTIONS: ReadonlyArray<{ question: string; answer: string; 
 
 /** Repères à garder sous les yeux pendant tout l'appel. */
 export const CALL_REMINDERS: readonly string[] = [
-  "Rappeler dans l'heure qui suit la demande : au-delà, la personne a oublié.",
+  "Rappeler dans l'heure qui suit la demande. Après, la personne a oublié.",
   "Un appel dure deux minutes. Une question à la fois.",
-  "Le prix vient de la grille : jamais de remise improvisée.",
+  "Le prix vient de la grille. Jamais de remise improvisée.",
   "Deux créneaux précis, puis on note le rendez-vous dans l'agenda.",
-  "Chaque appel finit par une note sur la fiche.",
+  "Chaque appel se termine par une note sur la fiche.",
 ];
 
 /**
@@ -127,18 +127,18 @@ export const CALL_MESSAGES: ReadonlyArray<{ id: string; title: string; when: str
     id: "sans_reponse",
     title: "Pas de réponse",
     when: "Après un appel resté sans réponse.",
-    text: "Bonjour {prenom}, c'est {assistant} {deSociete}, suite à votre demande de devis pour vos vitres[[si:commune]] à {commune}[[/si]]. J'ai essayé de vous joindre : à quel moment puis-je vous rappeler ? Pour gagner du temps, vous pouvez aussi nous envoyer 2 ou 3 photos de vos vitres. Bonne journée, {assistant} · {societe}",
+    text: "Bonjour {prenom}, c'est {assistant} {deSociete}, suite à votre demande de devis pour vos vitres[[si:commune]] à {commune}[[/si]]. J'ai essayé de vous joindre. Quand puis-je vous rappeler ? Pour gagner du temps, vous pouvez aussi nous envoyer 2 ou 3 photos de vos vitres. Bonne journée, {assistant} ({societe})",
   },
   {
     id: "photos",
     title: "Demande de photos",
     when: "Quand le prix n'a pas pu être annoncé.",
-    text: "Bonjour {prenom}, merci pour notre échange. Pour vous confirmer le prix exact, il nous faut 2 ou 3 photos de vos vitres : une vue d'ensemble et une fenêtre de près. Nous revenons vers vous dès réception. {assistant} · {societe}",
+    text: "Bonjour {prenom}, merci pour notre échange. Pour vous confirmer le prix, il nous faut 2 ou 3 photos de vos vitres : une vue d'ensemble et une fenêtre de près. Nous vous répondons dès que nous les avons. {assistant} ({societe})",
   },
   {
     id: "confirmation",
     title: "Confirmation du rendez-vous",
     when: "Juste après avoir noté le rendez-vous.",
-    text: "Bonjour {prenom}, merci pour notre échange.[[si:rendezVous]] Comme convenu, nous passons {rendezVous}.[[/si]][[si:prixMention]] Forfait : {prixMention}.[[/si]] Vous recevez le devis par écrit. Pour toute question, répondez à ce message. {assistant} · {societe}",
+    text: "Bonjour {prenom}, merci pour notre échange.[[si:rendezVous]] Comme convenu, nous passons {rendezVous}.[[/si]][[si:prixMention]] Forfait : {prixMention}.[[/si]] Vous recevez le devis par écrit. Une question ? Répondez simplement à ce message. {assistant} ({societe})",
   },
 ];

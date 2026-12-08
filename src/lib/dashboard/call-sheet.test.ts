@@ -123,13 +123,13 @@ describe("script rempli", () => {
 
   it("accroche, prix et créneaux avec les données de la demande ; aucune accolade ne reste", () => {
     expect(fillScript(CALL_SCRIPT.accroche.say, vars)).toBe(
-      "Bonjour, je suis bien avec Camille Durand ? C'est Léa d'Albâtre. Vous nous avez fait une demande de devis pour vos vitres à Melun : je vous appelle pour faire le point en deux minutes. Vous avez un petit moment ?",
+      "Bonjour, je suis bien avec Camille Durand ? C'est Léa d'Albâtre. Vous nous avez demandé un devis pour vos vitres à Melun. Je vous appelle pour voir ça avec vous. Vous avez deux minutes ?",
     );
     const said = fillScript(CALL_SCRIPT.prix.say, vars);
     expect(said).toContain("un forfait de 130 €, au lieu de 162 €, grâce à notre offre de bienvenue");
     expect(said).toContain("sans TVA à ajouter");
     expect(said).toContain("garantie zéro trace");
-    expect(fillScript(CALL_SCRIPT.prix.regular, vars)).toContain("la formule Quatre saisons : 1 passage tous les 3 mois, avec 10 % de remise dès le 2e passage.");
+    expect(fillScript(CALL_SCRIPT.prix.regular, vars)).toContain("la formule Quatre saisons, 1 passage tous les 3 mois. Vous avez 10 % de remise dès le 2e passage,");
     expect(fillScript(CALL_SCRIPT.creneau.say, vars)).toContain("du côté de Melun jeudi 10 décembre, le matin ou vendredi 11 décembre, le matin.");
     const everything = [
       ...Object.values(CALL_SCRIPT).flatMap((step) => Object.values(step).filter((v): v is string => typeof v === "string")),
@@ -142,7 +142,7 @@ describe("script rempli", () => {
 
   it("données manquantes : phrases de repli, rien d'inventé", () => {
     const bare = callVars({ ...FACTS, formula: null, assistant: null, firstName: null, lastName: null, commune: null, guarantee: false, regularDiscount: null }, { kind: "hors_moteur" }, [], null);
-    expect(fillScript(CALL_SCRIPT.accroche.say, bare)).toContain("Bonjour ! C'est [votre prénom] d'Albâtre. Vous nous avez fait une demande de devis pour vos vitres : je vous appelle");
+    expect(fillScript(CALL_SCRIPT.accroche.say, bare)).toContain("Bonjour ! C'est [votre prénom] d'Albâtre. Vous nous avez demandé un devis pour vos vitres. Je vous appelle");
     expect(fillScript(CALL_SCRIPT.creneau.say, bare)).toBe("Nous regroupons nos passages par secteur dans les prochains jours. Qu'est-ce qui vous arrange le mieux ?");
     expect(fillScript(CALL_MESSAGES[2].text, bare)).not.toContain("Forfait");
     expect(fillScript(CALL_OBJECTIONS[1].answer, bare)).not.toContain("remise");

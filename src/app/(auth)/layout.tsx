@@ -21,7 +21,7 @@ export default async function AuthLayout({ children }: { children: ReactNode }) 
       <main className="w-full max-w-sm">
         <div className="mb-6 flex flex-col items-center gap-3 text-center">
           {companyName ? <Logo name={companyName} size="compact" /> : null}
-          <p className="text-xs font-medium uppercase tracking-[0.2em] text-muted-foreground">Espace de gestion</p>
+          <p className="text-sm text-muted-foreground">Espace de gestion</p>
         </div>
         <div className="rounded-2xl bg-card p-6 shadow-sm ring-1 ring-border sm:p-8">
           {children}
