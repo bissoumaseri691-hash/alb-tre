@@ -113,7 +113,8 @@ describe("publicPrices", () => {
     // Maison à un étage : 135 € + 20 % = 162 € ; passages suivants : 162 € − 10 % = 145,80 → 146 €.
     expect(p?.examples[0]).toMatchObject({ oneOffCents: 16_200, regular: { label: "tous les 3 mois", cents: 14_600, fromSecond: true } });
     // Commerce : 50 € de vitres, minimum de 80 € pour un passage unique, 50 € en passage régulier.
-    expect(p?.examples[2]).toMatchObject({ oneOffCents: 8000, minimumApplied: true });
+    // En formule, le 1er passage et les suivants sont au minimum de 50 € : pas de « dès le 2e passage ».
+    expect(p?.examples[2]).toMatchObject({ oneOffCents: 8000, minimumApplied: true, regular: { cents: 5000, fromSecond: false } });
     expect(p?.pros).toMatchObject({ minimumCents: 5000, oneOffMinimumCents: 8000 });
     expect(p?.particuliers?.oneOffMinimumCents).toBeNull();
     expect(p?.adjustments).toContainEqual({ label: "Fin de chantier (peinture, colle)", value: "+40 %" });

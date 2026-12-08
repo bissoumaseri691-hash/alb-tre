@@ -208,7 +208,8 @@ function examples(input: PricesInput, formulas: SiteFormula[]): PriceExample[] {
       return {
         cents: spec.audience === "particuliers" ? amount.totalTtcCents : amount.totalHtCents,
         minimumApplied: result.lines.some((l) => l.code === "minimum"),
-        fromSecond: following !== null,
+        // « dès le 2e passage » seulement si le 1er passage de la formule coûte autre chose.
+        fromSecond: following !== null && following.totalHtCents !== result.totalHtCents,
       };
     };
     const once = price("une_fois");
