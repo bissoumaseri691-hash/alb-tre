@@ -127,10 +127,13 @@ export default async function HomePage({ searchParams }: Props) {
   // Offre de bienvenue en cours (réglage) : la promesse des publicités se retrouve sur le site.
   const welcomeNote = offers.welcome ? (
     <p className="site-offer">
-      <strong className="font-semibold text-[#1C2B3A]">
-        {offers.welcome.label} : <span className="whitespace-nowrap">{offers.welcome.discountLabel}</span>
-      </strong>{" "}
-      pour les nouveaux clients ({offers.welcome.places.join(", ")}).
+      <span className="site-offer-rate">{offers.welcome.discountLabel}</span>
+      <span className="site-offer-body">
+        <strong className="site-offer-title">{offers.welcome.title}</strong>
+        <span className="site-offer-detail">
+          {offers.welcome.detail ? `${offers.welcome.detail} · ` : ""}nouveaux clients ({offers.welcome.places.join(", ")})
+        </span>
+      </span>
     </p>
   ) : null;
   const taxNote = offers.taxCredit ? (

@@ -5,8 +5,14 @@ const offer = { active: true, remiseBp: 2000, du: "2026-12-07", au: null, lieux:
 
 describe("offre de bienvenue annoncée sur le site", () => {
   it("active et dans ses dates : libellé, taux et lieux des réglages", () => {
-    expect(siteWelcomeOffer(offer, "2026-12-08")).toEqual({ label: "Offre de bienvenue, 1re intervention", discountLabel: "−20 %", places: ["maison"] });
-    expect(siteWelcomeOffer({ ...offer, lieux: ["maison", "appartement"], libelle: " " }, "2026-12-07")).toMatchObject({ label: "Offre de bienvenue", places: ["maison", "appartement"] });
+    expect(siteWelcomeOffer(offer, "2026-12-08")).toEqual({
+      label: "Offre de bienvenue, 1re intervention",
+      title: "Offre de bienvenue",
+      detail: "1re intervention",
+      discountLabel: "−20 %",
+      places: ["maison"],
+    });
+    expect(siteWelcomeOffer({ ...offer, lieux: ["maison", "appartement"], libelle: " " }, "2026-12-07")).toMatchObject({ label: "Offre de bienvenue", title: "Offre de bienvenue", detail: null, places: ["maison", "appartement"] });
   });
 
   it("inactive, sans taux, sans lieu ou hors dates : rien n'est annoncé", () => {

@@ -10,6 +10,10 @@ import type { WelcomeOfferSettings } from "@/lib/pricing/welcome";
 export type SiteWelcomeOffer = {
   /** Libellé de l'offre (« Offre de bienvenue, 1re intervention »). */
   label: string;
+  /** Début du libellé, avant la première virgule (« Offre de bienvenue »). */
+  title: string;
+  /** Suite du libellé (« 1re intervention ») ; null si le libellé n'a pas de virgule. */
+  detail: string | null;
   /** « −20 % ». */
   discountLabel: string;
   /** Lieux concernés, en minuscules (« maison »). */
@@ -22,8 +26,13 @@ export function siteWelcomeOffer(offer: WelcomeOfferSettings, today: string): Si
   // Dates AAAA-MM-JJ : l'ordre alphabétique est l'ordre chronologique.
   if (offer.du && today < offer.du) return null;
   if (offer.au && today > offer.au) return null;
+  const label = offer.libelle.trim() || "Offre de bienvenue";
+  const comma = label.indexOf(",");
+  const detail = comma > 0 ? label.slice(comma + 1).trim() : "";
   return {
-    label: offer.libelle.trim() || "Offre de bienvenue",
+    label,
+    title: comma > 0 ? label.slice(0, comma).trim() : label,
+    detail: detail === "" ? null : detail,
     discountLabel: `−${formatPercent(offer.remiseBp)}`,
     places: offer.lieux.map((place) => WINDOW_PLACE_LABELS[place].toLocaleLowerCase("fr-FR")),
   };
