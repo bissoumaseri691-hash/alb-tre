@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { contacts, leadEvents, leads, users } from "@/db/schema";
 import { createTestDb, type TestDb } from "@/db/testing";
 import { CrmValidationError, getLeadDetail, ingestIncomingLead, updateLeadLocation, type IngestResult } from "@/lib/crm";
-import { updateSetting } from "@/lib/settings";
+import { NotificationsSettingsSchema, updateSetting } from "@/lib/settings";
 import { makeIncomingLead } from "./test-fixtures";
 
 let t: TestDb;
@@ -401,7 +401,7 @@ describe("ingestIncomingLead — demande encore ouverte du même client (doublon
 
 describe("assignation d'office des nouvelles demandes", () => {
   const assistantId = "7b0f1c1e-5a44-4c0e-9d61-2f7f0a8f3c11";
-  const assignTo = (id: string | null) => updateSetting(t.db, "notifications", null, (v) => ({ ...v, assignerNouvellesDemandesA: id }));
+  const assignTo = (...ids: string[]) => updateSetting(t.db, "notifications", null, (v) => ({ ...v, assignerNouvellesDemandesA: ids }));
 
   it("réglage vide : la demande arrive sans assignation", async () => {
     const r = created(await ingestIncomingLead(t.db, makeIncomingLead({ contact: uniqueContact() })));
@@ -424,6 +424,28 @@ describe("assignation d'office des nouvelles demandes", () => {
     await assignTo("0a000000-0000-4000-8000-000000000099");
     const unknown = created(await ingestIncomingLead(t.db, makeIncomingLead({ contact: uniqueContact() })));
     expect(unknown.lead.assignedTo).toBeNull();
-    await assignTo(null);
+    await assignTo();
+  });
+
+  it("plusieurs personnes : chacune son tour, sans compter une personne désactivée", async () => {
+    const second = "7b0f1c1e-5a44-4c0e-9d61-2f7f0a8f3c12";
+    const third = "7b0f1c1e-5a44-4c0e-9d61-2f7f0a8f3c13";
+    await t.db.update(users).set({ active: true }).where(eq(users.id, assistantId));
+    await t.db.insert(users).values([
+      { id: second, email: "assistante2@exemple.fr", role: "employe" },
+      { id: third, email: "ancienne@exemple.fr", role: "employe", active: false },
+    ]);
+    await assignTo(assistantId, second, third);
+    const next = async () => created(await ingestIncomingLead(t.db, makeIncomingLead({ contact: uniqueContact() }))).lead.assignedTo;
+    // La première a déjà reçu une demande plus haut : on commence par celle qui n'en a aucune.
+    expect([await next(), await next(), await next(), await next()]).toEqual([second, assistantId, second, assistantId]);
+    await assignTo();
+  });
+
+  it("ancien réglage (un seul identifiant, ou null) : lu comme une liste", () => {
+    const field = NotificationsSettingsSchema.shape.assignerNouvellesDemandesA;
+    expect(field.parse(assistantId)).toEqual([assistantId]);
+    expect(field.parse(null)).toEqual([]);
+    expect(field.parse(undefined)).toEqual([]);
   });
 });

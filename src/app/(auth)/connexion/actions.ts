@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { getDb } from "@/db";
 import { performLogin } from "@/lib/auth/flows";
+import { DEFAULT_AFTER_LOGIN, HOME_PATH } from "@/lib/auth/paths";
 import { createSupabaseServerClient } from "@/lib/auth/supabase-server";
 import { loginThrottle } from "@/lib/auth/throttle";
 import { findAppUserById } from "@/lib/auth/users";
@@ -20,5 +21,6 @@ export async function loginAction(_prev: LoginState, formData: FormData): Promis
   if (!result.ok) {
     return { error: result.error, email: typeof email === "string" ? email.slice(0, 320) : "" };
   }
-  redirect(result.redirectTo);
+  // Aucune page précise demandée : chacun arrive sur son accueil (/accueil choisit selon les droits).
+  redirect(result.redirectTo === DEFAULT_AFTER_LOGIN ? HOME_PATH : result.redirectTo);
 }

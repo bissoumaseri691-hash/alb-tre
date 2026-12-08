@@ -27,6 +27,7 @@ import {
   CaretRight,
   ChartBar,
   ChatCircle,
+  Coins,
   Check,
   CheckCircle,
   Clock,
@@ -46,6 +47,7 @@ import {
   Phone,
   Plus,
   SignOut,
+  Sun,
   Trash,
   Tray,
   User,
@@ -71,6 +73,8 @@ function createIcon(displayName: string, Glyph: PhosphorIcon, weight: IconWeight
 export const IconInbox = createIcon("IconInbox", Tray, "duotone");
 export const IconColumns = createIcon("IconColumns", Kanban, "duotone");
 export const IconCalendar = createIcon("IconCalendar", CalendarDots, "duotone");
+export const IconSun = createIcon("IconSun", Sun, "duotone");
+export const IconCoins = createIcon("IconCoins", Coins, "duotone");
 export const IconBroom = createIcon("IconBroom", Broom, "duotone");
 export const IconBuilding = createIcon("IconBuilding", Buildings, "duotone");
 export const IconBarChart = createIcon("IconBarChart", ChartBar, "duotone");

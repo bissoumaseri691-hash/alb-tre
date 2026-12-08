@@ -36,6 +36,13 @@
       "when": 1796605730886,
       "tag": "0004_agenda",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796741616141,
+      "tag": "0005_commissions",
+      "breakpoints": true
     }
   ]
 }

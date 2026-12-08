@@ -8,6 +8,7 @@ import {
   IconBroom,
   IconBuilding,
   IconCalendar,
+  IconCoins,
   IconColumns,
   IconCpu,
   IconInbox,
@@ -15,6 +16,7 @@ import {
   IconMoreHorizontal,
   IconSearch,
   IconSliders,
+  IconSun,
   IconUsers,
 } from "@/components/ui/icons";
 import { activeHref, navigationFor, pendingBadgeText, splitBottomBar, type NavIcon, type NavItem } from "./navigation";
@@ -31,6 +33,8 @@ const ICONS: Record<NavIcon, typeof IconInbox> = {
   megaphone: IconMegaphone,
   broom: IconBroom,
   building: IconBuilding,
+  sun: IconSun,
+  coins: IconCoins,
 };
 
 type NavProps = { permissions: Permission[]; pendingApprovals: number };

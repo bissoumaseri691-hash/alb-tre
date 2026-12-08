@@ -190,11 +190,15 @@ export const NotificationsSettingsSchema = z.object({
   /** Langue des modèles WhatsApp, telle que déclarée chez Meta (« fr »). */
   whatsappLangue: z.string().trim().regex(/^[a-z]{2,3}(_[A-Z]{2})?$/, "Code de langue attendu (fr, fr_FR…)").default("fr"),
   /**
-   * Personne à qui chaque nouvelle demande est assignée d'office (ex. l'assistante qui rappelle
-   * les clients) : elle reçoit l'alerte de rappel en plus des propriétaires. `null` : personne.
-   * Décision du dirigeant du 8 décembre 2026.
+   * Personnes à qui les nouvelles demandes sont assignées d'office (ex. les assistantes qui
+   * rappellent les clients) : celle qui reçoit la demande reçoit aussi l'alerte de rappel, en plus
+   * des propriétaires. À plusieurs, chacune son tour. Liste vide : personne.
+   * Décisions du dirigeant du 8 décembre 2026 (une personne, puis « chacune son tour »). La
+   * première version enregistrait un seul identifiant (ou `null`) : il est lu comme une liste.
    */
-  assignerNouvellesDemandesA: z.guid().nullable().default(null),
+  assignerNouvellesDemandesA: z
+    .preprocess((v) => (v == null ? [] : typeof v === "string" ? [v] : v), z.array(z.guid()).max(20))
+    .default([]),
 });
 
 const civilDateField = z
@@ -287,6 +291,21 @@ export const NumerotationSettingsSchema = z.object({
   dernier: z.number().int().min(0).max(999_999),
 });
 
+/**
+ * Rémunération des assistantes (décision du dirigeant, 8 décembre 2026) : un pourcentage du prix
+ * hors taxes de la prestation, plus élevé pour un gros chantier, acquis quand la PREMIÈRE
+ * prestation de la demande est effectuée (un client en entretien régulier ne compte qu'une fois).
+ * Le calcul est dans `lib/commissions`. Désactivée : aucune somme n'est enregistrée ni affichée.
+ */
+export const RemunerationSettingsSchema = z.object({
+  active: z.boolean().default(false),
+  /** Taux courant, en points de base (1000 = 10 %). */
+  tauxBp: z.number().int().min(0).max(5000).default(1000),
+  /** Prix hors taxes à partir duquel le taux « gros chantier » s'applique, en centimes. */
+  seuilGrosChantierCents: z.number().int().min(0).max(100_000_00).default(200_00),
+  tauxGrosChantierBp: z.number().int().min(0).max(5000).default(1300),
+});
+
 /** Interventions (phase 3) : check-list proposée à chaque nouvelle intervention. */
 export const InterventionsSettingsSchema = z.object({
   checklist: z.array(z.string().trim().min(1).max(120)).max(20),
@@ -355,6 +374,7 @@ export const SETTINGS_SCHEMAS = {
   contrat: ContratSettingsSchema,
   numerotation: NumerotationSettingsSchema,
   interventions: InterventionsSettingsSchema,
+  remuneration: RemunerationSettingsSchema,
   publicite: PubliciteSettingsSchema,
   veille: VeilleSettingsSchema,
 } as const;
@@ -457,7 +477,7 @@ export const SETTINGS_DEFAULTS: { [K in SettingKey]: SettingValue<K> } = {
     whatsappModeleAlerte: "alerte_nouvelle_demande",
     whatsappModeleRelance: "relance_rappel",
     whatsappLangue: "fr",
-    assignerNouvellesDemandesA: null,
+    assignerNouvellesDemandesA: [],
   },
   // Neutre : sans secteur, le site présente la ville et le département du dépôt.
   site: {
@@ -492,6 +512,7 @@ export const SETTINGS_DEFAULTS: { [K in SettingKey]: SettingValue<K> } = {
   },
   numerotation: { prefixe: "D", annee: null, dernier: 0 },
   // Point de départ pour le lavage de vitres ; à adapter par le dirigeant.
+  remuneration: { active: false, tauxBp: 1000, seuilGrosChantierCents: 200_00, tauxGrosChantierBp: 1300 },
   interventions: {
     checklist: [
       "Protéger les sols et le mobilier",

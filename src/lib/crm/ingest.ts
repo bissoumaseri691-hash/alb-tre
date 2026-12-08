@@ -1,7 +1,7 @@
-import { and, desc, eq, gte, notInArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, notInArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { LeadOriginSchema } from "./origin";
-import { contacts, leads, users, type Contact, type Lead, type NewLead } from "@/db/schema";
+import { contacts, leads, settings, users, type Contact, type Lead, type NewLead } from "@/db/schema";
 import type { Db, DbOrTx } from "@/db/types";
 import {
   LEAD_SOURCES,
@@ -122,19 +122,26 @@ async function findOpenDuplicate(db: DbOrTx, contactId: string, reference: Date)
 }
 
 /**
- * Personne à qui les nouvelles demandes sont assignées d'office (réglage
- * `notifications.assignerNouvellesDemandesA`), si elle existe encore et reste active. Sinon `null` :
- * la demande arrive sans assignation, comme avant.
+ * Personne à qui cette nouvelle demande est assignée d'office (réglage
+ * `notifications.assignerNouvellesDemandesA`). À plusieurs, chacune son tour : la demande va à
+ * celle dont la dernière demande est la plus ancienne (d'abord à qui n'en a encore aucune). Les
+ * personnes supprimées ou désactivées sont ignorées ; s'il ne reste personne, `null` : la demande
+ * arrive sans assignation.
  */
-async function defaultAssignee(db: DbOrTx): Promise<string | null> {
-  const { assignerNouvellesDemandesA: id } = await getSetting(db, "notifications");
-  if (!id) return null;
-  const [person] = await db
+async function defaultAssignee(tx: DbOrTx): Promise<string | null> {
+  // Verrou sur le réglage : deux demandes arrivées au même instant ne vont pas à la même personne.
+  await tx.select({ key: settings.key }).from(settings).where(eq(settings.key, "notifications")).for("update");
+  const { assignerNouvellesDemandesA: ids } = await getSetting(tx, "notifications");
+  if (ids.length === 0) return null;
+  const [next] = await tx
     .select({ id: users.id })
     .from(users)
-    .where(and(eq(users.id, id), eq(users.active, true)))
+    .leftJoin(leads, eq(leads.assignedTo, users.id))
+    .where(and(inArray(users.id, ids), eq(users.active, true)))
+    .groupBy(users.id)
+    .orderBy(sql`max(${leads.createdAt}) asc nulls first`, asc(users.createdAt), asc(users.id))
     .limit(1);
-  return person?.id ?? null;
+  return next?.id ?? null;
 }
 
 /** Interne : le webhook a été rejoué pendant l'enregistrement ; annule la transaction. */

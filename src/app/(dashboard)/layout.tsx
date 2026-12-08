@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
+import { homePathFor } from "@/components/dashboard/navigation";
 import { BottomNav, SideNav } from "@/components/dashboard/shell-nav";
 import { Logo } from "@/components/site/logo";
 import { brandStyle, companyDisplayName } from "@/lib/dashboard/brand";
@@ -16,6 +17,7 @@ export default async function DashboardLayout({ children }: { children: ReactNod
   const ctx = await getDashboardContext();
   const company = companyDisplayName(ctx.company.nom);
   const userName = ctx.user.fullName?.trim() || ctx.user.email;
+  const home = homePathFor(ctx.permissions);
   const nav = { permissions: ctx.permissions, pendingApprovals: ctx.pendingApprovals };
 
   const accountMenu = (
@@ -43,7 +45,7 @@ export default async function DashboardLayout({ children }: { children: ReactNod
       </a>
 
       <aside className="shell-sidebar">
-        <Link href="/pipeline" className="shell-brand px-2 no-underline" aria-label={`${company} : pipeline`}>
+        <Link href={home} className="shell-brand px-2 no-underline" aria-label={`${company} : accueil`}>
           <Logo name={company} size="compact" />
         </Link>
         <SideNav {...nav} />
@@ -63,7 +65,7 @@ export default async function DashboardLayout({ children }: { children: ReactNod
 
       <div className="shell-column">
         <header className="shell-topbar">
-          <Link href="/pipeline" className="shell-brand no-underline" aria-label={`${company} : pipeline`}>
+          <Link href={home} className="shell-brand no-underline" aria-label={`${company} : accueil`}>
             <Logo name={company} size="compact" />
           </Link>
           {accountMenu}

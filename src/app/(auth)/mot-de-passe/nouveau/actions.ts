@@ -2,7 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { updatePassword } from "@/lib/auth/flows";
-import { NEW_PASSWORD_PATH } from "@/lib/auth/paths";
+import { DEFAULT_AFTER_LOGIN, HOME_PATH, NEW_PASSWORD_PATH } from "@/lib/auth/paths";
 import { getAuthContext, requireUser } from "@/lib/auth/session";
 
 export type NewPasswordState = { error: string | null };
@@ -19,5 +19,5 @@ export async function newPasswordAction(_prev: NewPasswordState, formData: FormD
     { password: formData.get("password"), confirmation: formData.get("confirmation") },
   );
   if (!result.ok) return { error: result.error };
-  redirect(result.redirectTo);
+  redirect(result.redirectTo === DEFAULT_AFTER_LOGIN ? HOME_PATH : result.redirectTo);
 }

@@ -423,6 +423,49 @@ export const appointments = pgTable(
 ).enableRLS();
 
 // ---------------------------------------------------------------------------
+// commissions — rémunération des assistantes (demande du dirigeant, 8 décembre 2026)
+// ---------------------------------------------------------------------------
+
+/**
+ * Une ligne par somme ACQUISE : la première prestation effectuée d'une demande rapporte à la
+ * personne qui suivait cette demande un pourcentage du prix (réglage `remuneration`). Le taux et
+ * le montant sont figés à ce moment-là : changer le réglage ne réécrit pas le passé.
+ * La ligne survit à l'effacement des données du client (`lead_id` et `job_id` passent à null) :
+ * elle ne garde que la prestation et la commune, jamais un nom ni une adresse.
+ */
+export const commissions = pgTable(
+  "commissions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    /** Personne à payer. */
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "restrict" }),
+    leadId: uuid("lead_id").references(() => leads.id, { onDelete: "set null" }),
+    jobId: uuid("job_id").references(() => jobs.id, { onDelete: "set null" }),
+    /** Prestation et commune au moment de la prestation (repères d'affichage). */
+    service: text("service"),
+    city: text("city"),
+    /** Prix hors taxes de la prestation (devis), en centimes. */
+    baseCents: integer("base_cents").notNull(),
+    /** Taux appliqué, en points de base (1000 = 10 %). */
+    rateBp: integer("rate_bp").notNull(),
+    amountCents: integer("amount_cents").notNull(),
+    /** Date de la prestation effectuée. */
+    earnedAt: timestamp("earned_at", { withTimezone: true }).notNull(),
+    /** Renseigné quand le dirigeant note la somme comme payée. */
+    paidAt: timestamp("paid_at", { withTimezone: true }),
+    paidBy: uuid("paid_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    // Une seule somme par demande : le premier passage seulement.
+    uniqueIndex("commissions_lead_uq").on(t.leadId),
+    index("commissions_user_idx").on(t.userId, t.earnedAt),
+  ],
+).enableRLS();
+
+// ---------------------------------------------------------------------------
 // approvals — file de validation humaine
 // ---------------------------------------------------------------------------
 
@@ -643,3 +686,4 @@ export type CapiEvent = typeof capiEvents.$inferSelect;
 export type OptOut = typeof optOuts.$inferSelect;
 export type AgentRun = typeof agentRuns.$inferSelect;
 export type Setting = typeof settings.$inferSelect;
+export type Commission = typeof commissions.$inferSelect;

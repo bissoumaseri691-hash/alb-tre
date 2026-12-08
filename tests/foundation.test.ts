@@ -21,7 +21,7 @@ afterAll(async () => {
 });
 
 describe("Phase 0 — migrations et sécurité de la base", () => {
-  it("les migrations se rejouent sur une base vide et créent les 17 tables", async () => {
+  it("les migrations se rejouent sur une base vide et créent les 18 tables", async () => {
     const res = await t.db.execute<{ table_name: string }>(
       sql`select table_name from information_schema.tables where table_schema = 'public' and table_type = 'BASE TABLE' order by table_name`,
     );
@@ -32,6 +32,7 @@ describe("Phase 0 — migrations et sécurité de la base", () => {
       "appointments",
       "approvals",
       "capi_events",
+      "commissions",
       "contacts",
       "jobs",
       "lead_events",
@@ -53,7 +54,7 @@ describe("Phase 0 — migrations et sécurité de la base", () => {
           where n.nspname = 'public' and c.relkind = 'r'`,
     );
     const rows = (res as unknown as { rows: { relname: string; relrowsecurity: boolean }[] }).rows;
-    expect(rows.length).toBe(17);
+    expect(rows.length).toBe(18);
     for (const row of rows) expect(row.relrowsecurity, row.relname).toBe(true);
   });
 

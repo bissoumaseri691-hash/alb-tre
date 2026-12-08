@@ -25,7 +25,7 @@ describe("classement des chemins", () => {
     for (const p of ["/", "/lavage-de-vitres/melun", "/prestations/coproprietes", "/tarifs", "/demande", "/demande/merci", "/mentions-legales", "/sitemap.xml", "/llms.txt"]) {
       expect(classifyPath(p), p).toBe("site");
     }
-    for (const p of ["/pipeline", "/leads/123", "/reglages", "/veille", "/devis/abc", "/connexion", "/deconnexion", "/mfa/verifier", "/mot-de-passe-oublie", "/mot-de-passe/nouveau", "/auth/callback", "/inconnu", "/demande/../pipeline"]) {
+    for (const p of ["/pipeline", "/accueil", "/ma-journee", "/leads/123", "/reglages", "/veille", "/devis/abc", "/connexion", "/deconnexion", "/mfa/verifier", "/mot-de-passe-oublie", "/mot-de-passe/nouveau", "/auth/callback", "/inconnu", "/demande/../pipeline"]) {
       expect(classifyPath(p), p).toBe("crm");
     }
     for (const p of ["/api/inngest", "/api/webhooks/meta", "/api/autre", "/_next/data/x.json", "/completer", "/desinscription", "/confidentialite", "/icons/icon-192.png", "/manifest.webmanifest"]) {
@@ -36,7 +36,7 @@ describe("classement des chemins", () => {
 
 describe("adresse du CRM", () => {
   it("l'accueil ouvre le tableau de bord ; les pages du site renvoient vers le site", () => {
-    expect(onCrm("/")).toEqual({ action: "redirect", location: `${CRM}/pipeline`, status: 307 });
+    expect(onCrm("/")).toEqual({ action: "redirect", location: `${CRM}/accueil`, status: 307 });
     expect(onCrm("/lavage-de-vitres/melun", "?utm_source=x")).toEqual({ action: "redirect", location: `${SITE}/lavage-de-vitres/melun?utm_source=x`, status: 308 });
   });
 
@@ -46,7 +46,7 @@ describe("adresse du CRM", () => {
     expect(onCrm("/desinscription")).toEqual({ action: "continue", noindex: true });
     expect(onCrm("/robots.txt")).toEqual({ action: "robots_closed" });
     // Adresse écrite en majuscules par le navigateur ou le relais : même adresse.
-    expect(routeByHost(cfg, { host: "AlBaTrE-CRM.vercel.app", pathname: "/", search: "" })).toMatchObject({ action: "redirect", location: `${CRM}/pipeline` });
+    expect(routeByHost(cfg, { host: "AlBaTrE-CRM.vercel.app", pathname: "/", search: "" })).toMatchObject({ action: "redirect", location: `${CRM}/accueil` });
   });
 });
 

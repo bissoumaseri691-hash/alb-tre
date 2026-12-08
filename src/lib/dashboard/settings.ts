@@ -5,7 +5,7 @@
  * le droit, valide le formulaire avec Zod puis écrit. Testé sur PGlite.
  */
 import "server-only";
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { templates, users, type ServiceArea, type Template } from "@/db/schema";
 import type { Db, DbOrTx } from "@/db/types";
@@ -560,29 +560,25 @@ export const NotificationsFormSchema = z.object({
   whatsappModeleAlerte: templateName("Modèle d'alerte"),
   whatsappModeleRelance: templateName("Modèle de relance"),
   whatsappLangue: text(10).refine((v) => /^[a-z]{2,3}(_[A-Z]{2})?$/.test(v), "Code de langue attendu (fr, fr_FR…)."),
-  /** Liste déroulante : identifiant d'une personne, ou vide pour « personne ». */
-  assignerNouvellesDemandesA: z
-    .string()
-    .trim()
-    .optional()
-    .transform((v) => (v ? v : null))
-    .refine((v) => v === null || z.guid().safeParse(v).success, "Personne inconnue."),
 });
+
+/** Cases cochées « Assigner les nouvelles demandes à » : une ou plusieurs personnes, ou aucune. */
+const AssigneesSchema = z.array(z.guid("Personne inconnue.")).max(20, "Trop de personnes choisies.");
 
 export async function saveNotificationsSettings(db: Db, actor: Actor, form: FormData): Promise<ActionResult> {
   if (!can(actor, "settings:edit")) return actionError(FORBIDDEN);
   const parsed = NotificationsFormSchema.safeParse(formObject(form));
   if (!parsed.success) return actionErrorFromZod(parsed.error);
-  const assignee = parsed.data.assignerNouvellesDemandesA;
-  if (assignee) {
-    const [person] = await db
+  const chosen = AssigneesSchema.safeParse([...new Set(form.getAll("assignerNouvellesDemandesA").filter((v): v is string => typeof v === "string" && v.trim() !== ""))]);
+  if (!chosen.success) return actionErrorFromZod(chosen.error);
+  if (chosen.data.length > 0) {
+    const people = await db
       .select({ id: users.id })
       .from(users)
-      .where(and(eq(users.id, assignee), eq(users.active, true)))
-      .limit(1);
-    if (!person) return actionError("Cette personne n'existe pas ou n'est plus active.");
+      .where(and(inArray(users.id, chosen.data), eq(users.active, true)));
+    if (people.length !== chosen.data.length) return actionError("Une personne choisie n'existe pas ou n'est plus active.");
   }
-  await updateSetting(db, "notifications", actor.id, (current) => ({ ...current, ...parsed.data }));
+  await updateSetting(db, "notifications", actor.id, (current) => ({ ...current, ...parsed.data, assignerNouvellesDemandesA: chosen.data }));
   return actionOk("Notifications enregistrées.");
 }
 

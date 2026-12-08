@@ -46,12 +46,13 @@ import {
   saveHorairesAction,
   saveNotificationsAction,
   saveTemplateAction,
+  saveRemunerationAction,
   saveUserAction,
   saveZoneAction,
 } from "./actions";
 
 import { WINDOW_SERVICES } from "@/lib/domain";
-import { loadPricingConfig, loadTravelFees, loadWindowGrid } from "@/lib/pricing";
+import { centsToInputText, loadPricingConfig, loadTravelFees, loadWindowGrid } from "@/lib/pricing";
 import { GridTab } from "./grid-tab";
 import { SiteTab } from "./site-tab";
 import { AdsTab } from "./ads-tab";
@@ -114,7 +115,7 @@ export default async function ReglagesPage({ searchParams }: Props) {
   } else if (tab === "ia") {
     content = <AiTab ia={await loadSettingsValue(db, "ia")} />;
   } else if (tab === "utilisateurs") {
-    content = <UsersTab items={await loadUsers(db)} currentUserId={user.id} />;
+    content = <UsersTab items={await loadUsers(db)} currentUserId={user.id} remuneration={await loadSettingsValue(db, "remuneration")} />;
   } else if (tab === "grille") {
     const [collecte, devis, welcome, contract, numbering, travelFees, config, ...stored] = await Promise.all([
       loadSettingsValue(db, "collecte"),
@@ -714,18 +715,24 @@ function NotificationsTab({
             checked={notifications.alerteRappelActive}
             hint="Prénom, prestation, commune et lien vers la fiche (bouton « Appeler »). Jamais le téléphone ni l'adresse. WhatsApp d'abord, Telegram en secours. Part aussi en mode simulation : la demande, elle, est réelle."
           />
-          <div className="mt-4">
-            <SelectField
-              name="assignerNouvellesDemandesA"
-              label="Assigner chaque nouvelle demande à"
-              value={notifications.assignerNouvellesDemandesA ?? ""}
-              options={[
-                { value: "", label: "Personne (je les assigne moi-même)" },
-                ...team.map((u) => ({ value: u.id, label: `${u.fullName?.trim() || u.email}${whatsappRecipient(u.phone) ? "" : " (sans numéro WhatsApp)"}` })),
-              ]}
-              hint="Cette personne voit la demande dès son arrivée et reçoit l'alerte en plus de vous, sur le numéro de son compte (onglet Utilisateurs). Une demande saisie à la main garde la personne choisie à la saisie."
-            />
-          </div>
+          <fieldset className="mt-4">
+            <legend className="label">Assigner les nouvelles demandes à</legend>
+            <p className="field-hint mt-0 mb-2">
+              La personne cochée voit la demande dès son arrivée et reçoit l&apos;alerte en plus de vous, sur le numéro de son compte (onglet Utilisateurs). Plusieurs personnes cochées : chacune son tour,
+              une demande pour l&apos;une, la suivante pour l&apos;autre. Personne de coché : vous les assignez vous-même. Une demande saisie à la main garde la personne choisie à la saisie.
+            </p>
+            <div className="flex flex-col gap-2">
+              {team.map((u) => (
+                <label key={u.id} className="flex items-center gap-3 text-sm">
+                  <input type="checkbox" name="assignerNouvellesDemandesA" value={u.id} className="checkbox" defaultChecked={notifications.assignerNouvellesDemandesA.includes(u.id)} />
+                  <span>
+                    {u.fullName?.trim() || u.email}
+                    {whatsappRecipient(u.phone) ? "" : " (sans numéro WhatsApp)"}
+                  </span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
           <div className="mt-4 grid gap-4 sm:grid-cols-2">
             <TextField
               name="relancesRappelMinutes"
@@ -842,15 +849,52 @@ function AiTab({ ia }: { ia: SettingValue<"ia"> }) {
 // Utilisateurs
 // ---------------------------------------------------------------------------
 
-function UsersTab({ items, currentUserId }: { items: UserView[]; currentUserId: string }) {
+/** 1000 → « 10 », 1250 → « 12,5 » (valeur d'un champ de pourcentage). */
+function percentInput(bp: number): string {
+  return String(bp / 100).replace(".", ",");
+}
+
+function UsersTab({ items, currentUserId, remuneration }: { items: UserView[]; currentUserId: string; remuneration: SettingValue<"remuneration"> }) {
   return (
     <div className="flex flex-col gap-4">
       <Alert tone="info" title="Créer un compte">
         Les comptes se créent sur le serveur, avec la commande{" "}
-        <code className="font-mono text-xs whitespace-nowrap">pnpm user:create-owner -- --email … --name &quot;Prénom Nom&quot;</code> (ajouter{" "}
+        <code className="font-mono text-xs break-words">pnpm user:create-owner -- --email … --name &quot;Prénom Nom&quot;</code> (ajouter{" "}
         <code className="font-mono text-xs whitespace-nowrap">--role employe</code> pour un employé). Elle sert aussi à changer un rôle,
         réinitialiser un mot de passe ou le double facteur.
       </Alert>
+      <Card
+        title="Rémunération des assistantes"
+        description="Un pourcentage du prix hors taxes de la prestation, pour l'assistante qui suit la demande. La somme est acquise une seule fois par demande, quand la première prestation est effectuée."
+        actions={
+          <Link href="/gains" className="text-sm">
+            Voir les sommes
+          </Link>
+        }
+      >
+        <ActionForm action={saveRemunerationAction} submitLabel="Enregistrer">
+          <CheckboxField
+            name="active"
+            label="Rémunérer les assistantes au pourcentage"
+            checked={remuneration.active}
+            idSuffix="remuneration"
+            hint="Décoché : aucune nouvelle somme n'est comptée et l'écran « Mes gains » reste vide. Les sommes déjà acquises ne bougent pas."
+          />
+          <div className="mt-4 grid gap-4 sm:grid-cols-3">
+            <TextField name="taux" label="Taux courant (%)" value={percentInput(remuneration.tauxBp)} inputMode="decimal" idSuffix="remuneration" />
+            <TextField
+              name="seuil"
+              label="Gros chantier à partir de (€)"
+              value={centsToInputText(remuneration.seuilGrosChantierCents)}
+              inputMode="decimal"
+              idSuffix="remuneration"
+              hint="Prix hors taxes de la prestation."
+            />
+            <TextField name="tauxGrosChantier" label="Taux gros chantier (%)" value={percentInput(remuneration.tauxGrosChantierBp)} inputMode="decimal" idSuffix="remuneration" />
+          </div>
+          <p className="field-hint">Changer un taux ne modifie pas les sommes déjà acquises : il vaut pour les prochaines prestations effectuées.</p>
+        </ActionForm>
+      </Card>
       {items.length === 0 ? (
         <EmptyState icon={<IconUser />} title="Aucun compte" description="Créez le compte du propriétaire avec la commande ci-dessus." />
       ) : null}

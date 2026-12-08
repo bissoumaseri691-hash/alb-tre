@@ -14,6 +14,7 @@ import { contacts, jobs, leads, quotes, users, type Job } from "@/db/schema";
 import type { Db, DbOrTx } from "@/db/types";
 import { can } from "@/lib/auth/roles";
 import type { CurrentUser } from "@/lib/auth/types";
+import { recordCommissionForJob } from "@/lib/commissions";
 import { recordLeadEvent } from "@/lib/crm";
 import { isUuid } from "@/lib/crm/utils";
 import { getSetting } from "@/lib/settings";
@@ -179,6 +180,8 @@ export async function completeJob(db: Db, p: { jobId: string; userId: string; no
       actorType: "humain",
       actorId: p.userId,
     });
+    // Rémunération de l'assistante qui suit la demande (première prestation seulement).
+    await recordCommissionForJob(tx, job, now);
   });
 }
 

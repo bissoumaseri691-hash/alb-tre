@@ -13,7 +13,7 @@
  * Sans CRM_URL (développement, tests, démonstration), rien ne change. Pas d'import
  * `server-only` : utilisé par le proxy.
  */
-import { DEFAULT_AFTER_LOGIN, FORGOT_PASSWORD_PATH, LOGIN_PATH, LOGOUT_PATH, isPublicPath } from "./paths";
+import { FORGOT_PASSWORD_PATH, HOME_PATH, LOGIN_PATH, LOGOUT_PATH, isPublicPath } from "./paths";
 
 export type HostConfig = { crmHost: string; crmOrigin: string; siteOrigin: string };
 
@@ -77,7 +77,7 @@ export function routeByHost(cfg: HostConfig | null, req: { host: string | null; 
   const onCrm = (req.host ?? "").trim().toLowerCase() === cfg.crmHost;
   if (onCrm) {
     if (resolve(req.pathname) === "/robots.txt") return { action: "robots_closed" };
-    if (resolve(req.pathname) === "/") return { action: "redirect", location: `${cfg.crmOrigin}${DEFAULT_AFTER_LOGIN}`, status: 307 };
+    if (resolve(req.pathname) === "/") return { action: "redirect", location: `${cfg.crmOrigin}${HOME_PATH}`, status: 307 };
     if (classifyPath(req.pathname) === "site") return { action: "redirect", location: `${cfg.siteOrigin}${req.pathname}${req.search}`, status: 308 };
     return { action: "continue", noindex: true };
   }

@@ -14,7 +14,7 @@ import {
   saveTemplate,
   saveZoneSettings,
 } from "@/lib/dashboard/settings";
-import { saveContractSettings, saveDevisSettings, saveNumberingSettings, saveTravelFees, saveWelcomeOfferSettings, saveWindowGridSettings } from "@/lib/dashboard/pricing-settings";
+import { saveContractSettings, saveDevisSettings, saveNumberingSettings, saveRemunerationSettings, saveTravelFees, saveWelcomeOfferSettings, saveWindowGridSettings } from "@/lib/dashboard/pricing-settings";
 import { saveChecklistSettings, saveOfferedServices, saveSitePricesSettings, saveSitePromisesSettings, saveSiteSettings } from "@/lib/dashboard/site-settings";
 import { saveAdsSettings } from "@/lib/dashboard/ads-settings";
 import { saveVeilleSettings } from "@/lib/dashboard/veille-settings";
@@ -243,6 +243,18 @@ export async function saveAdsAction(_prev: ActionState, form: FormData): Promise
   return runAction("reglages.publicite", async () => {
     const result = await saveAdsSettings(getDb(), user, form);
     if (result.ok) revalidatePath("/reglages");
+    return result;
+  });
+}
+
+export async function saveRemunerationAction(_prev: ActionState, form: FormData): Promise<ActionResult> {
+  const user = await requirePermission("settings:edit");
+  return runAction("reglages.remuneration", async () => {
+    const result = await saveRemunerationSettings(getDb(), user, form);
+    if (result.ok) {
+      revalidatePath("/reglages");
+      revalidatePath("/gains");
+    }
     return result;
   });
 }

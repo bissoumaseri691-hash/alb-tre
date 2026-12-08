@@ -34,6 +34,7 @@ export const LEAD_EVENT_LABELS: Record<string, string> = {
   complement_relance: "Relance du complément",
   complement_recu: "Complément reçu",
   saisie_manuelle: "Demande saisie à la main",
+  remuneration_acquise: "Rémunération de l'assistante acquise",
   // Agent 1 (src/agents/collecte/journal.ts)
   intervention_humaine_requise: "À traiter par une personne",
   demande_en_double: "Nouvelle demande du même client",

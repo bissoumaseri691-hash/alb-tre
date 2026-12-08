@@ -33,7 +33,7 @@ import {
 import { getActiveServiceArea } from "@/lib/geo";
 import { parseEurosToCents, parsePercentToBp, saveWindowGrid, TravelFeesSchema, type TravelFees, type WindowGrid } from "@/lib/pricing";
 import { formatQuoteNumber, yearIn } from "@/lib/quotes/numbering";
-import { ContratSettingsSchema, getSetting, OffreBienvenueSettingsSchema, updateSetting } from "@/lib/settings";
+import { ContratSettingsSchema, getSetting, OffreBienvenueSettingsSchema, RemunerationSettingsSchema, updateSetting } from "@/lib/settings";
 import { can } from "@/lib/auth";
 import { actionError, actionErrorFromZod, actionOk, type ActionResult } from "./context";
 import { FORBIDDEN, formObject, type Actor } from "./settings";
@@ -399,4 +399,51 @@ export async function saveTravelFees(db: DbOrTx, actor: Actor, form: FormData): 
   const area = await getActiveServiceArea(db);
   await db.update(serviceAreas).set({ travelFees: parsed.fees, updatedAt: new Date() }).where(eq(serviceAreas.id, area.id));
   return actionOk("Frais de déplacement enregistrés.");
+}
+
+// ---------------------------------------------------------------------------
+// Rémunération des assistantes
+// ---------------------------------------------------------------------------
+
+const commissionRate = (label: string) =>
+  percentField(label).refine((bp) => bp <= 5000, `${label} : 50 % au plus.`);
+
+export const RemunerationFormSchema = z.object({
+  active: z
+    .string()
+    .optional()
+    .transform((v) => v === "on"),
+  taux: commissionRate("Taux courant"),
+  seuil: z
+    .string({ error: "Seuil : indiquez un montant." })
+    .trim()
+    .transform((v, ctx) => {
+      const cents = parseEurosToCents(v);
+      if (cents === null || cents < 0) {
+        ctx.addIssue({ code: "custom", message: "Seuil : montant en euros attendu (ex. 200)." });
+        return z.NEVER;
+      }
+      return cents;
+    }),
+  tauxGrosChantier: commissionRate("Taux gros chantier"),
+});
+
+/** Taux de rémunération des assistantes. Les sommes déjà acquises ne sont jamais recalculées. */
+export async function saveRemunerationSettings(db: Db, actor: Actor, form: FormData): Promise<ActionResult> {
+  if (!can(actor, "settings:edit")) return actionError(FORBIDDEN);
+  const parsed = RemunerationFormSchema.safeParse(formObject(form));
+  if (!parsed.success) return actionErrorFromZod(parsed.error);
+  const checked = RemunerationSettingsSchema.safeParse({
+    active: parsed.data.active,
+    tauxBp: parsed.data.taux,
+    seuilGrosChantierCents: parsed.data.seuil,
+    tauxGrosChantierBp: parsed.data.tauxGrosChantier,
+  });
+  if (!checked.success) return actionErrorFromZod(checked.error);
+  await updateSetting(db, "remuneration", actor.id, () => checked.data);
+  return actionOk(
+    checked.data.active
+      ? "Rémunération enregistrée et active : elle s'applique aux prochaines prestations effectuées."
+      : "Rémunération enregistrée (désactivée : aucune nouvelle somme ne sera comptée).",
+  );
 }

@@ -37,7 +37,7 @@ Next.js 16 (App Router, `src/`, `proxy.ts` remplace `middleware.ts`, Cache Compo
 src/
   app/                    routes Next.js (public, auth, tableau de bord, API)
   proxy.ts                session Supabase + garde d'accès (optimiste ; l'autorisation réelle est côté serveur)
-  db/                     schema.ts (17 tables), relations.ts, index.ts (getDb), testing.ts (PGlite), types.ts (Db)
+  db/                     schema.ts (18 tables), relations.ts, index.ts (getDb), testing.ts (PGlite), types.ts (Db)
   inngest/                client.ts (événements typés), functions.ts (liste servie par /api/inngest)
   agents/collecte/        agent 1 : extraction, décision, pipeline, fonctions Inngest
   lib/

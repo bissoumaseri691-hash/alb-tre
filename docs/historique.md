@@ -537,3 +537,7 @@ Documentation : `README.md` (installation), `docs/architecture.md`, `docs/confor
 - **5 – 6 déc.** — Phases 1 à 6 codées, mise en ligne Vercel, branchement Meta et WhatsApp, grille tarifaire, devis PDF.
 - **7 déc., 01 h 30 – 02 h 30** — Audit de référencement, page Tarifs, agenda de l'équipe (migration `0004`).
 - **7 déc., 04 h – 05 h** — Offre de bienvenue, formulaire Meta v2, renvoi des étapes à Meta, simulation générale coupée.
+
+## Lignes du journal sorties d'ETAT.md le 8 décembre 2026 (15 h 40)
+
+- **7 déc., 06 h 20** — Vidéos sur l'accueil ; email en attente du domaine.

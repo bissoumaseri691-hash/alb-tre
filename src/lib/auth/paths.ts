@@ -14,6 +14,11 @@ export const AUTH_CALLBACK_PATH = "/auth/callback";
 
 /** Destination par défaut après connexion (tableau de bord). */
 export const DEFAULT_AFTER_LOGIN = "/pipeline";
+/**
+ * Porte d'entrée du tableau de bord : renvoie chacun vers SON accueil selon ses droits (le
+ * pipeline pour le propriétaire, « Ma journée » pour une assistante). Voir `homePathFor()`.
+ */
+export const HOME_PATH = "/accueil";
 /** Où l'on renvoie un employé qui tente d'ouvrir une page réservée au propriétaire. */
 export const OWNER_ONLY_FALLBACK = "/pipeline";
 
