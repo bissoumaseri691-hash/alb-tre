@@ -541,3 +541,4 @@ Documentation : `README.md` (installation), `docs/architecture.md`, `docs/confor
 ## Lignes du journal sorties d'ETAT.md le 8 décembre 2026 (15 h 40)
 
 - **7 déc., 06 h 20** — Vidéos sur l'accueil ; email en attente du domaine.
+- **7 déc., 07 h 45** — Contrat d'entretien PDF (`a3aeca6`), site sur téléphone sans débordement, nouveau bandeau cookies (`365f6e4`).

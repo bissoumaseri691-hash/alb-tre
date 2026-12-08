@@ -26,7 +26,7 @@ Documentation officielle vérifiée le 5 décembre 2026 : [envoi de messages](ht
 >
 > - `nouvelle_demande_recue` : « Nouvelle demande de devis reçue : {{1}}, {{2}} à {{3}}. Ouvrez la fiche pour rappeler le client. »
 > - `demande_en_attente_rappel` : « Demande de devis toujours en attente d’appel : {{1}}, {{2}} à {{3}}, reçue il y a {{4}} minutes. Ouvrez la fiche pour rappeler le client. »
-> - bouton des deux : « Ouvrir la fiche », URL `https://albatre-crm.vercel.app/leads/{{1}}`.
+> - bouton des deux : « Ouvrir la fiche », URL `https://albatre-crm.vercel.app/leads/{{1}}` (ancienne adresse du CRM : elle renvoie vers `https://crm.albatre-nettoyage.fr` en gardant la fiche, ne jamais la retirer du projet Vercel tant que les modèles pointent dessus).
 >
 > Le jour d'un vrai numéro (compte WhatsApp différent), recréer ces deux modèles sur le nouveau compte : les modèles ne passent pas d'un compte à l'autre.
 

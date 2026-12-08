@@ -43,7 +43,7 @@ Règles :
 | --- | --- | --- | --- |
 | `APP_ENV` / `NEXT_PUBLIC_APP_ENV` | `staging` | `production` | |
 | `APP_URL` | URL du staging | URL de production | Adresse du site public : liens des messages et notifications |
-| `CRM_URL` | (vide) | Adresse séparée du CRM, ex. `https://albatre-crm.vercel.app` | Facultatif. Le CRM y est servi seul (accueil = tableau de bord, jamais indexé) et la connexion quitte le site public. Ajouter d'abord l'adresse au projet Vercel (Settings > Domains). Voir `src/lib/auth/hosts.ts` |
+| `CRM_URL` | (vide) | Adresse séparée du CRM : `https://crm.albatre-nettoyage.fr` depuis le 8 décembre 2026 (avant : `https://albatre-crm.vercel.app`, gardée sur le projet, elle renvoie vers la nouvelle) | Facultatif. Le CRM y est servi seul (accueil = tableau de bord, jamais indexé) et la connexion quitte le site public. Ajouter d'abord l'adresse au projet Vercel (Settings > Domains). Voir `src/lib/auth/hosts.ts` |
 | `DATABASE_URL` | pooler transaction du projet staging | pooler transaction du projet production | Port 6543 |
 | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY` | projet staging | projet production | |
 | `SUPABASE_PHOTOS_BUCKET` | `photos` | `photos` | Bucket privé dans chaque projet |
