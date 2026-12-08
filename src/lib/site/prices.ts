@@ -154,7 +154,7 @@ const EXAMPLES: readonly ExampleSpec[] = [
     service: "vitres",
     clientType: "particulier",
     title: "Maison",
-    detail: "8 fenêtres, 2 portes-fenêtres et 1 baie vitrée",
+    detail: "8 fenêtres, 2 portes-fenêtres et 1 baie vitrée, avec un étage",
     details: { lieu: "maison", quantites: { fenetres: 8, portesFenetres: 2, baies: 1 }, cotes: "les_deux", hauteur: "un_etage", options: [] },
     floor: null,
     hasElevator: null,

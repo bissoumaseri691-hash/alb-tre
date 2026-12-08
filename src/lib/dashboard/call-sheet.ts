@@ -1,0 +1,317 @@
+/**
+ * « Mode appel » de la fiche d'une demande : tout ce que la personne qui rappelle doit avoir sous
+ * les yeux (demande du dirigeant, 8 décembre 2026, pour les assistantes à distance).
+ *
+ * - le prix à annoncer : calculé à l'instant par le moteur de prix, avec la grille en vigueur et
+ *   l'offre de bienvenue si elle vaut pour cette demande. Aucun montant ne vient d'ailleurs ;
+ * - les créneaux des prochains jours, lus dans l'agenda de l'équipe (demi-journées libres, et
+ *   jours où un passage est déjà prévu dans la même commune) ;
+ * - les données qui remplissent le script (`src/content/call-script.ts`).
+ * Lecture seule : l'appel se note avec les actions existantes de la fiche (note, rendez-vous, statut).
+ * La base est reçue en paramètre ; les fonctions de calcul sont pures (testées).
+ */
+import type { DbOrTx } from "@/db/types";
+import { addDays, listAgenda, localDateKey, parseSlot, startOfLocalDay } from "@/lib/agenda";
+import { can } from "@/lib/auth/roles";
+import type { CurrentUser } from "@/lib/auth/types";
+import type { CallScriptVars } from "@/content/call-script";
+import { FORMULAS_COPY } from "@/content/site";
+import { WINDOW_FREQUENCY_LABELS, type WindowPlace } from "@/lib/domain";
+import {
+  formatEuros,
+  formatPercent,
+  loadPricingConfig,
+  loadWelcomeOffer,
+  loadWindowGrid,
+  priceWindows,
+  windowPricingInput,
+  type PricingConfig,
+  type StoredWindowGrid,
+  type WindowPricingInput,
+} from "@/lib/pricing";
+import { getSetting } from "@/lib/settings";
+import { formulaDiscountScope, siteFormulas } from "@/lib/site/formulas";
+import { euros } from "@/lib/site/prices";
+import type { LeadView } from "./lead";
+
+// ---------------------------------------------------------------------------
+// Prix à annoncer
+// ---------------------------------------------------------------------------
+
+export type CallPrice =
+  | {
+      kind: "prix";
+      /** Prix du passage, tel qu'on le dit (« 162 € »). */
+      total: string;
+      /** Prix sans l'offre de bienvenue, quand elle s'applique ; sinon null. */
+      withoutOffer: string | null;
+      /** Prix d'un passage suivant (formule régulière dont le 1er passage a un autre prix) ; sinon null. */
+      following: string | null;
+      /** Franchise de TVA : rien à ajouter au prix annoncé. */
+      vatFree: boolean;
+      /** TVA facturée : le prix annoncé est TTC. */
+      taxLabel: string | null;
+      lines: Array<{ label: string; amount: string }>;
+      /** Hypothèses du calcul, à vérifier pendant l'appel. */
+      assumptions: string[];
+    }
+  | { kind: "visite"; reasons: string[]; assumptions: string[] }
+  /** Prestation que le moteur ne chiffre pas : aucun prix à annoncer. */
+  | { kind: "hors_moteur" };
+
+/** Prix à annoncer pour cette entrée (moteur de prix, grille et réglages en vigueur). */
+export function callPrice(input: WindowPricingInput | null, stored: StoredWindowGrid | null, config: PricingConfig): CallPrice {
+  if (!input) return { kind: "hors_moteur" };
+  const result = priceWindows(input, stored, config);
+  if (result.kind === "visite") return { kind: "visite", reasons: result.reasons.map((r) => r.detail), assumptions: result.assumptions };
+  let withoutOffer: string | null = null;
+  if (result.lines.some((l) => l.code === "bienvenue")) {
+    const plain = priceWindows({ ...input, welcomeOffer: null, assumptions: [] }, stored, config);
+    if (plain.kind === "devis" && plain.totalTtcCents > result.totalTtcCents) withoutOffer = euros(plain.totalTtcCents);
+  }
+  return {
+    kind: "prix",
+    total: euros(result.totalTtcCents),
+    withoutOffer,
+    following: result.followingPassages ? euros(result.followingPassages.totalTtcCents) : null,
+    vatFree: result.vatRateBp === null,
+    taxLabel: result.vatRateBp === null ? null : "TTC",
+    lines: result.lines.map((l) => ({ label: l.label, amount: formatEuros(l.amountCents) })),
+    assumptions: result.assumptions,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Créneaux à proposer
+// ---------------------------------------------------------------------------
+
+export type CallSlot = {
+  /** « AAAA-MM-JJ ». */
+  date: string;
+  half: "matin" | "apres_midi";
+  /** « samedi 12 décembre ». */
+  dayLabel: string;
+  /** Heures proposées par défaut pour le rendez-vous (« 09:00 », « 12:00 »). */
+  start: string;
+  end: string;
+  /** Rendez-vous et interventions de l'équipe qui chevauchent la demi-journée. */
+  busy: number;
+  /** Un passage est déjà prévu ce jour-là dans la même commune (tournée à regrouper). */
+  sameArea: boolean;
+};
+
+const HALF_DAYS = [
+  { half: "matin", start: "09:00", end: "12:00" },
+  { half: "apres_midi", start: "14:00", end: "17:00" },
+] as const;
+
+const DAY_FORMAT = new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+
+function fold(text: string): string {
+  return text.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
+}
+
+/** Jour de la semaine d'une date du calendrier (0 = dimanche). */
+function weekdayOf(dateKey: string): number {
+  return new Date(`${dateKey}T00:00:00Z`).getUTCDay();
+}
+
+/**
+ * Demi-journées des `days` jours qui suivent `today` (jamais le jour même : on ne promet pas un
+ * passage dans l'heure). Samedi et dimanche seulement si les interventions du week-end sont
+ * annoncées (réglage du site).
+ */
+export function callSlots(p: {
+  today: string;
+  days: number;
+  weekend: boolean;
+  timeZone: string;
+  commune: string | null;
+  items: ReadonlyArray<{ startsAt: Date; endsAt: Date; place: string | null }>;
+}): CallSlot[] {
+  const commune = p.commune ? fold(p.commune) : "";
+  const out: CallSlot[] = [];
+  for (let i = 1; i <= p.days; i += 1) {
+    const date = addDays(p.today, i);
+    const weekday = weekdayOf(date);
+    if (!p.weekend && (weekday === 0 || weekday === 6)) continue;
+    const dayStart = startOfLocalDay(date, p.timeZone);
+    const dayEnd = startOfLocalDay(addDays(date, 1), p.timeZone);
+    const sameArea =
+      commune !== "" && p.items.some((it) => it.startsAt < dayEnd && it.endsAt > dayStart && it.place !== null && fold(it.place).includes(commune));
+    for (const h of HALF_DAYS) {
+      const slot = parseSlot({ date, start: h.start, end: h.end }, p.timeZone);
+      if ("error" in slot) continue;
+      out.push({
+        date,
+        half: h.half,
+        dayLabel: DAY_FORMAT.format(new Date(`${date}T00:00:00Z`)),
+        start: h.start,
+        end: h.end,
+        busy: p.items.filter((it) => it.startsAt < slot.endsAt && it.endsAt > slot.startsAt).length,
+        sameArea,
+      });
+    }
+  }
+  return out;
+}
+
+/** Deux créneaux libres à proposer : d'abord les jours déjà prévus dans la commune, puis les plus proches ; deux jours différents si possible. */
+export function suggestCallSlots(slots: readonly CallSlot[]): CallSlot[] {
+  const free = slots.filter((s) => s.busy === 0);
+  const ordered = [...free.filter((s) => s.sameArea), ...free.filter((s) => !s.sameArea)];
+  const first = ordered[0];
+  if (!first) return [];
+  const second = ordered.find((s) => s.date !== first.date) ?? ordered[1];
+  return second ? [first, second] : [first];
+}
+
+/** « samedi 12 décembre, le matin ». */
+export function spokenSlot(slot: Pick<CallSlot, "dayLabel" | "half">): string {
+  return `${slot.dayLabel}, ${slot.half === "matin" ? "le matin" : "l'après-midi"}`;
+}
+
+// ---------------------------------------------------------------------------
+// Données du script
+// ---------------------------------------------------------------------------
+
+const PLACE_PHRASES: Record<WindowPlace, string> = {
+  maison: "votre maison",
+  appartement: "votre appartement",
+  commerce: "votre commerce ou vos bureaux",
+  copropriete: "votre copropriété",
+};
+
+export type CallFacts = {
+  /** Prénom de la personne qui appelle (compte connecté). */
+  assistant: string | null;
+  company: string;
+  companyPhone: string | null;
+  firstName: string | null;
+  lastName: string | null;
+  commune: string | null;
+  place: WindowPlace | null;
+  /** Minimum de facturation applicable à cette demande (« 90 € »), si la grille est réglée. */
+  minimum: string | null;
+  /** Plus forte remise de passage régulier (« 15 % ») et sa portée (« dès le 2e passage »). */
+  regularDiscount: string | null;
+  discountScope: string;
+  /** Formule à proposer (« Quatre saisons ») quand la demande porte sur un passage unique ; remise lue dans la grille. */
+  formula: { name: string; rhythm: string; discount: string } | null;
+  guarantee: boolean;
+  weekend: boolean;
+  insured: boolean;
+  taxCredit: boolean;
+};
+
+/** Variables du script : toujours une valeur pour ce qui est dit sans condition. */
+export function callVars(facts: CallFacts, price: CallPrice, suggested: readonly CallSlot[], appointment: string | null): CallScriptVars {
+  const fullName = [facts.firstName, facts.lastName].map((s) => s?.trim()).filter(Boolean).join(" ");
+  const priced = price.kind === "prix" ? price : null;
+  const priceSpoken = priced ? `${priced.total}${priced.taxLabel ? ` ${priced.taxLabel}` : ""}` : null;
+  return {
+    assistant: facts.assistant?.trim() || "[votre prénom]",
+    societe: facts.company,
+    // « d'Albâtre », « de Dupont Vitres » : élision devant une voyelle ou un h.
+    deSociete: /^[aeiouyhàâäéèêëîïôöùûü]/i.test(facts.company.trim()) ? `d'${facts.company.trim()}` : `de ${facts.company.trim()}`,
+    telephoneSociete: facts.companyPhone,
+    client: fullName || null,
+    prenom: facts.firstName?.trim() || fullName || "",
+    commune: facts.commune,
+    lieu: facts.place ? PLACE_PHRASES[facts.place] : "vos vitres",
+    prix: priceSpoken,
+    prixSansOffre: priced?.withoutOffer ?? null,
+    prixSuivants: priced?.following ? `${priced.following}${priced.taxLabel ? ` ${priced.taxLabel}` : ""}` : null,
+    prixMention: priceSpoken ? `${priceSpoken}${priced?.vatFree ? ", sans TVA à ajouter" : ""}` : null,
+    sansTva: priced?.vatFree ? "oui" : null,
+    garantie: facts.guarantee ? "oui" : null,
+    minimum: facts.minimum,
+    remiseReguliere: facts.regularDiscount,
+    porteeRemise: facts.discountScope,
+    formule: facts.formula?.name ?? null,
+    formuleRythme: facts.formula?.rhythm ?? null,
+    formuleRemise: facts.formula?.discount ?? null,
+    weekend: facts.weekend ? "oui" : null,
+    assurance: facts.insured ? "oui" : null,
+    creditImpot: facts.taxCredit ? "oui" : null,
+    creneaux: suggested.length > 0 ? suggested.map(spokenSlot).join(" ou ") : null,
+    rendezVous: appointment,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Chargement
+// ---------------------------------------------------------------------------
+
+export type CallSheet = {
+  price: CallPrice;
+  slots: CallSlot[];
+  suggested: CallSlot[];
+  facts: CallFacts;
+  /** Fréquence demandée (« Tous les 3 mois »), si elle est connue. */
+  frequencyLabel: string | null;
+};
+
+const SLOT_DAYS = 7;
+
+/** Feuille d'appel d'une demande déjà chargée pour un utilisateur vérifié (`loadLeadView`). */
+export async function loadCallSheet(db: DbOrTx, user: Pick<CurrentUser, "id" | "role" | "fullName">, view: LeadView, now: Date): Promise<CallSheet> {
+  const { lead, contact } = view;
+  const [societe, contrat, site, horaires, devis] = await Promise.all([
+    getSetting(db, "societe"),
+    getSetting(db, "contrat"),
+    getSetting(db, "site"),
+    getSetting(db, "horaires"),
+    getSetting(db, "devis"),
+  ]);
+
+  const input = windowPricingInput(lead, contact.type);
+  let price: CallPrice = { kind: "hors_moteur" };
+  let stored: StoredWindowGrid | null = null;
+  if (input) {
+    const [grid, config, welcomeOffer] = await Promise.all([
+      loadWindowGrid(db, input.service),
+      loadPricingConfig(db),
+      loadWelcomeOffer(db, { leadId: lead.id, contactId: contact.id, receivedAt: lead.receivedAt, place: input.details.lieu }),
+    ]);
+    stored = grid;
+    price = callPrice({ ...input, welcomeOffer }, grid, config);
+  }
+
+  const today = localDateKey(now, horaires.fuseau);
+  const items = can(user, "agenda:manage")
+    ? await listAgenda(db, user, { from: startOfLocalDay(addDays(today, 1), horaires.fuseau), to: startOfLocalDay(addDays(today, SLOT_DAYS + 1), horaires.fuseau) })
+    : [];
+  const slots = callSlots({ today, days: SLOT_DAYS, weekend: site.interventionWeekend, timeZone: horaires.fuseau, commune: lead.city, items });
+
+  const frequency = input?.details.frequence ?? null;
+  const oneOff = frequency === null || frequency === "une_fois";
+  const minimumCents = stored ? (oneOff && stored.grid.minimumPonctuelCents != null ? stored.grid.minimumPonctuelCents : stored.minimumCents) : null;
+  const formulas = siteFormulas(stored?.grid.frequenceRemiseBp, stored?.grid.remiseDesLe2ePassage === true);
+  const best = formulas.reduce((max, f) => Math.max(max, f.discountBp), 0);
+  const quarterly = formulas.find((f) => f.frequency === FORMULAS_COPY.highlighted);
+
+  return {
+    price,
+    slots,
+    suggested: suggestCallSlots(slots),
+    frequencyLabel: frequency ? WINDOW_FREQUENCY_LABELS[frequency] : null,
+    facts: {
+      assistant: user.fullName?.trim().split(/\s+/)[0] ?? null,
+      company: societe.nom,
+      companyPhone: societe.telephone.trim() || null,
+      firstName: contact.anonymizedAt ? null : contact.firstName,
+      lastName: contact.anonymizedAt ? null : contact.lastName,
+      commune: lead.city,
+      place: input?.details.lieu ?? null,
+      minimum: minimumCents !== null && minimumCents > 0 ? euros(minimumCents) : null,
+      regularDiscount: best > 0 ? formatPercent(best) : null,
+      discountScope: formulaDiscountScope(formulas),
+      formula: oneOff && quarterly ? { name: FORMULAS_COPY.items[quarterly.frequency].name, rhythm: FORMULAS_COPY.items[quarterly.frequency].rhythm, discount: formatPercent(quarterly.discountBp) } : null,
+      guarantee: contrat.garantie.trim() !== "",
+      weekend: site.interventionWeekend,
+      insured: societe.assuranceRcPro.trim() !== "",
+      taxCredit: devis.sapActif && devis.sapNumeroDeclaration.trim() !== "",
+    },
+  };
+}

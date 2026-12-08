@@ -469,10 +469,18 @@ function ContactCard({ view }: { view: LeadView }) {
       </dl>
       <div className="mt-4">
         {call.allowed ? (
-          <a href={call.tel} className="btn btn-primary btn-block">
-            <IconPhone />
-            Appeler
-          </a>
+          <div className="flex flex-col gap-2">
+            {isWindowService(view.lead.service) ? (
+              <Link href={`/leads/${view.lead.id}/appel`} className="btn btn-primary btn-block">
+                <IconPhone />
+                Mode appel : script, prix, créneaux
+              </Link>
+            ) : null}
+            <a href={call.tel} className={isWindowService(view.lead.service) ? "btn btn-secondary btn-block" : "btn btn-primary btn-block"}>
+              <IconPhone />
+              Appeler
+            </a>
+          </div>
         ) : (
           <p className="text-sm text-muted-foreground">
             <IconPhone className="mr-1 inline size-4" />

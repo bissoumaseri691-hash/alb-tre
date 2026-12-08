@@ -13,7 +13,7 @@
  * total de vitres comme quantité ; l'agent 1 ne redemande que ce qui manque.
  */
 import Link from "next/link";
-import { useActionState, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useActionState, useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent, type ReactNode } from "react";
 import { submitDemandeAction } from "@/app/(site)/demande/actions";
 import { OriginFields } from "./origin-fields";
 import { ErrorSummary, Field, FieldError, inputClass } from "@/app/(public)/form-ui";
@@ -142,6 +142,10 @@ export function WindowQuoteForm({
 
   const items = place ? WINDOW_ITEMS_BY_PLACE[place] : [];
   const total = items.reduce((sum, item) => sum + counts[item], 0);
+  // Véranda cochée (maison) : la demande est valable sans aucune vitre comptée.
+  const [veranda, setVeranda] = useState(values[WINDOW_EXTRA_FIELDS.veranda] === YES_VALUE);
+  const verandaOffered = place !== null && WINDOW_EXTRAS_BY_PLACE[place].includes("veranda");
+  const verandaOnly = total === 0 && veranda && verandaOffered;
 
   // Refus du serveur : retour à l'étape du premier champ à corriger (ajusté pendant le rendu,
   // dès que l'action renvoie un nouvel état), puis focus sur le résumé des erreurs.
@@ -174,7 +178,7 @@ export function WindowQuoteForm({
   function next() {
     if (step === 0) {
       if (!place) return setStepError("Choisissez le type de lieu.");
-      if (total === 0) return setStepError("Indiquez au moins une vitre : une estimation suffit.");
+      if (total === 0 && !verandaOnly) return setStepError(verandaOffered ? "Indiquez au moins une vitre, ou cochez la véranda : une estimation suffit." : "Indiquez au moins une vitre : une estimation suffit.");
     }
     goTo(Math.min(step + 1, STEPS.length - 1));
   }
@@ -309,7 +313,7 @@ export function WindowQuoteForm({
               />
             ))}
             <p className="text-sm text-[#3C4956]" aria-live="polite">
-              {total > 0 ? `${total} au total.` : "Ajoutez au moins une vitre."}
+              {total > 0 ? `${total} au total.` : verandaOnly ? "Véranda seule : c'est noté." : verandaOffered ? "Ajoutez au moins une vitre, ou cochez la véranda ci-dessous." : "Ajoutez au moins une vitre."}
             </p>
           </fieldset>
         ) : null}
@@ -327,6 +331,14 @@ export function WindowQuoteForm({
                     name={WINDOW_EXTRA_FIELDS[extra]}
                     value={YES_VALUE}
                     defaultChecked={values[WINDOW_EXTRA_FIELDS[extra]] === YES_VALUE}
+                    {...(extra === "veranda"
+                      ? {
+                          onChange: (e: ChangeEvent<HTMLInputElement>) => {
+                            setVeranda(e.currentTarget.checked);
+                            setStepError(null);
+                          },
+                        }
+                      : {})}
                     className="sr-only"
                   />
                   {WINDOW_EXTRA_LABELS[extra]}
@@ -550,7 +562,7 @@ export function WindowQuoteForm({
             )}
           </Field>
         </div>
-        <p className="-mt-2 text-sm text-[#5B6670]">Un téléphone ou un email suffit.</p>
+        <p className="-mt-2 text-sm text-[#5B6670]">Un téléphone ou un email suffit. Téléphone conseillé : nous vous rappelons pour préciser votre devis.</p>
 
         <Field name="address" label="Adresse du lieu" hint="Numéro et rue : utile pour préparer l'intervention." error={errors.address} optional>
           {(ids) => (

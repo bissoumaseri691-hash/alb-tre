@@ -1,0 +1,160 @@
+import { describe, expect, it } from "vitest";
+import { CALL_MESSAGES, CALL_OBJECTIONS, CALL_SCRIPT, fillScript } from "@/content/call-script";
+import type { PricingConfig, StoredWindowGrid, WindowGrid, WindowPricingInput } from "@/lib/pricing";
+import { callPrice, callSlots, callVars, spokenSlot, suggestCallSlots, type CallFacts } from "./call-sheet";
+
+const GRID: WindowGrid = {
+  articles: { fenetres: { prixCents: 1000, minutes: 8 }, portesFenetres: { prixCents: 1500, minutes: 12 }, baies: { prixCents: 2500, minutes: 18 }, fenetresToit: null, vitrines: null, portesVitrees: null, entrees: null },
+  cotesBp: { les_deux: 10_000, exterieur: 6000, interieur: 5000 },
+  salissureBp: { leger: 10_000, standard: 10_000, tres_sale: 12_500 },
+  petitsCarreauxBp: 5000,
+  encadrementsBp: 2000,
+  veranda: null,
+  hauteurBp: { plain_pied: 0, un_etage: 2000, plusieurs_etages: null },
+  etageSansAscenseur: { aPartirDe: 3, parEtageCents: 500 },
+  frequenceRemiseBp: { une_fois: 0, semestriel: 500, trimestriel: 1000, mensuel: 1500 },
+  visiteAuDelaDeVitres: null,
+  remiseDesLe2ePassage: true,
+};
+const STORED: StoredWindowGrid = { grid: GRID, minimumCents: 9000 };
+const CONFIG: PricingConfig = {
+  tvaMode: "franchise",
+  tauxTvaParticulierBp: 1000,
+  tauxTvaProBp: 2000,
+  plancherHoraireCents: 2600,
+  seuilDeuxAgentsMinutes: 240,
+  sap: { actif: false, numeroDeclaration: "" },
+  travelFees: { tranches: [] },
+};
+/** Maison à un étage : 8 fenêtres, 2 portes-fenêtres, 1 baie = 135 € + 20 % = 162 €. */
+const HOUSE: WindowPricingInput = {
+  service: "vitres",
+  clientType: "particulier",
+  details: { lieu: "maison", quantites: { fenetres: 8, portesFenetres: 2, baies: 1 }, cotes: "les_deux", hauteur: "un_etage", options: [] },
+  soilingLevel: "standard",
+  floor: null,
+  hasElevator: null,
+  distanceKm: 5,
+};
+const FACTS: CallFacts = {
+  assistant: "Léa",
+  company: "Albâtre",
+  companyPhone: "01 99 00 00 00",
+  firstName: "Camille",
+  lastName: "Durand",
+  commune: "Melun",
+  place: "maison",
+  minimum: "90 €",
+  regularDiscount: "15 %",
+  discountScope: "dès le 2e passage",
+  formula: { name: "Quatre saisons", rhythm: "1 passage tous les 3 mois", discount: "10 %" },
+  guarantee: true,
+  weekend: true,
+  insured: false,
+  taxCredit: false,
+};
+
+describe("prix à annoncer pendant l'appel", () => {
+  it("vient du moteur de prix : passage unique, offre de bienvenue, passages suivants", () => {
+    expect(callPrice(HOUSE, STORED, CONFIG)).toMatchObject({ kind: "prix", total: "162 €", withoutOffer: null, following: null, vatFree: true, taxLabel: null });
+    // Offre de bienvenue −20 % : 162 € − 32,40 € = 129,60 → 130 € ; sans l'offre : 162 €.
+    const welcome = callPrice({ ...HOUSE, welcomeOffer: { remiseBp: 2000, libelle: "Offre de bienvenue" } }, STORED, CONFIG);
+    expect(welcome).toMatchObject({ kind: "prix", total: "130 €", withoutOffer: "162 €" });
+    // Tous les 3 mois, remise dès le 2e passage : 1er à 162 €, suivants à 146 €.
+    const regular = callPrice({ ...HOUSE, details: { ...HOUSE.details, frequence: "trimestriel" } }, STORED, CONFIG);
+    expect(regular).toMatchObject({ kind: "prix", total: "162 €", following: "146 €" });
+    // TVA facturée : le prix dit est TTC.
+    expect(callPrice(HOUSE, STORED, { ...CONFIG, tvaMode: "assujetti" })).toMatchObject({ total: "178,20 €", vatFree: false, taxLabel: "TTC" });
+  });
+
+  it("aucun montant quand le moteur ne chiffre pas : visite, prestation hors moteur, grille absente", () => {
+    const tall = callPrice({ ...HOUSE, details: { ...HOUSE.details, hauteur: "plusieurs_etages" } }, STORED, CONFIG);
+    expect(tall.kind).toBe("visite");
+    if (tall.kind === "visite") expect(tall.reasons[0]).toContain("sur visite");
+    expect(callPrice(null, STORED, CONFIG)).toEqual({ kind: "hors_moteur" });
+    expect(callPrice(HOUSE, null, CONFIG).kind).toBe("visite");
+  });
+});
+
+describe("créneaux à proposer", () => {
+  const TZ = "Europe/Paris";
+  // Mercredi 9 décembre 2026 : les 7 jours suivants vont du jeudi 10 au mercredi 16.
+  const base = { today: "2026-12-09", days: 7, timeZone: TZ, commune: "Melun" };
+  const at = (iso: string) => new Date(iso);
+
+  it("jamais le jour même ; week-end seulement s'il est annoncé", () => {
+    const week = callSlots({ ...base, weekend: false, items: [] });
+    expect([...new Set(week.map((s) => s.date))]).toEqual(["2026-12-10", "2026-12-11", "2026-12-14", "2026-12-15", "2026-12-16"]);
+    expect(week[0]).toMatchObject({ half: "matin", dayLabel: "jeudi 10 décembre", start: "09:00", end: "12:00", busy: 0, sameArea: false });
+    const all = callSlots({ ...base, weekend: true, items: [] });
+    expect([...new Set(all.map((s) => s.date))]).toHaveLength(7);
+    expect(all.filter((s) => s.date === "2026-12-12")).toHaveLength(2);
+  });
+
+  it("compte ce qui est déjà noté, repère les tournées dans la commune, propose deux jours différents", () => {
+    const items = [
+      // Jeudi matin déjà pris (heure de Paris : 10 h–11 h = 9 h–10 h UTC en hiver).
+      { startsAt: at("2026-12-10T09:00:00Z"), endsAt: at("2026-12-10T10:00:00Z"), place: "Fontainebleau" },
+      // Lundi après-midi : intervention à Melun (accents et casse ignorés).
+      { startsAt: at("2026-12-14T14:00:00Z"), endsAt: at("2026-12-14T15:30:00Z"), place: "12 rue des Lilas, MELUN" },
+    ];
+    const slots = callSlots({ ...base, weekend: false, items });
+    expect(slots.find((s) => s.date === "2026-12-10" && s.half === "matin")?.busy).toBe(1);
+    expect(slots.find((s) => s.date === "2026-12-10" && s.half === "apres_midi")).toMatchObject({ busy: 0, sameArea: false });
+    expect(slots.filter((s) => s.date === "2026-12-14").map((s) => [s.half, s.busy, s.sameArea])).toEqual([
+      ["matin", 0, true],
+      ["apres_midi", 1, true],
+    ]);
+    // D'abord le jour où l'équipe est déjà à Melun, puis le créneau libre le plus proche d'un autre jour.
+    const suggested = suggestCallSlots(slots);
+    expect(suggested.map((s) => [s.date, s.half])).toEqual([
+      ["2026-12-14", "matin"],
+      ["2026-12-10", "apres_midi"],
+    ]);
+    expect(spokenSlot(suggested[0])).toBe("lundi 14 décembre, le matin");
+    expect(suggestCallSlots(slots.map((s) => ({ ...s, busy: 1 })))).toEqual([]);
+  });
+});
+
+describe("script rempli", () => {
+  const price = callPrice({ ...HOUSE, welcomeOffer: { remiseBp: 2000, libelle: "Offre de bienvenue" } }, STORED, CONFIG);
+  const slots = callSlots({ today: "2026-12-09", days: 7, weekend: false, timeZone: "Europe/Paris", commune: "Melun", items: [] });
+  const vars = callVars(FACTS, price, suggestCallSlots(slots), null);
+
+  it("accroche, prix et créneaux avec les données de la demande ; aucune accolade ne reste", () => {
+    expect(fillScript(CALL_SCRIPT.accroche.say, vars)).toBe(
+      "Bonjour, je suis bien avec Camille Durand ? C'est Léa d'Albâtre. Vous nous avez fait une demande de devis pour vos vitres à Melun : je vous appelle pour faire le point en deux minutes. Vous avez un petit moment ?",
+    );
+    const said = fillScript(CALL_SCRIPT.prix.say, vars);
+    expect(said).toContain("un forfait de 130 €, au lieu de 162 €, grâce à notre offre de bienvenue");
+    expect(said).toContain("sans TVA à ajouter");
+    expect(said).toContain("garantie zéro trace");
+    expect(fillScript(CALL_SCRIPT.prix.regular, vars)).toContain("la formule Quatre saisons : 1 passage tous les 3 mois, avec 10 % de remise dès le 2e passage.");
+    expect(fillScript(CALL_SCRIPT.creneau.say, vars)).toContain("du côté de Melun jeudi 10 décembre, le matin ou vendredi 11 décembre, le matin.");
+    const everything = [
+      ...Object.values(CALL_SCRIPT).flatMap((step) => Object.values(step).filter((v): v is string => typeof v === "string")),
+      ...CALL_SCRIPT.vitres.questions.map((q) => q.ask),
+      ...CALL_OBJECTIONS.filter((o) => !o.needs || vars[o.needs]).flatMap((o) => [o.question, o.answer]),
+      ...CALL_MESSAGES.map((m) => m.text),
+    ].map((t) => fillScript(t, vars));
+    for (const text of everything) expect(text).not.toMatch(/[{}\[\]]/);
+  });
+
+  it("données manquantes : phrases de repli, rien d'inventé", () => {
+    const bare = callVars({ ...FACTS, formula: null, assistant: null, firstName: null, lastName: null, commune: null, guarantee: false, regularDiscount: null }, { kind: "hors_moteur" }, [], null);
+    expect(fillScript(CALL_SCRIPT.accroche.say, bare)).toContain("Bonjour ! C'est [votre prénom] d'Albâtre. Vous nous avez fait une demande de devis pour vos vitres : je vous appelle");
+    expect(fillScript(CALL_SCRIPT.creneau.say, bare)).toBe("Nous regroupons nos passages par secteur dans les prochains jours. Qu'est-ce qui vous arrange le mieux ?");
+    expect(fillScript(CALL_MESSAGES[2].text, bare)).not.toContain("Forfait");
+    expect(fillScript(CALL_OBJECTIONS[1].answer, bare)).not.toContain("remise");
+    // Jamais de promesse sur la personne qui viendra.
+    for (const text of [...Object.values(CALL_SCRIPT).flatMap((s) => Object.values(s).filter((v): v is string => typeof v === "string")), ...CALL_MESSAGES.map((m) => m.text)]) {
+      expect(text).not.toMatch(/même personne|seul interlocuteur/i);
+    }
+  });
+
+  it("rendez-vous noté : repris dans la conclusion et le message de confirmation", () => {
+    const booked = callVars(FACTS, price, [], "le 14 décembre 2026 à 09:00");
+    expect(fillScript(CALL_SCRIPT.cloture.say, booked)).toBe("Parfait, je note le 14 décembre 2026 à 09:00. Vous recevez le récapitulatif par écrit. Merci beaucoup, très bonne journée !");
+    expect(fillScript(CALL_MESSAGES[2].text, booked)).toContain("Comme convenu, nous passons le 14 décembre 2026 à 09:00. Forfait : 130 €, sans TVA à ajouter.");
+  });
+});

@@ -316,8 +316,7 @@ function megabytes(bytes: number): string {
 
 /** Consigne affichée sous le champ des photos (dérivée des limites réelles). */
 export function describePhotoLimits(): string {
-  const total = megabytes(SITE_FORM_PHOTOS_MAX_TOTAL_BYTES);
-  return `${PHOTO_CONSTRAINTS.maxCount} photos au maximum (JPEG, PNG, WebP ou HEIC), ${total} Mo au total.`;
+  return `${PHOTO_CONSTRAINTS.maxCount} photos au maximum (JPEG, PNG, WebP ou HEIC), réduites automatiquement avant l'envoi.`;
 }
 
 /** Types de fichiers proposés par le sélecteur de photos. */
