@@ -560,12 +560,28 @@ export const NotificationsFormSchema = z.object({
   whatsappModeleAlerte: templateName("Modèle d'alerte"),
   whatsappModeleRelance: templateName("Modèle de relance"),
   whatsappLangue: text(10).refine((v) => /^[a-z]{2,3}(_[A-Z]{2})?$/.test(v), "Code de langue attendu (fr, fr_FR…)."),
+  /** Liste déroulante : identifiant d'une personne, ou vide pour « personne ». */
+  assignerNouvellesDemandesA: z
+    .string()
+    .trim()
+    .optional()
+    .transform((v) => (v ? v : null))
+    .refine((v) => v === null || z.guid().safeParse(v).success, "Personne inconnue."),
 });
 
 export async function saveNotificationsSettings(db: Db, actor: Actor, form: FormData): Promise<ActionResult> {
   if (!can(actor, "settings:edit")) return actionError(FORBIDDEN);
   const parsed = NotificationsFormSchema.safeParse(formObject(form));
   if (!parsed.success) return actionErrorFromZod(parsed.error);
+  const assignee = parsed.data.assignerNouvellesDemandesA;
+  if (assignee) {
+    const [person] = await db
+      .select({ id: users.id })
+      .from(users)
+      .where(and(eq(users.id, assignee), eq(users.active, true)))
+      .limit(1);
+    if (!person) return actionError("Cette personne n'existe pas ou n'est plus active.");
+  }
   await updateSetting(db, "notifications", actor.id, (current) => ({ ...current, ...parsed.data }));
   return actionOk("Notifications enregistrées.");
 }

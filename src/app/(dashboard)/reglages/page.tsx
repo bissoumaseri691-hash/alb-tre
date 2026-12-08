@@ -33,6 +33,7 @@ import {
   type SettingsTab,
 } from "@/lib/dashboard/settings-model";
 import { loadUsers, type UserView } from "@/lib/dashboard/users";
+import { whatsappRecipient } from "@/lib/notify/callback";
 import { lastRecapStatus, type LastRecapStatus } from "@/lib/recap";
 import { env } from "@/lib/env";
 import { META_TARGET_FIELDS, resolveMetaTarget } from "@/lib/meta/mapping";
@@ -91,16 +92,18 @@ export default async function ReglagesPage({ searchParams }: Props) {
   } else if (tab === "horaires") {
     content = <HorairesTab horaires={await loadSettingsValue(db, "horaires")} />;
   } else if (tab === "notifications") {
-    const [notifications, recipients, horaires, lastRecap] = await Promise.all([
+    const [notifications, recipients, horaires, lastRecap, team] = await Promise.all([
       loadSettingsValue(db, "notifications"),
       countTelegramRecipients(db),
       loadSettingsValue(db, "horaires"),
       lastRecapStatus(db),
+      loadUsers(db),
     ]);
     content = (
       <NotificationsTab
         notifications={notifications}
         recipients={recipients}
+        team={team.filter((u) => u.active)}
         recapTime={horaires.recapMatin}
         lastRecap={lastRecap}
         telegramConfigured={Boolean(env().TELEGRAM_BOT_TOKEN)}
@@ -657,6 +660,7 @@ function HorairesTab({ horaires }: { horaires: SettingValue<"horaires"> }) {
 function NotificationsTab({
   notifications,
   recipients,
+  team,
   recapTime,
   lastRecap,
   telegramConfigured,
@@ -665,6 +669,7 @@ function NotificationsTab({
 }: {
   notifications: SettingValue<"notifications">;
   recipients: { owners: number; withTelegram: number; withWhatsapp: number };
+  team: UserView[];
   recapTime: string;
   lastRecap: LastRecapStatus | null;
   telegramConfigured: boolean;
@@ -709,6 +714,18 @@ function NotificationsTab({
             checked={notifications.alerteRappelActive}
             hint="Prénom, prestation, commune et lien vers la fiche (bouton « Appeler »). Jamais le téléphone ni l'adresse. WhatsApp d'abord, Telegram en secours. Part aussi en mode simulation : la demande, elle, est réelle."
           />
+          <div className="mt-4">
+            <SelectField
+              name="assignerNouvellesDemandesA"
+              label="Assigner chaque nouvelle demande à"
+              value={notifications.assignerNouvellesDemandesA ?? ""}
+              options={[
+                { value: "", label: "Personne (je les assigne moi-même)" },
+                ...team.map((u) => ({ value: u.id, label: `${u.fullName?.trim() || u.email}${whatsappRecipient(u.phone) ? "" : " (sans numéro WhatsApp)"}` })),
+              ]}
+              hint="Cette personne voit la demande dès son arrivée et reçoit l'alerte en plus de vous, sur le numéro de son compte (onglet Utilisateurs). Une demande saisie à la main garde la personne choisie à la saisie."
+            />
+          </div>
           <div className="mt-4 grid gap-4 sm:grid-cols-2">
             <TextField
               name="relancesRappelMinutes"

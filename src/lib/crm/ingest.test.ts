@@ -1,8 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
-import { contacts, leadEvents, leads } from "@/db/schema";
+import { contacts, leadEvents, leads, users } from "@/db/schema";
 import { createTestDb, type TestDb } from "@/db/testing";
 import { CrmValidationError, getLeadDetail, ingestIncomingLead, updateLeadLocation, type IngestResult } from "@/lib/crm";
+import { updateSetting } from "@/lib/settings";
 import { makeIncomingLead } from "./test-fixtures";
 
 let t: TestDb;
@@ -395,5 +396,34 @@ describe("ingestIncomingLead — demande encore ouverte du même client (doublon
   it("nouveau contact → jamais de doublon", async () => {
     const r = created(await ingestIncomingLead(t.db, makeIncomingLead({ contact: uniqueContact() })));
     expect(r.openDuplicateOf).toBeNull();
+  });
+});
+
+describe("assignation d'office des nouvelles demandes", () => {
+  const assistantId = "7b0f1c1e-5a44-4c0e-9d61-2f7f0a8f3c11";
+  const assignTo = (id: string | null) => updateSetting(t.db, "notifications", null, (v) => ({ ...v, assignerNouvellesDemandesA: id }));
+
+  it("réglage vide : la demande arrive sans assignation", async () => {
+    const r = created(await ingestIncomingLead(t.db, makeIncomingLead({ contact: uniqueContact() })));
+    expect(r.lead.assignedTo).toBeNull();
+  });
+
+  it("personne réglée et active : demande assignée, notée dans l'événement « recu »", async () => {
+    await t.db.insert(users).values({ id: assistantId, email: "assistante@exemple.fr", role: "employe", phone: "06 10 00 00 01" });
+    await assignTo(assistantId);
+    const r = created(await ingestIncomingLead(t.db, makeIncomingLead({ contact: uniqueContact() })));
+    expect(r.lead.assignedTo).toBe(assistantId);
+    const [event] = await t.db.select().from(leadEvents).where(eq(leadEvents.leadId, r.lead.id));
+    expect(event.data).toMatchObject({ assigneeDOffice: assistantId });
+  });
+
+  it("personne désactivée ou supprimée : pas d'assignation, la demande est quand même enregistrée", async () => {
+    await t.db.update(users).set({ active: false }).where(eq(users.id, assistantId));
+    const inactive = created(await ingestIncomingLead(t.db, makeIncomingLead({ contact: uniqueContact() })));
+    expect(inactive.lead.assignedTo).toBeNull();
+    await assignTo("0a000000-0000-4000-8000-000000000099");
+    const unknown = created(await ingestIncomingLead(t.db, makeIncomingLead({ contact: uniqueContact() })));
+    expect(unknown.lead.assignedTo).toBeNull();
+    await assignTo(null);
   });
 });

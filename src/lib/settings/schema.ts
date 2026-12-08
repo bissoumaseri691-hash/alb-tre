@@ -189,6 +189,12 @@ export const NotificationsSettingsSchema = z.object({
   whatsappModeleRelance: whatsappTemplateName.default("relance_rappel"),
   /** Langue des modèles WhatsApp, telle que déclarée chez Meta (« fr »). */
   whatsappLangue: z.string().trim().regex(/^[a-z]{2,3}(_[A-Z]{2})?$/, "Code de langue attendu (fr, fr_FR…)").default("fr"),
+  /**
+   * Personne à qui chaque nouvelle demande est assignée d'office (ex. l'assistante qui rappelle
+   * les clients) : elle reçoit l'alerte de rappel en plus des propriétaires. `null` : personne.
+   * Décision du dirigeant du 8 décembre 2026.
+   */
+  assignerNouvellesDemandesA: z.guid().nullable().default(null),
 });
 
 const civilDateField = z
@@ -451,6 +457,7 @@ export const SETTINGS_DEFAULTS: { [K in SettingKey]: SettingValue<K> } = {
     whatsappModeleAlerte: "alerte_nouvelle_demande",
     whatsappModeleRelance: "relance_rappel",
     whatsappLangue: "fr",
+    assignerNouvellesDemandesA: null,
   },
   // Neutre : sans secteur, le site présente la ville et le département du dépôt.
   site: {

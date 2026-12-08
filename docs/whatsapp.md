@@ -62,6 +62,7 @@ Le domaine est celui du site en ligne (Vercel) : créer les modèles une fois le
 ## 5. Dans le CRM
 
 - **Réglages > Utilisateurs** : ton numéro de téléphone (celui de ton WhatsApp). C'est lui qui reçoit l'alerte.
+- **Assistante qui rappelle les clients** (8 décembre 2026) : lui créer un compte « employé » avec son numéro WhatsApp, puis la choisir dans Réglages > Notifications > « Assigner chaque nouvelle demande à ». Chaque demande lui est alors assignée à l'arrivée et elle reçoit l'alerte en plus de toi. **Tant que l'envoi passe par le numéro de test de Meta**, son numéro doit d'abord être ajouté à la liste des destinataires autorisés (5 au plus) : developers.facebook.com > l'app > WhatsApp > Configuration de l'API > champ « À » > « Gérer la liste de numéros de téléphone » ; Meta lui envoie un code sur WhatsApp, à saisir pour valider. Sans cela, Meta refuse l'envoi (erreur 131030).
 - **Réglages > Notifications** : « Alerte de rappel » cochée, relances `5, 15`, noms des modèles. L'écran indique si WhatsApp est bien configuré et combien de propriétaires ont un numéro.
 - Secours **Telegram** : créer le bot avec @BotFather (`TELEGRAM_BOT_TOKEN` dans Vercel) et renseigner ton identifiant Telegram dans Réglages > Utilisateurs.
 

@@ -118,6 +118,26 @@ describe("envoi", () => {
     expect(recorded.map((e) => e.data)).toEqual([{ alerte: "alerte", whatsapp: 1, telegram: 0, echecs: 0, sansCanal: 0 }]);
   });
 
+  it("demande assignée à une assistante : elle reçoit l'alerte en plus du propriétaire ; inactive, elle ne la reçoit pas", async () => {
+    const assistantId = randomUUID();
+    await t.db.insert(users).values({ id: assistantId, email: `assistante-${assistantId}@exemple.fr`, role: "employe", phone: "06 10 00 00 02" });
+    const other = randomUUID();
+    await t.db.insert(users).values({ id: other, email: `autre-${other}@exemple.fr`, role: "employe", phone: "06 10 00 00 03" });
+
+    const leadId = await newLead();
+    await t.db.update(leads).set({ assignedTo: assistantId }).where(eq(leads.id, leadId));
+    expect(await sendCallbackAlert(deps(), { leadId, kind: "alerte" })).toMatchObject({ status: "envoyee", whatsapp: 2 });
+    // Le propriétaire et l'assistante ; jamais un autre employé.
+    expect(whatsapp.sent.map((m) => m.to).sort()).toEqual(["33610000002", "33611223344"]);
+
+    whatsapp.sent.length = 0;
+    await t.db.update(users).set({ active: false }).where(eq(users.id, assistantId));
+    const second = await newLead();
+    await t.db.update(leads).set({ assignedTo: assistantId }).where(eq(leads.id, second));
+    expect(await sendCallbackAlert(deps(), { leadId: second, kind: "alerte" })).toMatchObject({ whatsapp: 1 });
+    expect(whatsapp.sent.map((m) => m.to)).toEqual(["33611223344"]);
+  });
+
   it("Telegram en secours : WhatsApp en échec, non configuré, ou propriétaire sans numéro", async () => {
     whatsapp.failNext = 1;
     const a = await newLead();

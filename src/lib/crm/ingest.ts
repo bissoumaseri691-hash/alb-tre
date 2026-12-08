@@ -1,7 +1,7 @@
 import { and, desc, eq, gte, notInArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { LeadOriginSchema } from "./origin";
-import { contacts, leads, type Contact, type Lead, type NewLead } from "@/db/schema";
+import { contacts, leads, users, type Contact, type Lead, type NewLead } from "@/db/schema";
 import type { Db, DbOrTx } from "@/db/types";
 import {
   LEAD_SOURCES,
@@ -14,6 +14,7 @@ import {
 import { findOrCreateContact } from "./contacts";
 import { LEAD_EVENT_TYPES, recordLeadEvent } from "./events";
 import type { IncomingLead, KnownLeadFields } from "./types";
+import { getSetting } from "@/lib/settings";
 import { cleanRawLocation, cleanText, isRealIsoDate, parseOrThrow, round2 } from "./utils";
 
 /**
@@ -120,6 +121,22 @@ async function findOpenDuplicate(db: DbOrTx, contactId: string, reference: Date)
   return rows[0] ?? null;
 }
 
+/**
+ * Personne à qui les nouvelles demandes sont assignées d'office (réglage
+ * `notifications.assignerNouvellesDemandesA`), si elle existe encore et reste active. Sinon `null` :
+ * la demande arrive sans assignation, comme avant.
+ */
+async function defaultAssignee(db: DbOrTx): Promise<string | null> {
+  const { assignerNouvellesDemandesA: id } = await getSetting(db, "notifications");
+  if (!id) return null;
+  const [person] = await db
+    .select({ id: users.id })
+    .from(users)
+    .where(and(eq(users.id, id), eq(users.active, true)))
+    .limit(1);
+  return person?.id ?? null;
+}
+
 /** Interne : le webhook a été rejoué pendant l'enregistrement ; annule la transaction. */
 class ReplayDetected extends Error {}
 
@@ -144,6 +161,7 @@ export async function ingestIncomingLead(db: Db, incoming: IncomingLead): Promis
 
       // Lieu de CETTE demande (déjà validé par findOrCreateContact) : c'est lui qui sera géocodé.
       const site = cleanRawLocation(input.contact);
+      const assignee = await defaultAssignee(tx);
 
       const row: NewLead = {
         contactId: contact.id,
@@ -182,6 +200,7 @@ export async function ingestIncomingLead(db: Db, incoming: IncomingLead): Promis
           ...(input.origin ? { origin: input.origin } : {}),
         },
         duplicateOfLeadId: openDuplicateOf?.id ?? null,
+        assignedTo: assignee,
       };
 
       const inserted = await tx
@@ -201,6 +220,7 @@ export async function ingestIncomingLead(db: Db, incoming: IncomingLead): Promis
       const eventData: Record<string, unknown> = { source: input.source };
       if (openDuplicateOf) eventData.doublonPossibleDe = openDuplicateOf.id;
       if (known.ignored.length > 0) eventData.champsIgnores = known.ignored;
+      if (assignee) eventData.assigneeDOffice = assignee;
       await recordLeadEvent(tx, { leadId: lead.id, type: LEAD_EVENT_TYPES.recu, data: eventData, actorType: "systeme" });
 
       const [freshContact] = await tx.select().from(contacts).where(eq(contacts.id, contact.id)).limit(1);

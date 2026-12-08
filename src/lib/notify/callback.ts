@@ -15,7 +15,7 @@
  * l'événement « demande reçue » est réémis (reprise, retraitement) : la base fait foi.
  * Les relances ne partent qu'aux heures d'appel (réglages `horaires`, plage des SMS).
  */
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, or } from "drizzle-orm";
 import { contacts, leadEvents, leads, users } from "@/db/schema";
 import type { DbOrTx } from "@/db/types";
 import { LEAD_EVENT_TYPES, recordLeadEvent } from "@/lib/crm/events";
@@ -147,6 +147,7 @@ export async function sendCallbackAlert(
       service: leads.service,
       city: leads.city,
       receivedAt: leads.receivedAt,
+      assignedTo: leads.assignedTo,
       firstName: contacts.firstName,
       contactCity: contacts.city,
     })
@@ -156,12 +157,14 @@ export async function sendCallbackAlert(
     .limit(1);
   if (!row) return { status: "introuvable", ...EMPTY };
 
+  // Destinataires : les propriétaires actifs, plus la personne à qui la demande est assignée
+  // (l'assistante qui rappelle les clients), si elle est active. Elle seule peut ouvrir la fiche.
+  const recipientFilter = row.assignedTo
+    ? and(eq(users.active, true), or(eq(users.role, "proprietaire"), eq(users.id, row.assignedTo)))
+    : and(eq(users.active, true), eq(users.role, "proprietaire"));
   const [notifications, owners] = await Promise.all([
     getSetting(db, "notifications"),
-    db
-      .select({ id: users.id, phone: users.phone, chatId: users.telegramChatId })
-      .from(users)
-      .where(and(eq(users.role, "proprietaire"), eq(users.active, true))),
+    db.select({ id: users.id, phone: users.phone, chatId: users.telegramChatId }).from(users).where(recipientFilter),
   ]);
 
   const firstName = sanitizeFirstName(row.firstName);
