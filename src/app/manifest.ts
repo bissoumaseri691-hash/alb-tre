@@ -23,9 +23,9 @@ export default function manifest(): MetadataRoute.Manifest {
     start_url: "/pipeline",
     scope: "/",
     display: "standalone",
-    background_color: "#f8fafc",
+    background_color: "#f3efe7",
     // Même valeur que `--brand` dans globals.css et `themeColor` dans layout.tsx.
-    theme_color: "#0f766e",
+    theme_color: "#1c2b3a",
     categories: ["business", "productivity"],
     icons: [
       { src: "/icon/192", sizes: "192x192", type: "image/png", purpose: "any" },

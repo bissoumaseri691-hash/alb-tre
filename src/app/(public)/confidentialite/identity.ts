@@ -11,7 +11,7 @@ type Societe = SettingValue<"societe">;
 export const COMPANY_NAME_PLACEHOLDER = "[NOM_SOCIETE]";
 
 /** Couleur neutre de l'application (même valeur que `--brand` dans globals.css). */
-export const DEFAULT_BRAND_COLOR = "#0f766e";
+export const DEFAULT_BRAND_COLOR = "#1c2b3a";
 
 export function isCompanyNameConfigured(nom: string): boolean {
   const trimmed = nom.trim();

@@ -17,14 +17,14 @@
  */
 import type { CSSProperties } from "react";
 
-/** Couleur neutre de l'application (même valeur que `--brand` dans globals.css). */
-export const DEFAULT_BRAND_COLOR = "#0f766e";
+/** Couleur par défaut de l'application : Encre de la charte (même valeur que `--brand` dans globals.css). */
+export const DEFAULT_BRAND_COLOR = "#1c2b3a";
 
-/** Encre foncée de l'interface (même valeur que `--foreground` dans globals.css). */
+/** Encre très foncée posée sur une couleur de société claire (plus sombre que `--foreground` : contraste garanti). */
 const INK = "#0f172a";
 const WHITE = "#ffffff";
 /** Surfaces claires sur lesquelles `--brand-ink` doit rester lisible (carte, fond de page). */
-const LIGHT_SURFACES = [WHITE, "#f8fafc"] as const;
+const LIGHT_SURFACES = [WHITE, "#fbf9f5", "#f3efe7"] as const;
 
 /** Contraste minimal d'un texte (WCAG 2.2 AA). */
 const TEXT_CONTRAST = 4.5;

@@ -29,8 +29,8 @@ export default function GlobalError({ error, retry }: { error: unknown; retry: (
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
-          background: "#f8fafc",
-          color: "#0f172a",
+          background: "#f3efe7",
+          color: "#1c2b3a",
           fontFamily: 'ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif',
         }}
       >
@@ -49,7 +49,7 @@ export default function GlobalError({ error, retry }: { error: unknown; retry: (
               padding: "8px 20px",
               border: 0,
               borderRadius: 10,
-              background: "#0f766e",
+              background: "#1c2b3a",
               color: "#ffffff",
               fontSize: 15,
               fontWeight: 600,

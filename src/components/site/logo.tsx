@@ -48,21 +48,25 @@ export function Logo({
   name: string;
   tagline?: string | null;
   tone?: LogoTone;
-  /** `header` : plus compact sur téléphone (l'en-tête tient dès 320 px), taille normale ensuite. */
-  size?: "default" | "header";
+  /** `header` : plus compact sur téléphone (l'en-tête tient dès 320 px), taille normale ensuite.
+   *  `compact` : menu du tableau de bord et pages de connexion (un nom long passe à la ligne). */
+  size?: "default" | "header" | "compact";
   className?: string;
 }) {
   const header = size === "header";
+  const compact = size === "compact";
   return (
-    <span className={cn("inline-flex items-center", header ? "gap-2.5 sm:gap-3" : "gap-3", className)}>
-      <LogoMark tone={tone} className={header ? "h-8 w-auto sm:h-9" : "h-9 w-auto"} />
+    <span className={cn("inline-flex min-w-0 items-center", header || compact ? "gap-2.5 sm:gap-3" : "gap-3", className)}>
+      <LogoMark tone={tone} className={compact ? "h-8 w-auto" : header ? "h-8 w-auto sm:h-9" : "h-9 w-auto"} />
       <span className="flex min-w-0 flex-col leading-none">
         <span
           className={cn(
             "font-brand font-semibold uppercase",
             header
               ? "text-[1.08rem] tracking-[0.14em] [overflow-wrap:anywhere] min-[400px]:text-[1.2rem] sm:text-[1.35rem] sm:tracking-[0.18em]"
-              : "text-[1.35rem] tracking-[0.18em]",
+              : compact
+                ? "text-[1.05rem] leading-tight tracking-[0.14em] [overflow-wrap:anywhere]"
+                : "text-[1.35rem] tracking-[0.18em]",
             tone === "ink" ? "text-[#1C2B3A]" : "text-[#F3EFE7]",
           )}
         >

@@ -1,7 +1,9 @@
 @import "tailwindcss";
 
 /*
- * Système de design neutre (Tailwind 4).
+ * Système de design (Tailwind 4), à la charte Albâtre pour toute l'application : site, tableau
+ * de bord, connexion et pages publiques partagent les mêmes couleurs et les mêmes polices
+ * (demande du dirigeant du 8 décembre 2026). Encre #1C2B3A, Albâtre #F3EFE7, Veine #C9A46B.
  *
  * Les couleurs sont des variables CSS, exposées à Tailwind via `@theme inline` :
  * utiliser `bg-brand`, `text-brand-foreground`, `bg-card`, `border-border`,
@@ -23,7 +25,8 @@
  * Couleurs d'état : `*-soft` pour le fond, `*-strong` pour le texte posé dessus
  * (contraste ≥ 6:1), la couleur nue pour un fond plein ou une icône.
  *
- * Police : pile système (aucun téléchargement de police au build ni à l'affichage).
+ * Polices : Inter (textes), Fraunces (titres de page), Sora (nom du logo), servies par le site
+ * lui-même (`next/font`, src/components/site/fonts.ts) ; pile système en secours.
  *
  * Composants du tableau de bord : src/components (documentation : src/components/README.md).
  * Leur apparence est définie ici, dans `@layer components` : une classe utilitaire passée
@@ -33,22 +36,24 @@
 :root {
   color-scheme: light;
 
-  --brand: #0f766e;
+  --brand: #1c2b3a;
   --brand-foreground: #ffffff;
   /* Couleur de marque utilisable en texte sur fond clair (assombrie si nécessaire). */
-  --brand-ink: #0f766e;
+  --brand-ink: #1c2b3a;
+  /* Veine dorée : accent décoratif (filets, pastilles), jamais en texte sur fond clair. */
+  --vein: #c9a46b;
 
-  --background: #f8fafc;
-  --foreground: #0f172a;
-  --card: #ffffff;
-  --card-foreground: #0f172a;
-  --muted: #f1f5f9;
-  --muted-foreground: #475569;
-  --border: #e2e8f0;
-  --input: #cbd5e1;
-  /* Bordure des champs de saisie du tableau de bord : contraste 4,7:1 sur une carte. */
-  --control: #64748b;
-  --ring: #0f766e;
+  --background: #f3efe7;
+  --foreground: #1c2b3a;
+  --card: #fbf9f5;
+  --card-foreground: #1c2b3a;
+  --muted: #eae4d8;
+  --muted-foreground: #5b6670;
+  --border: #ddd5c6;
+  --input: #c9c0b0;
+  /* Bordure des champs de saisie du tableau de bord : contraste 4,6:1 sur une carte. */
+  --control: #7a7163;
+  --ring: #1c2b3a;
 
   --success: #15803d;
   --success-soft: #dcfce7;
@@ -64,7 +69,7 @@
   --info-strong: #1e40af;
 
   /* Voile derrière une fenêtre modale. */
-  --overlay: rgb(15 23 42 / 0.55);
+  --overlay: rgb(28 43 58 / 0.55);
 
   --radius: 0.625rem;
 
@@ -107,7 +112,7 @@
   --radius-card: var(--radius);
 
   --font-sans:
-    ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans",
+    var(--font-inter, ui-sans-serif), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans",
     sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
 }
@@ -126,7 +131,8 @@
   body {
     background: var(--background);
     color: var(--foreground);
-    font-family: var(--font-sans);
+    font-family: var(--font-inter, ui-sans-serif), var(--font-sans);
+    -webkit-font-smoothing: antialiased;
   }
 
   :focus-visible {
@@ -699,7 +705,10 @@
   }
 
   .call-panel-title {
-    @apply text-2xl leading-tight font-semibold text-foreground outline-none;
+    @apply text-[1.75rem] leading-tight text-foreground outline-none;
+    font-family: var(--font-fraunces), Georgia, "Times New Roman", serif;
+    font-weight: 500;
+    letter-spacing: -0.01em;
   }
 
   .call-label {
@@ -783,7 +792,10 @@
   }
 
   .page-title {
-    @apply text-2xl leading-tight font-semibold tracking-tight text-foreground;
+    @apply text-[1.75rem] leading-tight text-foreground;
+    font-family: var(--font-fraunces), Georgia, "Times New Roman", serif;
+    font-weight: 500;
+    letter-spacing: -0.01em;
   }
 
   .page-description {
@@ -864,14 +876,6 @@
 
   .shell-brand {
     @apply flex min-w-0 items-center gap-3;
-  }
-
-  .shell-brand-mark {
-    @apply flex size-9 shrink-0 items-center justify-center rounded-lg bg-brand text-sm font-bold text-brand-foreground;
-  }
-
-  .shell-brand-name {
-    @apply truncate text-sm font-semibold text-foreground;
   }
 
   .shell-main {
@@ -993,7 +997,8 @@
   .side-nav-item[aria-current="page"] {
     background: color-mix(in srgb, var(--brand) 12%, var(--card));
     color: var(--brand-ink);
-    font-weight: 600;
+    font-weight: 600;    /* Filet doré de la charte (la « veine » du logo) sur la page en cours. */
+    box-shadow: inset 3px 0 0 var(--vein);
   }
 
   @media (width >= 40rem) {

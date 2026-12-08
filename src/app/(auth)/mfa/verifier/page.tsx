@@ -23,7 +23,7 @@ export default async function MfaVerifyPage({ searchParams }: { searchParams: Se
         description="Ouvrez votre application d'authentification et saisissez le code à 6 chiffres."
       />
       <TotpVerifyForm suivant={suivant} />
-      <p className="mt-6 text-xs leading-5 text-zinc-500 dark:text-zinc-400">
+      <p className="mt-6 text-xs leading-5 text-muted-foreground">
         Téléphone perdu ou changé ? Le responsable technique peut réinitialiser votre double authentification
         (commande <code className="font-mono">pnpm user:create-owner -- --email … --reset-mfa</code>).
       </p>

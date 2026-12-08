@@ -10,5 +10,5 @@ export const sora = Sora({ subsets: ["latin"], weight: ["600"], variable: "--fon
 export const fraunces = Fraunces({ subsets: ["latin"], axes: ["opsz"], variable: "--font-fraunces", display: "swap" });
 export const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
 
-/** Classes à poser sur le conteneur des pages publiques. */
+/** Classes posées sur <html> (mise en page racine) : site, tableau de bord et connexion partagent les polices. */
 export const siteFontClasses = `${sora.variable} ${fraunces.variable} ${inter.variable}`;

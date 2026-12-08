@@ -173,7 +173,7 @@ export function buildMorningRecapEmail(data: MorningRecapData, opts: RecapFormat
   // HTML (styles en ligne : les messageries ignorent les feuilles de style)
   const e = escapeHtml;
   const link = (path: string, label: string) =>
-    `<a href="${e(url(path))}" style="color:#0f766e;text-decoration:underline">${e(label)}</a>`;
+    `<a href="${e(url(path))}" style="color:#1c2b3a;text-decoration:underline">${e(label)}</a>`;
   const html: string[] = [
     '<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">',
     `<title>${e(subject)}</title></head>`,

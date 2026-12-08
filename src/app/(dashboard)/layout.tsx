@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { BottomNav, SideNav } from "@/components/dashboard/shell-nav";
+import { Logo } from "@/components/site/logo";
 import { brandStyle, companyDisplayName } from "@/lib/dashboard/brand";
 import { IconLogOut } from "@/components/ui/icons";
 import { getDashboardContext } from "@/lib/dashboard/context";
@@ -42,11 +43,8 @@ export default async function DashboardLayout({ children }: { children: ReactNod
       </a>
 
       <aside className="shell-sidebar">
-        <Link href="/pipeline" className="shell-brand px-2 no-underline">
-          <span className="shell-brand-mark" aria-hidden="true">
-            {initials(company)}
-          </span>
-          <span className="shell-brand-name">{company}</span>
+        <Link href="/pipeline" className="shell-brand px-2 no-underline" aria-label={`${company} : pipeline`}>
+          <Logo name={company} size="compact" />
         </Link>
         <SideNav {...nav} />
         <div className="mt-auto flex items-center gap-3 border-t border-border px-2 pt-4">
@@ -65,11 +63,8 @@ export default async function DashboardLayout({ children }: { children: ReactNod
 
       <div className="shell-column">
         <header className="shell-topbar">
-          <Link href="/pipeline" className="shell-brand no-underline">
-            <span className="shell-brand-mark" aria-hidden="true">
-              {initials(company)}
-            </span>
-            <span className="shell-brand-name">{company}</span>
+          <Link href="/pipeline" className="shell-brand no-underline" aria-label={`${company} : pipeline`}>
+            <Logo name={company} size="compact" />
           </Link>
           {accountMenu}
         </header>

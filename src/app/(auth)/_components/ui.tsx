@@ -7,8 +7,8 @@ import type { ComponentProps, ReactNode } from "react";
 export function PageTitle({ title, description }: { title: string; description?: ReactNode }) {
   return (
     <header className="mb-6 space-y-2">
-      <h1 className="text-2xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-50">{title}</h1>
-      {description ? <p className="text-sm leading-6 text-zinc-600 dark:text-zinc-400">{description}</p> : null}
+      <h1 className="font-display text-[1.75rem] leading-tight font-medium text-foreground">{title}</h1>
+      {description ? <p className="text-sm leading-6 text-muted-foreground">{description}</p> : null}
     </header>
   );
 }
@@ -24,18 +24,18 @@ export function Field({ id, label, hint, error, ...input }: FieldProps) {
   const hintId = hint ? `${id}-aide` : undefined;
   return (
     <div className="space-y-1.5">
-      <label htmlFor={id} className="block text-sm font-medium text-zinc-800 dark:text-zinc-200">
+      <label htmlFor={id} className="block text-sm font-medium text-foreground">
         {label}
       </label>
       <input
         id={id}
         aria-describedby={hintId}
         aria-invalid={error ? true : undefined}
-        className="block w-full rounded-lg border border-zinc-300 bg-white px-3 py-2.5 text-base text-zinc-900 shadow-sm outline-none transition placeholder:text-zinc-400 focus:border-teal-600 focus:ring-2 focus:ring-teal-600/30 aria-[invalid=true]:border-red-500 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-50"
+        className="block w-full rounded-lg border border-control bg-card px-3 py-2.5 text-base text-foreground shadow-sm outline-none transition placeholder:text-muted-foreground focus:border-brand-ink focus:ring-2 focus:ring-brand-ink/30 aria-[invalid=true]:border-danger"
         {...input}
       />
       {hint ? (
-        <p id={hintId} className="text-xs text-zinc-500 dark:text-zinc-400">
+        <p id={hintId} className="text-xs text-muted-foreground">
           {hint}
         </p>
       ) : null}
@@ -49,7 +49,7 @@ export function SubmitButton({ pending, children, pendingLabel }: { pending: boo
       type="submit"
       disabled={pending}
       aria-disabled={pending}
-      className="inline-flex w-full items-center justify-center rounded-lg bg-teal-700 px-4 py-3 text-base font-semibold text-white shadow-sm transition hover:bg-teal-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:cursor-not-allowed disabled:opacity-70"
+      className="inline-flex w-full items-center justify-center rounded-lg bg-brand px-4 py-3 text-base font-semibold text-brand-foreground shadow-sm transition hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-70"
     >
       {pending ? pendingLabel : children}
     </button>
@@ -62,7 +62,7 @@ export function FormError({ message }: { message: string | null | undefined }) {
   return (
     <p
       role="alert"
-      className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800 dark:border-red-900 dark:bg-red-950 dark:text-red-200"
+      className="rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-sm text-danger-strong"
     >
       {message}
     </p>
@@ -75,7 +75,7 @@ export function FormNotice({ message }: { message: string | null | undefined }) 
   return (
     <p
       role="status"
-      className="rounded-lg border border-teal-200 bg-teal-50 px-3 py-2 text-sm text-teal-900 dark:border-teal-900 dark:bg-teal-950 dark:text-teal-100"
+      className="rounded-lg border border-border bg-muted px-3 py-2 text-sm text-foreground"
     >
       {message}
     </p>
@@ -88,7 +88,7 @@ export function SignOutForm({ label = "Se déconnecter" }: { label?: string }) {
     <form action="/deconnexion" method="post" className="mt-6 text-center">
       <button
         type="submit"
-        className="text-sm font-medium text-zinc-600 underline underline-offset-4 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
+        className="text-sm font-medium text-muted-foreground underline underline-offset-4 hover:text-foreground"
       >
         {label}
       </button>

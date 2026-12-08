@@ -534,3 +534,4 @@ pnpm user:create-owner -- --email … --name "…"
 ```
 
 Documentation : `README.md` (installation), `docs/architecture.md`, `docs/conformite.md`, `docs/deploiement.md`, `docs/meta-lead-ads.md`, `docs/securite.md` (revue de sécurité et points à traiter avant la mise en ligne).
+- **5 – 6 déc.** — Phases 1 à 6 codées, mise en ligne Vercel, branchement Meta et WhatsApp, grille tarifaire, devis PDF.

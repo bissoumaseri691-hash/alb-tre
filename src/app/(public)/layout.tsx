@@ -1,5 +1,6 @@
 import type { CSSProperties, ReactNode } from "react";
 import Link from "next/link";
+import { Logo } from "@/components/site/logo";
 import { loadPublicCompany } from "./confidentialite/company";
 import { displayCompanyName, safeBrandColor } from "./confidentialite/identity";
 
@@ -20,7 +21,7 @@ export default async function PublicLayout({ children }: { children: ReactNode }
     <div className="flex min-h-full flex-1 flex-col" style={brandStyle}>
       <header className="border-b border-border bg-card">
         <div className="mx-auto flex w-full max-w-3xl items-center justify-between gap-4 px-4 py-4">
-          <span className="text-lg font-semibold text-brand">{name}</span>
+          <Logo name={name} size="compact" />
           {phone ? (
             <a href={`tel:${phone.replace(/[^\d+]/g, "")}`} className="text-sm font-medium text-muted-foreground">
               {phone}

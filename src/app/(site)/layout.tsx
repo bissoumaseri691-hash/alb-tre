@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { AdConsent } from "@/components/site/ad-consent";
 import { SiteFooter, SiteHeader } from "@/components/site/chrome";
-import { siteFontClasses } from "@/components/site/fonts";
 import { LandingMemo } from "@/components/site/origin-fields";
 import { CONSENT_PHOTO } from "@/content/photos";
 import { offeredServicePages } from "@/content/services";
@@ -35,7 +34,7 @@ export default async function SiteLayout({ children }: { children: ReactNode }) 
   // Pages de communes : seulement tant qu'une prestation de vitres est proposée.
   const communes = offeredWindowPlaces(offered).length > 0 ? publishedCommunes(site) : [];
   return (
-    <div className={`site ${siteFontClasses} flex min-h-full flex-1 flex-col`}>
+    <div className="site flex min-h-full flex-1 flex-col">
       <LandingMemo />
       <a href="#contenu" className="site-skip">
         Aller au contenu

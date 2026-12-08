@@ -22,7 +22,7 @@ export function TotpEnrollment({ suivant }: { suivant: string }) {
     return (
       <form action={startAction} className="space-y-5">
         <input type="hidden" name="suivant" value={suivant} />
-        <ol className="list-decimal space-y-2 pl-5 text-sm leading-6 text-zinc-700 dark:text-zinc-300">
+        <ol className="list-decimal space-y-2 pl-5 text-sm leading-6 text-foreground">
           <li>
             Installez une application d&apos;authentification sur votre téléphone (Google Authenticator,
             Microsoft Authenticator, 1Password, Aegis…).
@@ -41,7 +41,7 @@ export function TotpEnrollment({ suivant }: { suivant: string }) {
   return (
     <div className="space-y-6">
       <figure className="flex flex-col items-center gap-3">
-        <div className="rounded-xl bg-white p-3 ring-1 ring-zinc-200">
+        <div className="rounded-xl bg-card p-3 ring-1 ring-border">
           <Image
             src={enrollment.qrCodeDataUrl}
             alt="QR code à scanner avec votre application d'authentification"
@@ -50,25 +50,25 @@ export function TotpEnrollment({ suivant }: { suivant: string }) {
             unoptimized
           />
         </div>
-        <figcaption className="text-center text-sm text-zinc-600 dark:text-zinc-400">
+        <figcaption className="text-center text-sm text-muted-foreground">
           Scannez ce QR code avec votre application d&apos;authentification.
         </figcaption>
       </figure>
 
-      <details className="rounded-lg border border-zinc-200 p-3 text-sm dark:border-zinc-800">
-        <summary className="cursor-pointer font-medium text-zinc-800 dark:text-zinc-200">
+      <details className="rounded-lg border border-border p-3 text-sm">
+        <summary className="cursor-pointer font-medium text-foreground">
           Impossible de scanner ? Saisir la clé manuellement
         </summary>
-        <p className="mt-2 text-zinc-600 dark:text-zinc-400">
+        <p className="mt-2 text-muted-foreground">
           Dans l&apos;application, choisissez « Saisir une clé » (type : basé sur le temps) puis recopiez :
         </p>
         <code
-          className="mt-2 block break-all rounded-md bg-zinc-100 px-3 py-2 font-mono text-base tracking-wider text-zinc-900 select-all dark:bg-zinc-800 dark:text-zinc-50"
+          className="mt-2 block break-all rounded-md bg-muted px-3 py-2 font-mono text-base tracking-wider text-foreground select-all"
           aria-label="Clé secrète"
         >
           {groupSecret(enrollment.secret)}
         </code>
-        <p className="mt-2 text-xs text-zinc-500">Ne communiquez jamais cette clé : elle donne accès à votre compte.</p>
+        <p className="mt-2 text-xs text-muted-foreground">Ne communiquez jamais cette clé : elle donne accès à votre compte.</p>
       </details>
 
       <form action={confirmAction} className="space-y-5">

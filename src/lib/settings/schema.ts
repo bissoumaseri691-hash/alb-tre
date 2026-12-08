@@ -25,7 +25,7 @@ export const CompanySettingsSchema = z.object({
   telephone: z.string().default(""),
   email: z.string().default(""),
   siteWeb: z.string().default(""),
-  couleurPrincipale: z.string().default("#0f766e"),
+  couleurPrincipale: z.string().default("#1c2b3a"),
   /** Lien direct vers la demande d'avis Google (phase 3). */
   lienAvisGoogle: z.string().default(""),
   /** Mentions pour le PDF (phase 2) — à valider par le comptable. */
@@ -372,7 +372,7 @@ export const SETTINGS_DEFAULTS: { [K in SettingKey]: SettingValue<K> } = {
     telephone: "",
     email: "",
     siteWeb: "",
-    couleurPrincipale: "#0f766e",
+    couleurPrincipale: "#1c2b3a",
     lienAvisGoogle: "",
     assuranceRcPro: "",
     formeJuridique: "",

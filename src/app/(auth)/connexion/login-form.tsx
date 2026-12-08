@@ -41,7 +41,7 @@ export function LoginForm({ suivant, notice }: { suivant: string; notice: string
       <p className="text-center text-sm">
         <Link
           href="/mot-de-passe-oublie"
-          className="font-medium text-teal-800 underline underline-offset-4 hover:text-teal-950 dark:text-teal-300"
+          className="font-medium text-brand-ink underline underline-offset-4 hover:text-foreground"
         >
           Mot de passe oublié ?
         </Link>

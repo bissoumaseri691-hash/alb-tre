@@ -13,7 +13,7 @@ import {
 } from "./brand";
 
 const WHITE = "#ffffff";
-const PAGE_BACKGROUND = "#f8fafc";
+const PAGE_BACKGROUND = "#f3efe7";
 
 describe("validation de la couleur de la société", () => {
   it("accepte un code hexadécimal à 3 ou 6 chiffres et le normalise", () => {
@@ -70,8 +70,8 @@ describe("contraste", () => {
     expect(contrastRatio("#000000", WHITE)).toBeCloseTo(21, 5);
     expect(contrastRatio(WHITE, "#000000")).toBeCloseTo(21, 5);
     expect(contrastRatio("#777777", "#777777")).toBe(1);
-    // Valeur de référence : la couleur neutre sur blanc.
-    expect(contrastRatio(DEFAULT_BRAND_COLOR, WHITE)).toBeCloseTo(5.47, 1);
+    // Valeur de référence : la couleur par défaut (Encre de la charte) sur blanc.
+    expect(contrastRatio(DEFAULT_BRAND_COLOR, WHITE)).toBeCloseTo(14.42, 1);
   });
 });
 

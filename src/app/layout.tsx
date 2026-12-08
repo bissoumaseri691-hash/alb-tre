@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { siteFontClasses } from "@/components/site/fonts";
 import "./globals.css";
 
 /**
@@ -37,14 +38,14 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   // Même valeur que `--brand` dans globals.css et `theme_color` dans manifest.ts.
-  themeColor: "#0f766e",
+  themeColor: "#1c2b3a",
   width: "device-width",
   initialScale: 1,
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="fr" className="h-full antialiased">
+    <html lang="fr" className={`${siteFontClasses} h-full antialiased`}>
       <body className="flex min-h-full flex-col bg-background text-foreground">{children}</body>
     </html>
   );
