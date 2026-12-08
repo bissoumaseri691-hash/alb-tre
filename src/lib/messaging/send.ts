@@ -268,7 +268,8 @@ export function buildEmailFooter(company: Company, unsubscribeUrl: string, purpo
   const identity = [
     company.nom,
     company.raisonSociale && company.raisonSociale !== company.nom ? company.raisonSociale : null,
-    company.adresse || null,
+    // Adresse publique d'abord (siège au domicile du dirigeant) : la rue ne part pas dans les emails.
+    company.adressePublique.trim() || company.adresse || null,
     company.siret ? `SIRET ${company.siret}` : null,
   ]
     .filter((part): part is string => Boolean(part))

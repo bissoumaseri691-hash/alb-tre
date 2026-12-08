@@ -1,6 +1,6 @@
 # État du projet
 
-Dernière mise à jour : 8 décembre 2026, 0 h 30.
+Dernière mise à jour : 8 décembre 2026, 1 h 20.
 
 Ce fichier dit où en est le projet et comment le reprendre. Il doit rester **court** (moins de 150 lignes) : une conversation neuve le lit en entier. Le cahier des charges est `SPEC.md`, les règles de code `CLAUDE.md`. Tout le détail d'avant (décisions, essais, identifiants, incidents) est dans `docs/historique.md` : ne pas le lire en entier, chercher la section utile (`grep -n "^## " docs/historique.md`).
 
@@ -88,6 +88,7 @@ Autres documents : `docs/architecture.md`, `docs/deploiement.md`, `docs/securite
 
 ## Journal (les plus récents en premier)
 
+- **8 déc., 1 h 20** — Pied de page des emails : l'adresse affichée sur le site remplace celle du siège (la rue partait encore dans les emails). Maquettes des emails aux couleurs d'Albâtre validées par le dirigeant (bloc d'étoiles Google au-dessus de la carte de visite), 4 emails d'essai livrés à ses deux adresses ; rien n'est encore branché dans l'application (reste à coder : rendu HTML des modèles, modèle « rendez-vous confirmé », liens Google dans Réglages > Société).
 - **8 déc., 0 h 30** — Demandes du dirigeant, en ligne (`73244da`) : email de contact `devis@albatre-nettoyage.fr` et site web = nouveau domaine (réglage Société) ; **le siège est son domicile : la rue ne doit plus apparaître** → retirée du pied de page, des données structurées (commune seule), de la politique de confidentialité, des jeux d'essai et des docs ; nouveau réglage `societe.adressePublique` (« 77000 Melun » en base réelle) pour les mentions légales ; devis et contrats inchangés ; « Un seul interlocuteur » → « Un suivi de bout en bout ».
 - **7 déc., 21 h** — Domaine `albatre-nettoyage.fr` branché : DNS saisis par le dirigeant, site en HTTPS, `www` → domaine nu, `APP_URL` changée, Resend vérifié, clé d'envoi et `EMAIL_FROM` dans Vercel, production redéployée, email d'essai livré à `devis@albatre-nettoyage.fr`. WhatsApp client mis en attente (2e numéro dédié choisi).
 - **7 déc., 19 h** — Menu hamburger sous 1024 px (`mobile-nav.tsx` ; sur téléphone l'appel passe de l'en-tête au menu) et photo de l'équipe dans le bandeau cookies (`CONSENT_PHOTO`, thème vitres). En ligne (`82e5649`), vérifié sur le vrai site à 320 et 390 px.

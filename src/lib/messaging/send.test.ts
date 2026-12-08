@@ -6,6 +6,7 @@ import { getSetting, setSetting, SETTINGS_DEFAULTS } from "@/lib/settings";
 import { addOptOut } from "./opt-out";
 import { createFakeEmailProvider, createFakeSmsProvider, type FakeEmailProvider, type FakeSmsProvider } from "./providers";
 import {
+  buildEmailFooter,
   ApprovalNotGrantedError,
   EN_FILE_LEASE_MS,
   MessageSendError,
@@ -97,6 +98,13 @@ describe("sendTemplatedMessage — envoi réel", () => {
     const out = await sendTemplatedMessage(deps(), input({ contactId: contact.id, leadId: lead.id }));
     expect(out.status).toBe("envoye");
     expect(email.sent[0].replyTo).toBe("contact@exemple.fr");
+  });
+
+  it("pied de page : l'adresse affichée sur le site remplace celle du siège (siège au domicile)", () => {
+    const company = { ...SETTINGS_DEFAULTS.societe, nom: COMPANY, adresse: "1 rue de la Gare, 77000 Melun", adressePublique: "77000 Melun" };
+    const footer = buildEmailFooter(company, "https://app.exemple.fr/desinscription?t=x", "reponse_demande");
+    expect(footer).toContain("77000 Melun");
+    expect(footer).not.toContain("rue de la Gare");
   });
 
   it("email : envoyé avec mention IA, pied de page de désinscription et clé d'idempotence", async () => {
