@@ -53,6 +53,13 @@ describe("haut de l'accueil", () => {
     expect(faqFor("vitres").some((f) => f.question.includes("reste une trace"))).toBe(false);
     expect(faqFor("vitres").some((f) => f.question.includes("s'il pleut"))).toBe(true);
     expect(faqFor("nettoyage", { guarantee: true }).some((f) => f.question.includes("trace") || f.question.includes("pleut"))).toBe(false);
+    // Délai du devis, portée de la remise et week-end : annoncés seulement s'ils sont réglés.
+    expect(withFormulas[0].title).toBe("Devis gratuit en 2 minutes");
+    expect(heroCommitments("vitres", { formulas: true, quoteWithinHours: 24 })[0].title).toBe("Devis gratuit sous 24 h");
+    expect(withFormulas[2].text).toContain("remise à chaque passage");
+    expect(heroCommitments("vitres", { formulas: true, discountScope: "dès le 2e passage" })[2].text).toContain("remise dès le 2e passage");
+    expect(faqFor("vitres").some((f) => f.question.includes("week-end"))).toBe(false);
+    expect(faqFor("vitres", { weekend: true }).some((f) => f.question.includes("week-end"))).toBe(true);
     // Rendez-vous et intervention ne sont pas forcément assurés par la même personne : on ne le promet pas.
     for (const c of [...withFormulas, ...COMMITMENTS]) expect(`${c.title} ${c.text}`).not.toMatch(/même personne|seul interlocuteur|un interlocuteur/i);
   });

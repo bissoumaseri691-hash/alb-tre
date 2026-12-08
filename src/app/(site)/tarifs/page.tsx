@@ -91,7 +91,14 @@ function PriceTable({ table, title, id, showTax }: { table: PublicPriceTable; ti
           <Row key={row.item} label={row.label} value={euros(row.cents)} />
         ))}
         {table.verandaCents !== null ? <Row label="Véranda (forfait)" value={euros(table.verandaCents)} /> : null}
-        <Row label="Minimum par passage" value={euros(table.minimumCents)} muted />
+        {table.oneOffMinimumCents !== null ? (
+          <>
+            <Row label="Minimum par passage régulier" value={euros(table.minimumCents)} muted />
+            <Row label="Minimum pour un passage unique" value={euros(table.oneOffMinimumCents)} muted />
+          </>
+        ) : (
+          <Row label="Minimum par passage" value={euros(table.minimumCents)} muted />
+        )}
       </dl>
     </article>
   );
@@ -157,7 +164,7 @@ export default async function PricesPage() {
   const sharedTax = !prices.pros || prices.pros.taxLabel === prices.particuliers?.taxLabel ? (prices.particuliers?.taxLabel ?? null) : null;
   const variationCards = [
     prices.formulas.length > 0
-      ? { title: "Passage régulier", rows: prices.formulas.map((f) => ({ label: FREQUENCY_TEXT[f.frequency], value: f.discountLabel })) }
+      ? { title: prices.formulas.some((f) => f.fromSecond) ? "Passage régulier, dès le 2e passage" : "Passage régulier", rows: prices.formulas.map((f) => ({ label: FREQUENCY_TEXT[f.frequency], value: f.discountLabel })) }
       : null,
     prices.adjustments.length > 0 ? { title: "Selon vos vitres", rows: prices.adjustments } : null,
     prices.travel.length > 0
@@ -225,6 +232,7 @@ export default async function PricesPage() {
                   {ex.regular ? (
                     <p className="mt-1 text-[#3C4956]">
                       ou {euros(ex.regular.cents)} {ex.regular.label}
+                      {ex.regular.fromSecond ? " (dès le 2e passage)" : ""}
                     </p>
                   ) : null}
                   {prices.vatFranchise ? null : <p className="mt-1 text-sm text-[#5B6670]">{ex.taxLabel}</p>}
@@ -252,6 +260,12 @@ export default async function PricesPage() {
                 {prices.pros ? (
                   <>
                     , <span className="whitespace-nowrap">{euros(prices.pros.minimumCents)}</span> pour un commerce ou des bureaux
+                    {prices.pros.oneOffMinimumCents !== null ? (
+                      <>
+                        {" "}
+                        (<span className="whitespace-nowrap">{euros(prices.pros.oneOffMinimumCents)}</span> pour un passage unique)
+                      </>
+                    ) : null}
                   </>
                 ) : null}
                 .

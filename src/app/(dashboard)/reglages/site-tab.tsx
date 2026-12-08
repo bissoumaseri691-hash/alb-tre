@@ -7,7 +7,7 @@ import { Card } from "@/components/ui/page";
 import { COMMUNES } from "@/content/communes";
 import { SERVICES, SERVICE_KEYS } from "@/lib/domain";
 import type { SettingValue } from "@/lib/settings";
-import { saveChecklistAction, saveOfferedServicesAction, saveSiteAction, saveSitePricesAction } from "./actions";
+import { saveChecklistAction, saveOfferedServicesAction, saveSiteAction, saveSitePricesAction, saveSitePromisesAction } from "./actions";
 
 const EXTRA_SECTOR_ROWS = 2;
 
@@ -87,6 +87,42 @@ export function SiteTab({
           <p className="field-hint mt-2">
             Recherches fréquentes : « prix laveur de vitres », « tarif nettoyage vitres ». Sans grille des particuliers, la page n&apos;existe pas.
           </p>
+        </ActionForm>
+      </Card>
+
+      <Card
+        title="Promesses du site"
+        description="Ce que le site annonce en haut de page. Vide, à 0 ou décoché : la mention n'apparaît pas. N'annonce que ce que tu tiens vraiment."
+      >
+        <ActionForm action={saveSitePromisesAction} submitLabel="Enregistrer">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label htmlFor="site-whatsapp" className="field-label">
+                Numéro WhatsApp affiché
+              </label>
+              <input id="site-whatsapp" name="whatsapp" className="control" maxLength={30} inputMode="tel" defaultValue={site.whatsapp} placeholder="Ex. : 07 12 34 56 78" />
+              <p className="field-hint">Bouton « Envoyer mes photos sur WhatsApp ». Les visiteurs écrivent à ce numéro.</p>
+            </div>
+            <div>
+              <label htmlFor="site-devis-heures" className="field-label">
+                Devis envoyé sous (heures)
+              </label>
+              <input
+                id="site-devis-heures"
+                name="devisSousHeures"
+                className="control"
+                inputMode="numeric"
+                maxLength={3}
+                defaultValue={site.devisSousHeures > 0 ? String(site.devisSousHeures) : ""}
+                placeholder="Ex. : 24"
+              />
+              <p className="field-hint">Affiche « Devis gratuit sous 24 h ».</p>
+            </div>
+          </div>
+          <label className="mt-4 flex items-center gap-3 text-sm">
+            <input type="checkbox" name="interventionWeekend" defaultChecked={site.interventionWeekend} className="size-4" />
+            Interventions possibles le week-end, sur demande
+          </label>
         </ActionForm>
       </Card>
 

@@ -12,6 +12,7 @@ import type { Db } from "@/db/types";
 import { can } from "@/lib/auth/roles";
 import { SERVICE_KEYS, type ServiceKey } from "@/lib/domain";
 import { updateSetting } from "@/lib/settings";
+import { whatsappHref } from "@/lib/site/identity";
 import { actionError, actionErrorFromZod, actionOk, type ActionResult } from "./context";
 import { FORBIDDEN, formObject, type Actor } from "./settings";
 
@@ -75,6 +76,26 @@ export async function saveSitePricesSettings(db: Db, actor: Actor, form: FormDat
       ? "Page Tarifs publiée : elle affiche les prix de la grille tarifaire des vitres."
       : "Page Tarifs retirée : le site n'affiche plus aucun prix.",
   );
+}
+
+/**
+ * Promesses annoncées sur le site : numéro WhatsApp public, délai d'envoi du devis, week-end.
+ * Rien n'est affiché tant que le champ est vide, à 0 ou décoché.
+ */
+export async function saveSitePromisesSettings(db: Db, actor: Actor, form: FormData): Promise<ActionResult> {
+  if (!can(actor, "settings:edit")) return actionError(FORBIDDEN);
+  const whatsapp = String(form.get("whatsapp") ?? "").trim();
+  if (whatsapp !== "" && whatsappHref(whatsapp) === null) {
+    return actionError("Numéro WhatsApp illisible.", { whatsapp: "Numéro attendu : 07 12 34 56 78 ou +33 7 12 34 56 78." });
+  }
+  const rawDelay = String(form.get("devisSousHeures") ?? "").trim();
+  const devisSousHeures = rawDelay === "" ? 0 : Number(rawDelay);
+  if (!/^\d{0,3}$/.test(rawDelay) || devisSousHeures > 168) {
+    return actionError("Délai du devis illisible.", { devisSousHeures: "Nombre d'heures attendu (ex. 24), ou vide." });
+  }
+  const interventionWeekend = form.get("interventionWeekend") === "on";
+  await updateSetting(db, "site", actor.id, (current) => ({ ...current, whatsapp, devisSousHeures, interventionWeekend }));
+  return actionOk("Promesses du site enregistrées : le site est à jour.");
 }
 
 const ChecklistFormSchema = z.object({

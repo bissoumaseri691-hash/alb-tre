@@ -99,7 +99,7 @@ export type ContractBuildInput = {
   terms: SettingValue<"contrat">;
 };
 
-/** Montants du contrat : prix courant d'un passage, premier passage à part si l'offre de bienvenue s'applique. */
+/** Montants du contrat : prix courant d'un passage, premier passage à part s'il a un autre prix (offre de bienvenue, remise dès le 2e passage). */
 function contractPrices(quote: QuoteDocument, frequency: ContractFrequency): ContractDocument["prix"] {
   const total = { htCents: quote.totalHtCents, ttcCents: quote.totalTtcCents };
   const following = quote.passagesSuivants ? { htCents: quote.passagesSuivants.totalHtCents, ttcCents: quote.passagesSuivants.totalTtcCents } : null;
@@ -167,7 +167,8 @@ export function contractArticles(input: ContractBuildInput & { prix: ContractDoc
 
   const priceLines = prix.premierPassage
     ? [
-        `Premier passage (offre de bienvenue) : ${contractPrice(prix.premierPassage, prix.tauxTvaBp)}.`,
+        // Moins cher que les suivants : offre de bienvenue ; sinon c'est le passage sans la remise de fréquence.
+        `${prix.premierPassage.ttcCents < prix.parPassage.ttcCents ? "Premier passage (offre de bienvenue)" : "Premier passage (sans la remise de passage régulier)"} : ${contractPrice(prix.premierPassage, prix.tauxTvaBp)}.`,
         `Passages suivants : ${contractPrice(prix.parPassage, prix.tauxTvaBp)} par passage.`,
       ]
     : [`${contractPrice(prix.parPassage, prix.tauxTvaBp)} par passage.`];

@@ -25,6 +25,8 @@ export type PublicPriceTable = {
   rows: PublicPriceRow[];
   /** Minimum par passage. */
   minimumCents: number;
+  /** Minimum d'un passage unique, s'il diffère du minimum par passage ; sinon null. */
+  oneOffMinimumCents: number | null;
   /** Forfait véranda ; null = pas de forfait (sur visite). */
   verandaCents: number | null;
   /** « TVA non applicable, art. 293 B du CGI », « TTC » ou « HT ». */
@@ -42,7 +44,7 @@ export type PriceExample = {
   /** Le minimum par passage s'applique : le prix dépasse la somme des vitres. */
   minimumApplied: boolean;
   /** Prix d'un passage avec la formule régulière la plus courante, si elle a une remise. */
-  regular: { label: string; cents: number } | null;
+  regular: { label: string; cents: number; fromSecond: boolean } | null;
   taxLabel: string;
 };
 
@@ -91,10 +93,12 @@ function table(stored: StoredWindowGrid | null, config: PricingConfig, audience:
     return article && article.prixCents > 0 ? [{ item, label: WINDOW_ITEM_LABELS[item], cents: shown(article.prixCents, config, audience) }] : [];
   });
   if (rows.length === 0) return null;
+  const oneOff = stored.grid.minimumPonctuelCents ?? null;
   return {
     audience,
     rows,
     minimumCents: shown(stored.minimumCents, config, audience),
+    oneOffMinimumCents: oneOff !== null && oneOff !== stored.minimumCents ? shown(oneOff, config, audience) : null,
     verandaCents: stored.grid.veranda && stored.grid.veranda.prixCents > 0 ? shown(stored.grid.veranda.prixCents, config, audience) : null,
     taxLabel: taxLabel(config, audience),
   };
@@ -108,13 +112,14 @@ function adjustments(stored: StoredWindowGrid, config: PricingConfig): PriceAdju
   if (g.petitsCarreauxBp > 0) out.push({ label: "Petits carreaux", value: `+${formatPercent(g.petitsCarreauxBp)}` });
   if (g.encadrementsBp > 0) out.push({ label: "Cadres et rebords", value: `+${formatPercent(g.encadrementsBp)}` });
   if (g.salissureBp.tres_sale > BP_ONE) out.push({ label: "Vitres très encrassées", value: `+${formatPercent(g.salissureBp.tres_sale - BP_ONE)}` });
+  if ((g.finDeChantierBp ?? 0) > 0) out.push({ label: "Fin de chantier (peinture, colle)", value: `+${formatPercent(g.finDeChantierBp ?? 0)}` });
   const { aPartirDe, parEtageCents } = g.etageSansAscenseur;
   if (parEtageCents > 0) {
     out.push({ label: `Sans ascenseur, dès le ${aPartirDe}ᵉ étage`, value: `+${euros(shown(parEtageCents, config, "particuliers"))} par étage` });
   }
   for (const [height, label] of [
-    ["un_etage", "Maison à un étage"],
-    ["plusieurs_etages", "Maison à plusieurs étages"],
+    ["un_etage", "Travail en hauteur (vitres à l'étage)"],
+    ["plusieurs_etages", "2 étages ou plus"],
   ] as const) {
     const bp = g.hauteurBp[height];
     if (bp === null) out.push({ label, value: "sur visite" });
@@ -197,15 +202,20 @@ function examples(input: PricesInput, formulas: SiteFormula[]): PriceExample[] {
         input.config,
       );
       if (result.kind !== "devis") return null;
+      // Formule dont le 1er passage a un autre prix : le prix courant est celui des passages suivants.
+      const following = result.followingPassages;
+      const amount = following ?? result;
       return {
-        cents: spec.audience === "particuliers" ? result.totalTtcCents : result.totalHtCents,
+        cents: spec.audience === "particuliers" ? amount.totalTtcCents : amount.totalHtCents,
         minimumApplied: result.lines.some((l) => l.code === "minimum"),
+        fromSecond: following !== null,
       };
     };
     const once = price("une_fois");
     if (once === null) return [];
     const oneOff = once.cents;
-    const regularCents = formula ? (price(formula.frequency)?.cents ?? null) : null;
+    const regular = formula ? price(formula.frequency) : null;
+    const regularCents = regular?.cents ?? null;
     return [
       {
         audience: spec.audience,
@@ -213,7 +223,10 @@ function examples(input: PricesInput, formulas: SiteFormula[]): PriceExample[] {
         detail: spec.detail,
         oneOffCents: oneOff,
         minimumApplied: once.minimumApplied,
-        regular: formula && regularCents !== null && regularCents < oneOff ? { label: FREQUENCY_ADJECTIVE[formula.frequency], cents: regularCents } : null,
+        regular:
+          formula && regular && regularCents !== null && regularCents < oneOff
+            ? { label: FREQUENCY_ADJECTIVE[formula.frequency], cents: regularCents, fromSecond: regular.fromSecond }
+            : null,
         taxLabel: taxLabel(input.config, spec.audience),
       },
     ];
@@ -224,7 +237,7 @@ function examples(input: PricesInput, formulas: SiteFormula[]): PriceExample[] {
 export function publicPrices(input: PricesInput): PublicPrices | null {
   const particuliers = table(input.particuliers, input.config, "particuliers");
   if (!particuliers || !input.particuliers) return null;
-  const formulas = siteFormulas(input.particuliers.grid.frequenceRemiseBp);
+  const formulas = siteFormulas(input.particuliers.grid.frequenceRemiseBp, input.particuliers.grid.remiseDesLe2ePassage === true);
   const tranches = input.config.travelFees.tranches;
   const travel = tranches.some((t) => t.montantCents > 0)
     ? tranches.map((t, i) => ({
@@ -261,7 +274,9 @@ export function pricesFaq(prices: PublicPrices, where: string | null): Array<{ q
   if (prices.formulas.length > 0) {
     items.push({
       question: "Est-ce moins cher avec un passage régulier ?",
-      answer: `Oui : ${prices.formulas.map((f) => `${f.discountLabel} ${FREQUENCY_ADJECTIVE[f.frequency]}`).join(", ")}, sans engagement de durée.`,
+      answer:
+        `Oui : ${prices.formulas.map((f) => `${f.discountLabel} ${FREQUENCY_ADJECTIVE[f.frequency]}`).join(", ")}, sans engagement de durée.` +
+        (prices.formulas.some((f) => f.fromSecond) ? " La remise s'applique dès le 2e passage." : ""),
     });
   }
   if (p) {

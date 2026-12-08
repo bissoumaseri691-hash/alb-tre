@@ -4,9 +4,11 @@
  * Clips tournés par d'autres laveurs de vitres, utilisés avec leur autorisation (déclaration du
  * dirigeant, 7 décembre 2026). Sans mention de source sur la page (choix du dirigeant) : les
  * textes décrivent le geste et ne les présentent jamais comme les chantiers ou l'équipe de la
- * société. Aucun signe d'un autre pays (drapeau…) ni visage reconnaissable dans les extraits.
+ * société. Aucun signe d'un autre pays (drapeau…) ni visage reconnaissable dans les extraits :
+ * « On mouille » commence une fois la vitre couverte de mousse, qui masque le laveur (recoupé le
+ * 8 décembre 2026 à la demande du dirigeant), et son image d'attente est prise à ce moment-là.
  *
- * Fichiers dans `public/videos/` : verticaux (9:16), courts (7 à 8 s, lus en boucle), SANS PISTE
+ * Fichiers dans `public/videos/` : verticaux (9:16), courts (6 à 8 s, lus en boucle), SANS PISTE
  * AUDIO (le son d'origine est retiré, pas seulement coupé à la lecture), H.264 360 x 640 sans
  * métadonnées (ni lieu ni appareil), environ 2 Mo chacun, avec une image d'attente JPEG. Montés
  * avec `scripts/clip-video.swift` (AVFoundation, macOS) : piste vidéo seule, extrait choisi,
@@ -33,7 +35,7 @@ export const SITE_VIDEOS: readonly SiteVideo[] = [
     poster: "/videos/vitres-mouiller.jpg",
     title: "On mouille",
     caption: "Le mouilleur couvre toute la vitre de produit, en grands gestes, pour décoller la saleté.",
-    alt: "Derrière une baie vitrée, un laveur passe un mouilleur vert en grands cercles, la mousse blanche couvre le verre",
+    alt: "Derrière une baie vitrée couverte de mousse blanche, un mouilleur vert passe en grands cercles sur le verre",
   },
   {
     src: "/videos/vitres-raclette.mp4",

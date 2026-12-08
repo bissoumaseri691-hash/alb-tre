@@ -390,3 +390,79 @@ describe("offre de bienvenue (1re intervention)", () => {
     });
   });
 });
+
+describe("remise dès le 2e passage, minimum du passage unique, fin de chantier (8 décembre 2026)", () => {
+  // Maison : 8 fenêtres (80 €) + 2 baies (50 €) = 130 € de prestations, plain-pied, 5 km.
+  const HOME = house({ fenetres: 8, baies: 2 });
+  const QUARTERLY = house({ fenetres: 8, baies: 2 }, { frequence: "trimestriel" });
+  const FROM_SECOND: StoredWindowGrid = { grid: { ...GRID, remiseDesLe2ePassage: true }, minimumCents: 6000 };
+
+  it("38. formule régulière : 1er passage sans la remise, passages suivants avec", () => {
+    const q = quote(input(QUARTERLY), FROM_SECOND);
+    expect(q.lines.some((l) => l.code === "frequence")).toBe(false);
+    expect(q.totalHtCents).toBe(13000);
+    // Passages suivants : 130 € - 15 % = 110,50 € → 111 € à l'euro.
+    expect(q.followingPassages).toEqual({
+      totalHtCents: 11100,
+      totalTtcCents: 11100,
+      mention: "1er passage sans la remise de passage régulier. Passages suivants (tous les 3 mois) : 111,00 € par passage, remise de passage régulier (-15 %) comprise.",
+    });
+    // Passage unique : rien ne change. Grille sans le réglage : remise dès le 1er passage.
+    expect(quote(input(HOME), FROM_SECOND)).toMatchObject({ totalHtCents: 13000, followingPassages: null });
+    expect(quote(input(QUARTERLY))).toMatchObject({ totalHtCents: 11100, followingPassages: null });
+  });
+
+  it("39. avec l'offre de bienvenue : elle s'applique au 1er passage, même plus faible que la remise de fréquence", () => {
+    const q = quote(input(QUARTERLY, { welcomeOffer: { remiseBp: 1000, libelle: "Offre de bienvenue" } }), FROM_SECOND);
+    expect(amounts(q)).toMatchObject({ bienvenue: -1300 });
+    expect(q.lines.some((l) => l.code === "frequence")).toBe(false);
+    expect(q.totalHtCents).toBe(11700);
+    expect(q.assumptions.some((a) => a.includes("non appliquée"))).toBe(false);
+    expect(q.followingPassages).toEqual({
+      totalHtCents: 11100,
+      totalTtcCents: 11100,
+      mention: "Offre valable pour la 1re intervention. Passages suivants (tous les 3 mois) : 111,00 € par passage, remise de passage régulier (-15 %) comprise.",
+    });
+  });
+
+  it("40. passage « suivant » : remise de fréquence, jamais d'offre de bienvenue ni de passages suivants", () => {
+    const q = quote(input(QUARTERLY, { passage: "suivant", welcomeOffer: { remiseBp: 2000, libelle: "Offre de bienvenue" } }), FROM_SECOND);
+    expect(amounts(q)).toMatchObject({ frequence: -1950 });
+    expect(q.lines.some((l) => l.code === "bienvenue")).toBe(false);
+    expect(q.totalHtCents).toBe(11100);
+    expect(q.followingPassages).toBeNull();
+  });
+
+  it("41. minimum du passage unique : plus élevé que celui des passages réguliers", () => {
+    const stored: StoredWindowGrid = { grid: { ...GRID, minimumPonctuelCents: 8000 }, minimumCents: 6000 };
+    // 3 fenêtres = 30 € : complément jusqu'à 80 € pour un passage unique.
+    const once = quote(input(house({ fenetres: 3 })), stored);
+    expect(amounts(once)).toMatchObject({ minimum: 5000 });
+    expect(once.totalHtCents).toBe(8000);
+    // Tous les 3 mois : 30 € - 15 % = 25,50 € ; complément jusqu'au minimum général de 60 €.
+    const regular = quote(input(house({ fenetres: 3 }, { frequence: "trimestriel" })), stored);
+    expect(amounts(regular)).toMatchObject({ frequence: -450, minimum: 3450 });
+    expect(regular.totalHtCents).toBe(6000);
+    // Non réglé (absent ou null) : le minimum général.
+    expect(quote(input(house({ fenetres: 3 })), { grid: { ...GRID, minimumPonctuelCents: null }, minimumCents: 6000 }).totalHtCents).toBe(6000);
+    expect(quote(input(house({ fenetres: 3 }))).totalHtCents).toBe(6000);
+  });
+
+  it("42. fin de chantier : +40 % sur les vitres, à la place du coefficient de salissure", () => {
+    const stored: StoredWindowGrid = { grid: { ...GRID, finDeChantierBp: 4000 }, minimumCents: 6000 };
+    const works = house({ fenetres: 8, baies: 2 }, { options: ["finDeChantier"] });
+    const q = quote(input(works, { soilingLevel: "tres_sale" }), stored);
+    expect(amounts(q)).toMatchObject({ fin_de_chantier: 5200 });
+    expect(q.lines.find((l) => l.code === "fin_de_chantier")?.label).toBe("Fin de chantier : peinture, colle, ciment (+40 %)");
+    expect(q.lines.some((l) => l.code === "salissure")).toBe(false);
+    expect(q.totalHtCents).toBe(18200);
+    // Temps : 8 × 6 + 2 × 12 = 72 min, +40 % = 100,8 → 105 min.
+    expect(q.estimatedMinutes).toBe(105);
+    // Sans la case cochée : le coefficient « très sale » (+50 %) s'applique comme avant.
+    expect(quote(input(HOME, { soilingLevel: "tres_sale" }), stored).totalHtCents).toBe(19500);
+    // Case cochée mais majoration non réglée : salissure habituelle, et la personne qui valide est prévenue.
+    const unset = quote(input(works, { soilingLevel: "tres_sale" }));
+    expect(unset.totalHtCents).toBe(19500);
+    expect(unset.assumptions).toContain("Fin de chantier signalée : aucune majoration réglée dans la grille, prix à vérifier.");
+  });
+});

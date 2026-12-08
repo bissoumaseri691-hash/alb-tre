@@ -38,6 +38,18 @@ export type WindowGrid = {
   frequenceRemiseBp: Record<WindowFrequency, number>;
   /** Au-delà de ce nombre de vitres : visite nécessaire (commerces, copropriétés) ; null = jamais. */
   visiteAuDelaDeVitres: number | null;
+  /**
+   * Majoration « fin de chantier » (traces de peinture, colle, ciment), sur le prix des vitres ;
+   * elle remplace l'ajustement de salissure. Absente ou 0 : aucune majoration.
+   */
+  finDeChantierBp?: number;
+  /** Minimum de facturation d'un passage unique (centimes HT) ; absent ou null : le minimum général. */
+  minimumPonctuelCents?: number | null;
+  /**
+   * Remise de fréquence à partir du 2e passage : le 1er passage d'une formule régulière est au
+   * tarif sans remise (décision du dirigeant, 8 décembre 2026). Absent ou false : dès le 1er.
+   */
+  remiseDesLe2ePassage?: boolean;
 };
 
 /** Grille enregistrée : la grille et le minimum de facturation (centimes HT). */

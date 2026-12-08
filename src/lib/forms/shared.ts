@@ -125,6 +125,7 @@ export const WINDOW_EXTRA_FIELDS = {
   veranda: "extraVeranda",
   petitsCarreaux: "extraSmallPanes",
   encadrements: "extraFrames",
+  finDeChantier: "extraAfterWorks",
 } as const;
 
 /** Champs propres au formulaire vitres. Absents du formulaire complet (/demande). */
@@ -252,6 +253,7 @@ export const DEMANDE_FIELD_LABELS: Record<DemandeField, string> = {
   extraVeranda: "Véranda",
   extraSmallPanes: "Petits carreaux",
   extraFrames: "Cadres et rebords",
+  extraAfterWorks: "Après des travaux",
   timing: "Délai souhaité",
 };
 

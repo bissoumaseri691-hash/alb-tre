@@ -2,7 +2,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createTestDb, type TestDb } from "@/db/testing";
 import { insertUser } from "@/lib/crm/test-fixtures";
-import { parseCitycodes, saveChecklistSettings, saveOfferedServices, saveSitePricesSettings, saveSiteSettings } from "@/lib/dashboard/site-settings";
+import { parseCitycodes, saveChecklistSettings, saveOfferedServices, saveSitePricesSettings, saveSitePromisesSettings, saveSiteSettings } from "@/lib/dashboard/site-settings";
 import { getSetting, seedDefaultSettings } from "@/lib/settings";
 
 let t: TestDb;
@@ -67,6 +67,9 @@ describe("zone présentée sur le site", () => {
       nomZone: "Sud Seine-et-Marne",
       secteurs: [{ nom: "Secteur Melun", ville: "Melun", communes: ["77288", "77285"] }],
       afficherTarifs: false,
+      whatsapp: "",
+      devisSousHeures: 0,
+      interventionWeekend: false,
     });
     expect(await saveSiteSettings(t.db, owner, form([["secteur_0_nom", "Secteur sans ville"]]))).toMatchObject({ ok: false });
     expect(await saveSiteSettings(t.db, owner, form([["secteur_0_nom", "S"], ["secteur_0_ville", "V"], ["secteur_0_communes", "Melun"]]))).toMatchObject({ ok: false });
@@ -85,6 +88,24 @@ describe("page Tarifs du site", () => {
     expect((await saveSitePricesSettings(t.db, owner, form([]))).ok).toBe(true);
     expect((await getSetting(t.db, "site")).afficherTarifs).toBe(false);
     expect(await saveSitePricesSettings(t.db, employee, form([["afficherTarifs", "on"]]))).toMatchObject({ ok: false });
+  });
+});
+
+describe("promesses du site", () => {
+  it("rien n'est annoncé par défaut ; WhatsApp, délai du devis et week-end enregistrés ; refusé à un employé", async () => {
+    expect(await getSetting(t.db, "site")).toMatchObject({ whatsapp: "", devisSousHeures: 0, interventionWeekend: false });
+    const ok = await saveSitePromisesSettings(t.db, owner, form([["whatsapp", "07 12 34 56 78"], ["devisSousHeures", "24"], ["interventionWeekend", "on"]]));
+    expect(ok.ok).toBe(true);
+    expect(await getSetting(t.db, "site")).toMatchObject({ whatsapp: "07 12 34 56 78", devisSousHeures: 24, interventionWeekend: true });
+    // Numéro ou délai illisible : rien n'est enregistré.
+    expect(await saveSitePromisesSettings(t.db, owner, form([["whatsapp", "bientôt"]]))).toMatchObject({ ok: false });
+    expect(await saveSitePromisesSettings(t.db, owner, form([["devisSousHeures", "vite"]]))).toMatchObject({ ok: false });
+    expect(await saveSitePromisesSettings(t.db, owner, form([["devisSousHeures", "500"]]))).toMatchObject({ ok: false });
+    expect((await getSetting(t.db, "site")).devisSousHeures).toBe(24);
+    // Tout vide : les mentions disparaissent.
+    expect((await saveSitePromisesSettings(t.db, owner, form([]))).ok).toBe(true);
+    expect(await getSetting(t.db, "site")).toMatchObject({ whatsapp: "", devisSousHeures: 0, interventionWeekend: false });
+    expect(await saveSitePromisesSettings(t.db, employee, form([["devisSousHeures", "24"]]))).toMatchObject({ ok: false });
   });
 });
 

@@ -4,16 +4,20 @@
  *
  * Ordre du calcul (centimes entiers, chaque ligne arrondie au centime) :
  *  1. vitres : prix par type × côtés lavés × quantité ;
- *  2. ajustement de salissure sur les vitres (coefficient du dernier nettoyage) ;
- *  3. options sur les vitres : petits carreaux, cadres et rebords ; forfait véranda ;
+ *  2. ajustement de salissure sur les vitres (coefficient du dernier nettoyage), sauf en fin de
+ *     chantier : la majoration « fin de chantier » le remplace ;
+ *  3. options sur les vitres : petits carreaux, cadres et rebords, fin de chantier ; forfait véranda ;
  *     → prestations ;
  *  4. majoration de hauteur sur les prestations (maison, commerce, copropriété), ou supplément
  *     par étage sans ascenseur (appartement) ;
  *  5. remise sur ce qui précède : offre de bienvenue (1re intervention, si l'appelant l'a jugée
  *     applicable) OU remise de fréquence (passage régulier), jamais les deux : la plus forte
- *     s'applique ; avec l'offre sur un passage régulier, le prix des passages suivants est donné ;
+ *     s'applique ; avec l'offre sur un passage régulier, le prix des passages suivants est donné.
+ *     Grille « remise dès le 2e passage » : le 1er passage d'une formule régulière n'a pas la
+ *     remise de fréquence (l'offre de bienvenue s'y applique si elle vaut), et le prix des
+ *     passages suivants, remise comprise, est donné ;
  *  6. frais de déplacement selon la distance ;
- *  7. minimum de facturation, puis arrondi à l'euro ;
+ *  7. minimum de facturation (celui du passage unique s'il est réglé), puis arrondi à l'euro ;
  *  8. TVA (ou franchise), TTC, crédit d'impôt éventuel ;
  *  9. temps estimé, nombre de personnes, alerte « sous le coût » (plancher horaire).
  * « Visite nécessaire » (aucun montant) : grille absente, type de vitre non chiffré, quantité
@@ -64,12 +68,17 @@ export type WindowPricingInput = {
    * dates, lieu, nouveau client : `welcomeOfferFor`). Absente ou null : aucune offre.
    */
   welcomeOffer?: WelcomeOfferApplied | null;
+  /**
+   * « suivant » : chiffre un passage courant d'une formule régulière (remise de fréquence
+   * appliquée, jamais d'offre de bienvenue). Absent : le passage du devis, c'est-à-dire le 1er.
+   */
+  passage?: "suivant";
 };
 
 /** Offre de bienvenue à appliquer : taux (points de base) et libellé de la ligne du devis. */
 export type WelcomeOfferApplied = { remiseBp: number; libelle: string };
 
-/** Prix d'un passage régulier sans l'offre de bienvenue (devis d'un abonnement avec l'offre). */
+/** Prix d'un passage courant d'une formule régulière, quand le 1er passage du devis a un autre prix. */
 export type FollowingPassages = { totalHtCents: number; totalTtcCents: number; mention: string };
 
 export type QuoteLine = {
@@ -110,7 +119,7 @@ export type PricedQuote = {
   /** Prix HT sous le plancher horaire × temps estimé. */
   belowCost: boolean;
   taxCredit: { creditCents: number; resteAChargeCents: number; mention: string } | null;
-  /** Offre de bienvenue appliquée à un passage régulier : prix des passages suivants ; sinon null. */
+  /** Formule régulière dont le 1er passage a un autre prix (offre de bienvenue, remise dès le 2e passage) : prix des suivants ; sinon null. */
   followingPassages: FollowingPassages | null;
   assumptions: string[];
 };
@@ -140,8 +149,10 @@ export function priceWindows(input: WindowPricingInput, stored: StoredWindowGrid
   if (!stored) {
     return { kind: "visite", reasons: [{ code: "grille_absente", detail: "Aucune grille tarifaire réglée pour cette prestation." }], assumptions };
   }
-  const { grid, minimumCents } = stored;
+  const { grid } = stored;
   const d = input.details;
+  const frequency = d.frequence ?? "une_fois";
+  const minimumCents = frequency === "une_fois" && grid.minimumPonctuelCents != null ? grid.minimumPonctuelCents : stored.minimumCents;
   const reasons: VisitReason[] = [];
 
   const sides = d.cotes ?? "les_deux";
@@ -177,12 +188,17 @@ export function priceWindows(input: WindowPricingInput, stored: StoredWindowGrid
     reasons.push({ code: "trop_de_vitres", detail: `${panes} vitres : au-delà de ${grid.visiteAuDelaDeVitres}, une visite est prévue.` });
   }
 
-  // 2. Salissure (sur les vitres)
-  const soilingAdjust = applyBp(articlesCents, grid.salissureBp[soiling]) - articlesCents;
-  if (soilingAdjust !== 0) {
-    lines.push(line("salissure", `Ajustement selon l'état (${SOILING_LEVEL_LABELS[soiling].toLowerCase()}, ${signedPercent(grid.salissureBp[soiling] - BP_ONE)})`, soilingAdjust));
+  // 2. Salissure (sur les vitres) ; en fin de chantier, la majoration dédiée la remplace.
+  const afterWorksBp = d.options.includes("finDeChantier") ? (grid.finDeChantierBp ?? 0) : 0;
+  if (d.options.includes("finDeChantier") && afterWorksBp === 0) {
+    assumptions.push("Fin de chantier signalée : aucune majoration réglée dans la grille, prix à vérifier.");
   }
-  minutes = (minutes * grid.salissureBp[soiling]) / BP_ONE;
+  const soilingBp = afterWorksBp > 0 ? BP_ONE : grid.salissureBp[soiling];
+  const soilingAdjust = applyBp(articlesCents, soilingBp) - articlesCents;
+  if (soilingAdjust !== 0) {
+    lines.push(line("salissure", `Ajustement selon l'état (${SOILING_LEVEL_LABELS[soiling].toLowerCase()}, ${signedPercent(soilingBp - BP_ONE)})`, soilingAdjust));
+  }
+  minutes = (minutes * soilingBp) / BP_ONE;
 
   // 3. Options
   let optionsCents = 0;
@@ -196,7 +212,13 @@ export function priceWindows(input: WindowPricingInput, stored: StoredWindowGrid
     optionsCents += amount;
     lines.push(line("encadrements", `Cadres et rebords (+${formatPercent(grid.encadrementsBp)})`, amount));
   }
-  minutes = (minutes * (BP_ONE + (d.options.includes("petitsCarreaux") ? grid.petitsCarreauxBp : 0) + (d.options.includes("encadrements") ? grid.encadrementsBp : 0))) / BP_ONE;
+  if (afterWorksBp > 0) {
+    const amount = applyBp(articlesCents, afterWorksBp);
+    optionsCents += amount;
+    lines.push(line("fin_de_chantier", `Fin de chantier : peinture, colle, ciment (+${formatPercent(afterWorksBp)})`, amount));
+  }
+  minutes =
+    (minutes * (BP_ONE + (d.options.includes("petitsCarreaux") ? grid.petitsCarreauxBp : 0) + (d.options.includes("encadrements") ? grid.encadrementsBp : 0) + afterWorksBp)) / BP_ONE;
   if (hasVeranda) {
     if (!grid.veranda) {
       reasons.push({ code: "veranda_sur_visite", detail: "Véranda : chiffrée sur visite." });
@@ -233,9 +255,12 @@ export function priceWindows(input: WindowPricingInput, stored: StoredWindowGrid
   if (reasons.length > 0) return { kind: "visite", reasons, assumptions };
 
   // 5. Offre de bienvenue OU remise de fréquence (non cumulables : la plus forte s'applique)
-  const frequency = d.frequence ?? "une_fois";
-  const discountBp = grid.frequenceRemiseBp[frequency];
-  const welcome = input.welcomeOffer && input.welcomeOffer.remiseBp > 0 ? input.welcomeOffer : null;
+  const frequencyBp = grid.frequenceRemiseBp[frequency];
+  const following = input.passage === "suivant";
+  // Remise dès le 2e passage : le passage du devis (le 1er) n'a pas la remise de fréquence.
+  const firstWithoutDiscount = grid.remiseDesLe2ePassage === true && frequency !== "une_fois" && frequencyBp > 0 && !following;
+  const discountBp = firstWithoutDiscount ? 0 : frequencyBp;
+  const welcome = !following && input.welcomeOffer && input.welcomeOffer.remiseBp > 0 ? input.welcomeOffer : null;
   const welcomeApplied = welcome !== null && welcome.remiseBp >= discountBp;
   if (welcome && !welcomeApplied) {
     assumptions.push(`Offre de bienvenue (-${formatPercent(welcome.remiseBp)}) non appliquée : la remise de passage régulier (-${formatPercent(discountBp)}) est plus forte.`);
@@ -291,16 +316,19 @@ export function priceWindows(input: WindowPricingInput, stored: StoredWindowGrid
   // Prix HT / heures de travail < plancher horaire (comparaison entière).
   const belowCost = totalHt * 60 < config.plancherHoraireCents * estimatedMinutes;
 
-  // Offre de bienvenue sur un passage régulier : les passages suivants, au prix sans l'offre.
+  // Formule régulière dont le 1er passage a un autre prix (offre de bienvenue, ou remise dès le
+  // 2e passage) : les passages suivants, sans l'offre et avec la remise de fréquence.
   let followingPassages: FollowingPassages | null = null;
-  if (welcomeApplied && frequency !== "une_fois") {
-    const regular = priceWindows({ ...input, welcomeOffer: null, assumptions: [] }, stored, config);
+  if (frequency !== "une_fois" && !following && (welcomeApplied || firstWithoutDiscount)) {
+    const regular = priceWindows({ ...input, welcomeOffer: null, passage: "suivant", assumptions: [] }, stored, config);
     if (regular.kind === "devis") {
       const price = vatRateBp === null ? formatEuros(regular.totalTtcCents) : `${formatEuros(regular.totalTtcCents)} TTC`;
+      const first = welcomeApplied ? "Offre valable pour la 1re intervention." : "1er passage sans la remise de passage régulier.";
+      const included = firstWithoutDiscount ? `, remise de passage régulier (-${formatPercent(frequencyBp)}) comprise` : "";
       followingPassages = {
         totalHtCents: regular.totalHtCents,
         totalTtcCents: regular.totalTtcCents,
-        mention: `Offre valable pour la 1re intervention. Passages suivants (${WINDOW_FREQUENCY_LABELS[frequency].toLowerCase()}) : ${price} par passage.`,
+        mention: `${first} Passages suivants (${WINDOW_FREQUENCY_LABELS[frequency].toLowerCase()}) : ${price} par passage${included}.`,
       };
     }
   }

@@ -123,10 +123,14 @@ export type SiteOffers = {
   welcome: SiteWelcomeOffer | null;
   /** Assurance RC pro renseignée (Réglages > Société) : mentionnée seulement dans ce cas. */
   insured: boolean;
+  /** Délai d'envoi du devis promis, en heures (réglage `site.devisSousHeures`) ; null : aucune promesse. */
+  quoteWithinHours: number | null;
+  /** Interventions possibles le week-end (réglage `site.interventionWeekend`). */
+  weekend: boolean;
 };
 
 /** Aucune offre : société sans vitres, grille absente ou base indisponible. */
-export const NO_SITE_OFFERS: SiteOffers = { formulas: [], taxCredit: false, sapDeclaration: null, guarantee: false, welcome: null, insured: false };
+export const NO_SITE_OFFERS: SiteOffers = { formulas: [], taxCredit: false, sapDeclaration: null, guarantee: false, welcome: null, insured: false, quoteWithinHours: null, weekend: false };
 
 /**
  * Offres affichées sur le site : formules (grille tarifaire des vitres) et crédit d'impôt
@@ -136,22 +140,25 @@ export const loadSiteOffers = cache(async (): Promise<SiteOffers> => {
   await connection();
   try {
     const db = getDb();
-    const [grid, devis, contrat, bienvenue, horaires, societe] = await Promise.all([
+    const [grid, devis, contrat, bienvenue, horaires, societe, site] = await Promise.all([
       loadWindowGrid(db, "vitres"),
       getSetting(db, "devis"),
       getSetting(db, "contrat"),
       getSetting(db, "offreBienvenue"),
       getSetting(db, "horaires"),
       getSetting(db, "societe"),
+      getSetting(db, "site"),
     ]);
     const sapDeclaration = devis.sapActif && devis.sapNumeroDeclaration.trim() ? devis.sapNumeroDeclaration.trim() : null;
     return {
-      formulas: siteFormulas(grid?.grid.frequenceRemiseBp),
+      formulas: siteFormulas(grid?.grid.frequenceRemiseBp, grid?.grid.remiseDesLe2ePassage === true),
       taxCredit: sapDeclaration !== null,
       sapDeclaration,
       guarantee: contrat.garantie.trim() !== "",
       welcome: siteWelcomeOffer(bienvenue, civilDateIn(new Date(), horaires.fuseau)),
       insured: societe.assuranceRcPro.trim() !== "",
+      quoteWithinHours: site.devisSousHeures > 0 ? site.devisSousHeures : null,
+      weekend: site.interventionWeekend,
     };
   } catch (err) {
     captureError(err, { source: "site", etape: "lecture-offres" });

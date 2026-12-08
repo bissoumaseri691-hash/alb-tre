@@ -15,7 +15,7 @@ import {
   saveZoneSettings,
 } from "@/lib/dashboard/settings";
 import { saveContractSettings, saveDevisSettings, saveNumberingSettings, saveTravelFees, saveWelcomeOfferSettings, saveWindowGridSettings } from "@/lib/dashboard/pricing-settings";
-import { saveChecklistSettings, saveOfferedServices, saveSitePricesSettings, saveSiteSettings } from "@/lib/dashboard/site-settings";
+import { saveChecklistSettings, saveOfferedServices, saveSitePricesSettings, saveSitePromisesSettings, saveSiteSettings } from "@/lib/dashboard/site-settings";
 import { saveAdsSettings } from "@/lib/dashboard/ads-settings";
 import { saveVeilleSettings } from "@/lib/dashboard/veille-settings";
 import { saveUser } from "@/lib/dashboard/users";
@@ -173,6 +173,18 @@ export async function saveOfferedServicesAction(_prev: ActionState, form: FormDa
   const user = await requirePermission("settings:edit");
   return runAction("reglages.prestations", async () => {
     const result = await saveOfferedServices(getDb(), user, form);
+    if (result.ok) {
+      revalidatePath("/reglages");
+      revalidatePath("/", "layout");
+    }
+    return result;
+  });
+}
+
+export async function saveSitePromisesAction(_prev: ActionState, form: FormData): Promise<ActionResult> {
+  const user = await requirePermission("settings:edit");
+  return runAction("reglages.site-promesses", async () => {
+    const result = await saveSitePromisesSettings(getDb(), user, form);
     if (result.ok) {
       revalidatePath("/reglages");
       revalidatePath("/", "layout");

@@ -202,16 +202,20 @@ export const COMMITMENTS: ReadonlyArray<Commitment> = [
  * Engagements du haut de l'accueil. Société de vitres : formulés pour les vitres ; « une fois ou
  * toute l'année » seulement si des formules régulières sont proposées (remises de la grille).
  */
-export function heroCommitments(theme: SiteTheme, opts: { formulas: boolean; guarantee?: boolean }): ReadonlyArray<Commitment> {
+export function heroCommitments(theme: SiteTheme, opts: { formulas: boolean; guarantee?: boolean; discountScope?: string; quoteWithinHours?: number | null },
+): ReadonlyArray<Commitment> {
   if (theme !== "vitres") return COMMITMENTS;
   return [
-    { title: "Devis gratuit en 2 minutes", text: "Sans engagement, établi d'après vos vitres. Photos bienvenues." },
+    // Délai réglé (Réglages > Site) : la promesse des publicités ; sinon la durée de la demande.
+    opts.quoteWithinHours
+      ? { title: `Devis gratuit sous ${opts.quoteWithinHours} h`, text: "Demande en 2 minutes, sans engagement. Photos bienvenues." }
+      : { title: "Devis gratuit en 2 minutes", text: "Sans engagement, établi d'après vos vitres. Photos bienvenues." },
     // Garantie réglée (Réglages > Grille > Contrat d'entretien) : la promesse des publicités, mot pour mot.
     opts.guarantee
       ? { title: "Zéro trace garanti", text: "Si une trace subsiste après notre passage, nous repassons gratuitement." }
       : { title: "Un suivi de bout en bout", text: "Notre équipe vous accompagne, de votre demande jusqu'au dernier coup de raclette." },
     opts.formulas
-      ? { title: "Une fois ou toute l'année", text: "Passage ponctuel ou formule régulière, avec une remise à chaque passage." }
+      ? { title: "Une fois ou toute l'année", text: `Passage ponctuel ou formule régulière, avec une remise ${opts.discountScope ?? "à chaque passage"}.` }
       : COMMITMENTS[2],
   ];
 }
@@ -256,9 +260,11 @@ export const TAX_CREDIT_COPY = {
 export const FORMULAS_COPY = {
   eyebrow: "Formules",
   title: "Des vitres nettes toute l'année, pour moins cher",
-  intro:
-    "Choisissez un passage régulier : la remise s'applique à chaque nettoyage, et nous regroupons les passages par secteur pour venir au bon moment.",
+  /** `{portee}` : « à chaque passage » ou « dès le 2e passage » (réglage de la grille). */
+  intro: "Choisissez un passage régulier : la remise s'applique {portee}, et nous regroupons les passages par secteur pour venir au bon moment.",
   note: "Remise calculée sur le devis de chaque passage. Le minimum d'intervention s'applique toujours.",
+  /** Ajouté à la note quand la remise commence au 2e passage. */
+  noteFromSecond: "Le 1er passage est au tarif sans remise.",
   /** Affiché seulement si le crédit d'impôt est activé (Réglages > Devis, avec le numéro de déclaration). */
   taxCredit:
     "Particuliers : 50 % de crédit d'impôt sur chaque passage (services à la personne), dans la limite des plafonds en vigueur.",
@@ -273,7 +279,15 @@ export const FORMULAS_COPY = {
   highlighted: "trimestriel",
 } as const;
 
-export type FaqItem = { question: string; answer: string; theme?: SiteTheme; /** Affichée seulement si la garantie « zéro trace » est réglée. */ needsGuarantee?: boolean };
+export type FaqItem = {
+  question: string;
+  answer: string;
+  theme?: SiteTheme;
+  /** Affichée seulement si la garantie « zéro trace » est réglée. */
+  needsGuarantee?: boolean;
+  /** Affichée seulement si les interventions du week-end sont annoncées (Réglages > Site). */
+  needsWeekend?: boolean;
+};
 
 /** Questions fréquentes de l'accueil (réponses à valider par le dirigeant). Sans `theme` : toujours affichée. */
 export const HOME_FAQ: readonly FaqItem[] = [
@@ -299,6 +313,12 @@ export const HOME_FAQ: readonly FaqItem[] = [
   },
   {
     theme: "vitres",
+    needsWeekend: true,
+    question: "Intervenez-vous le week-end ?",
+    answer: "Oui, sur demande : dites-le dans votre demande de devis, nous vous proposons un créneau le samedi ou le dimanche selon nos disponibilités.",
+  },
+  {
+    theme: "vitres",
     question: "Que se passe-t-il s'il pleut le jour prévu ?",
     answer: "Une pluie fine ne gêne pas le lavage des vitres. En cas de forte pluie ou de vent, nous vous prévenons et nous reportons le passage, sans frais.",
   },
@@ -316,6 +336,8 @@ export const HOME_FAQ: readonly FaqItem[] = [
   },
 ];
 
-export function faqFor(theme: SiteTheme, opts: { guarantee?: boolean } = {}): FaqItem[] {
-  return HOME_FAQ.filter((item) => (!item.theme || item.theme === theme) && (!item.needsGuarantee || opts.guarantee === true));
+export function faqFor(theme: SiteTheme, opts: { guarantee?: boolean; weekend?: boolean } = {}): FaqItem[] {
+  return HOME_FAQ.filter(
+    (item) => (!item.theme || item.theme === theme) && (!item.needsGuarantee || opts.guarantee === true) && (!item.needsWeekend || opts.weekend === true),
+  );
 }

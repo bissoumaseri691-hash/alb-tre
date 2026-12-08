@@ -20,20 +20,27 @@ export type SiteFormula = {
   discountBp: number;
   /** « −10 % » (signe moins typographique). */
   discountLabel: string;
+  /** La remise ne s'applique qu'à partir du 2e passage (réglage de la grille). */
+  fromSecond: boolean;
 };
+
+/** « à chaque passage » ou « dès le 2e passage » : ce que le site dit de la remise des formules. */
+export function formulaDiscountScope(formulas: readonly SiteFormula[]): string {
+  return formulas.some((f) => f.fromSecond) ? "dès le 2e passage" : "à chaque passage";
+}
 
 export function isFormulaFrequency(value: unknown): value is FormulaFrequency {
   return typeof value === "string" && (FORMULA_FREQUENCIES as readonly string[]).includes(value);
 }
 
 /** Formules à afficher, d'après les remises de la grille ; [] sans grille ou sans remise. */
-export function siteFormulas(remises: Readonly<Record<WindowFrequency, number>> | null | undefined): SiteFormula[] {
+export function siteFormulas(remises: Readonly<Record<WindowFrequency, number>> | null | undefined, fromSecond = false): SiteFormula[] {
   if (!remises) return [];
   return FORMULA_FREQUENCIES.flatMap((frequency) => {
     const bp = remises[frequency];
     // Une remise nulle, négative ou totale n'est pas une offre à afficher.
     if (!Number.isInteger(bp) || bp <= 0 || bp >= 10_000) return [];
-    return [{ frequency, discountBp: bp, discountLabel: `−${formatPercent(bp)}` }];
+    return [{ frequency, discountBp: bp, discountLabel: `−${formatPercent(bp)}`, fromSecond }];
   });
 }
 

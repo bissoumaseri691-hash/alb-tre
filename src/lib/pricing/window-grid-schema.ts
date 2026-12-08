@@ -27,6 +27,10 @@ export const WindowGridSchema = z.object({
   etageSansAscenseur: z.object({ aPartirDe: z.number().int().min(0).max(100), parEtageCents: cents }),
   frequenceRemiseBp: record(WINDOW_FREQUENCIES, z.number().int().min(0).max(10_000)),
   visiteAuDelaDeVitres: z.number().int().min(1).max(100_000).nullable(),
+  // Ajouts du 8 décembre 2026 : facultatifs, les grilles enregistrées avant restent lisibles.
+  finDeChantierBp: bp.optional(),
+  minimumPonctuelCents: cents.nullable().optional(),
+  remiseDesLe2ePassage: z.boolean().optional(),
 });
 
 // Le schéma et le type écrit à la main doivent rester identiques.

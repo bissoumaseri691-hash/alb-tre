@@ -360,7 +360,7 @@ function GridCard({ service, stored }: { service: ServiceKey; stored: StoredWind
             <Input key={l} name={`salissure_${l}`} label={SOILING_LEVEL_LABELS[l]} value={percentValue(g?.salissureBp[l] ?? (l === "standard" ? 10000 : null))} suffix="%" idSuffix={service} />
           ))}
         </div>
-        <p className="field-hint">« Léger » = nettoyées il y a moins de 6 mois ; « très sale » = plus d&apos;un an, jamais, ou après travaux. Vide = 100 %.</p>
+        <p className="field-hint">« Léger » = nettoyées il y a moins de 6 mois ; « très sale » = plus d&apos;un an ou jamais. Vide = 100 %.</p>
 
         {fields.extras.length > 0 ? (
           <>
@@ -371,6 +371,16 @@ function GridCard({ service, stored }: { service: ServiceKey; stored: StoredWind
               ) : null}
               {fields.extras.includes("encadrements") ? (
                 <Input name="encadrements" label={WINDOW_EXTRA_LABELS.encadrements} value={percentValue(g?.encadrementsBp)} suffix="% en plus" idSuffix={service} />
+              ) : null}
+              {fields.extras.includes("finDeChantier") ? (
+                <Input
+                  name="finDeChantier"
+                  label="Fin de chantier (peinture, colle, ciment)"
+                  value={percentValue(g?.finDeChantierBp)}
+                  suffix="% en plus"
+                  idSuffix={service}
+                  hint="Remplace le coefficient « très sale ». Vide : aucune majoration."
+                />
               ) : null}
               {fields.extras.includes("veranda") ? (
                 <div className="grid grid-cols-2 gap-3">
@@ -417,10 +427,27 @@ function GridCard({ service, stored }: { service: ServiceKey; stored: StoredWind
             <Input key={f} name={`frequence_${f}`} label={WINDOW_FREQUENCY_LABELS[f]} value={percentValue(g?.frequenceRemiseBp[f])} suffix="% de remise" idSuffix={service} />
           ))}
         </div>
+        <label className="mt-3 flex items-start gap-3 text-sm">
+          <input type="checkbox" name="remiseDesLe2ePassage" defaultChecked={g?.remiseDesLe2ePassage === true} className="mt-1 size-4" />
+          <span>
+            <span className="font-medium">Remise à partir du 2e passage</span>
+            <span className="block text-muted-foreground">
+              Le 1er passage d&apos;une formule est au tarif sans remise ; le devis et le contrat donnent le prix des passages suivants.
+            </span>
+          </span>
+        </label>
 
         <h3 className="mt-6 text-sm font-semibold">Minimum et visite</h3>
-        <div className="mt-2 grid gap-4 sm:grid-cols-2">
+        <div className="mt-2 grid gap-4 sm:grid-cols-3">
           <Input name="minimum" label="Minimum de facturation" value={eurosValue(stored?.minimumCents)} suffix="€ HT" idSuffix={service} hint="Un petit chantier est complété jusqu'à ce montant." />
+          <Input
+            name="minimumPonctuel"
+            label="Minimum d'un passage unique"
+            value={eurosValue(g?.minimumPonctuelCents)}
+            suffix="€ HT"
+            idSuffix={service}
+            hint="Vide : le même minimum que les passages réguliers."
+          />
           <Input
             name="visiteAuDela"
             label="Visite au-delà de"

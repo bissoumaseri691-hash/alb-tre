@@ -6,12 +6,14 @@
  */
 import Link from "next/link";
 import { FORMULAS_COPY } from "@/content/site";
-import type { SiteFormula } from "@/lib/site/formulas";
+import { formulaDiscountScope, type SiteFormula } from "@/lib/site/formulas";
 import { Check } from "./sections";
 
 export function FormulasSection({ formulas, taxCredit, pricesLink = false }: { formulas: readonly SiteFormula[]; taxCredit: boolean; pricesLink?: boolean }) {
   if (formulas.length === 0) return null;
   const copy = FORMULAS_COPY;
+  const scope = formulaDiscountScope(formulas);
+  const fromSecond = formulas.some((f) => f.fromSecond);
   return (
     <section id="formules" className="site-section scroll-mt-20" aria-labelledby="titre-formules">
       <div className="site-container">
@@ -20,7 +22,7 @@ export function FormulasSection({ formulas, taxCredit, pricesLink = false }: { f
           <h2 id="titre-formules" className="site-h2">
             {copy.title}
           </h2>
-          <p className="text-lg text-[#3C4956]">{copy.intro}</p>
+          <p className="text-lg text-[#3C4956]">{copy.intro.replace("{portee}", scope)}</p>
         </div>
         <ul className={`mt-12 grid gap-5 ${formulas.length === 3 ? "md:grid-cols-3" : formulas.length === 2 ? "md:grid-cols-2" : ""}`}>
           {formulas.map((f) => {
@@ -39,7 +41,7 @@ export function FormulasSection({ formulas, taxCredit, pricesLink = false }: { f
                 <h3 className="font-display text-xl font-semibold">{item.name}</h3>
                 <p className="mt-1 text-[#5B6670]">{item.rhythm}</p>
                 <p className="mt-6 font-display text-5xl font-semibold text-[#1C2B3A]">{f.discountLabel}</p>
-                <p className="mt-1 font-semibold text-[#3C4956]">à chaque passage</p>
+                <p className="mt-1 font-semibold text-[#3C4956]">{scope}</p>
                 <p className="mt-5 flex-1 leading-relaxed text-[#3C4956]">{item.text}</p>
                 <Link
                   href={`/?frequence=${f.frequency}#devis`}
@@ -58,7 +60,7 @@ export function FormulasSection({ formulas, taxCredit, pricesLink = false }: { f
             <span>{copy.taxCredit}</span>
           </p>
         ) : null}
-        <p className="mt-6 text-center text-sm text-[#5B6670]">{copy.note}</p>
+        <p className="mt-6 text-center text-sm text-[#5B6670]">{fromSecond ? `${copy.noteFromSecond} ${copy.note}` : copy.note}</p>
         {pricesLink ? (
           <p className="mt-4 text-center">
             <Link href="/tarifs" className="site-link-arrow">

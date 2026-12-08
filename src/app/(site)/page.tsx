@@ -4,7 +4,7 @@ import { LogoMark } from "@/components/site/logo";
 import { QuoteCard } from "@/components/site/quote-card";
 import { FormulasSection } from "@/components/site/formulas-section";
 import { VideoShowcase } from "@/components/site/video-showcase";
-import { CallToAction, Check, FaqSection } from "@/components/site/sections";
+import { CallToAction, Check, FaqSection, WhatsAppIcon } from "@/components/site/sections";
 import { TaxCreditSection } from "@/components/site/tax-credit-section";
 import { CARD_SIZES_HALF, CARD_SIZES_THIRD, HERO_SIZES, PhotoFrame, ZONE_SIZES } from "@/components/site/site-photo";
 import { HOME_PHOTOS, photosForCards } from "@/content/photos";
@@ -15,7 +15,7 @@ import { isWindowPlace, isServiceKey, windowPlacesForService, type WindowPlace }
 import { ZONE_PATH, communePath, sectorsWithPages } from "@/lib/site/communes";
 import { faqJsonLd, localBusinessJsonLd, mainCitiesLabel, serializeJsonLd, type SiteIdentity } from "@/lib/site/identity";
 import { prepareDemandeForm, preselectedService } from "@/lib/site/form";
-import { preselectedFrequency } from "@/lib/site/formulas";
+import { formulaDiscountScope, preselectedFrequency } from "@/lib/site/formulas";
 import { NO_SITE_OFFERS, loadSiteContext, loadSiteOffers, loadSitePrices } from "@/lib/site/load";
 import { afterTaxCreditCents } from "@/lib/pricing/tax-credit";
 import { euros } from "@/lib/site/prices";
@@ -104,6 +104,8 @@ export default async function HomePage({ searchParams }: Props) {
   const windowFromCents = theme === "vitres" ? (prices?.windowFromCents ?? null) : null;
   // Minimum par passage (grille des particuliers) : dit à côté du prix d'appel, pour ne tromper personne.
   const minimumCents = theme === "vitres" ? (prices?.particuliers?.minimumCents ?? null) : null;
+  // Délai d'envoi du devis promis (Réglages > Site) : « sous 24 h », sinon rien.
+  const quoteDelay = offers.quoteWithinHours ? ` sous ${offers.quoteWithinHours}\u00a0h` : "";
   // Prix d'appel (grille) et crédit d'impôt (activé avec son numéro) : sous le titre du haut de page.
   const priceRow =
     windowFromCents !== null ? (
@@ -117,10 +119,10 @@ export default async function HomePage({ searchParams }: Props) {
           </span>
         ) : minimumCents !== null ? (
           <span>
-            Minimum <span className="whitespace-nowrap">{euros(minimumCents)}</span> par passage · devis gratuit
+            Minimum <span className="whitespace-nowrap">{euros(minimumCents)}</span> par passage · devis gratuit{quoteDelay}
           </span>
         ) : (
-          <span>Devis gratuit, réponse rapide</span>
+          <span>{quoteDelay ? `Devis gratuit${quoteDelay}` : "Devis gratuit, réponse rapide"}</span>
         )}
       </p>
     ) : null;
@@ -147,7 +149,7 @@ export default async function HomePage({ searchParams }: Props) {
   const quoteCard = (
     <QuoteCard form={form} identity={identity} offered={offered} defaultPlace={preselectedPlace(params)} defaultFrequency={preselectedFrequency(params.frequence)} defaultService={service} />
   );
-  const commitments = heroCommitments(theme, { formulas: offers.formulas.length > 0, guarantee: offers.guarantee }).map((c) => (
+  const commitments = heroCommitments(theme, { formulas: offers.formulas.length > 0, guarantee: offers.guarantee, discountScope: formulaDiscountScope(offers.formulas), quoteWithinHours: offers.quoteWithinHours }).map((c) => (
     <li key={c.title} className="flex gap-3">
       <Check />
       <span>
@@ -155,20 +157,38 @@ export default async function HomePage({ searchParams }: Props) {
       </span>
     </li>
   ));
-  const phoneLine = identity.phoneHref ? (
-    <p className="text-[#3C4956]">
-      Vous préférez en parler ? Appelez le{" "}
-      <a href={identity.phoneHref} className="font-semibold text-[#1C2B3A] underline underline-offset-4">
-        {identity.phone}
-      </a>
-    </p>
-  ) : null;
+  const phoneLine =
+    identity.phoneHref || identity.whatsappHref ? (
+      <div className="space-y-3 text-[#3C4956]">
+        {identity.phoneHref ? (
+          <p>
+            Vous préférez en parler ? Appelez le{" "}
+            <a href={identity.phoneHref} className="font-semibold whitespace-nowrap text-[#1C2B3A] underline underline-offset-4">
+              {identity.phone}
+            </a>
+          </p>
+        ) : null}
+        {identity.whatsappHref ? (
+          <a href={identity.whatsappHref} target="_blank" rel="noopener noreferrer" className="site-btn site-btn-outline site-btn-whatsapp">
+            <WhatsAppIcon />
+            Envoyer mes photos sur WhatsApp
+          </a>
+        ) : null}
+      </div>
+    ) : null;
+  // Sous les engagements : ce qui n'est annoncé que si c'est réglé (assurance, week-end).
+  const trustLine = [
+    offers.insured ? "Entreprise assurée en responsabilité civile professionnelle." : null,
+    offers.weekend ? "Interventions possibles le week-end, sur demande." : null,
+  ]
+    .filter(Boolean)
+    .join(" ");
 
   return (
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: serializeJsonLd([jsonLd, faqJsonLd(faqFor(theme, { guarantee: offers.guarantee }))].filter(Boolean)) }}
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd([jsonLd, faqJsonLd(faqFor(theme, { guarantee: offers.guarantee, weekend: offers.weekend }))].filter(Boolean)) }}
       />
 
       {/*
@@ -193,7 +213,7 @@ export default async function HomePage({ searchParams }: Props) {
             </div>
             <div className="border-t border-[#E4DDD0] pt-8 lg:col-span-2">
               <ul className="grid gap-4 text-[1.02rem] md:grid-cols-3 md:gap-8">{commitments}</ul>
-              {offers.insured ? <p className="mt-5 text-[0.95rem] text-[#5B6670]">Entreprise assurée en responsabilité civile professionnelle.</p> : null}
+              {trustLine ? <p className="mt-5 text-[0.95rem] text-[#5B6670]">{trustLine}</p> : null}
             </div>
           </div>
         ) : (
@@ -334,7 +354,7 @@ export default async function HomePage({ searchParams }: Props) {
         </div>
       </section>
 
-      <FaqSection title="Ce qu'on nous demande souvent" items={faqFor(theme, { guarantee: offers.guarantee })} />
+      <FaqSection title="Ce qu'on nous demande souvent" items={faqFor(theme, { guarantee: offers.guarantee, weekend: offers.weekend })} />
 
       <CallToAction identity={identity} />
     </>

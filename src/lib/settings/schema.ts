@@ -78,6 +78,14 @@ export const SiteSettingsSchema = z.object({
    * dirigeant). Désactivée par défaut : le site ne publie aucun prix sans son accord.
    */
   afficherTarifs: z.boolean().default(false),
+  /**
+   * Promesses annoncées sur le site (décision du dirigeant, 8 décembre 2026), jamais écrites en dur :
+   * numéro WhatsApp public (vide : pas de bouton), délai d'envoi du devis en heures (0 : pas de
+   * promesse de délai), interventions possibles le week-end.
+   */
+  whatsapp: z.string().trim().max(30).default(""),
+  devisSousHeures: z.number().int().min(0).max(168).default(0),
+  interventionWeekend: z.boolean().default(false),
 });
 
 const AgentSwitchSchema = z.object({
@@ -449,6 +457,9 @@ export const SETTINGS_DEFAULTS: { [K in SettingKey]: SettingValue<K> } = {
     nomZone: "",
     secteurs: [],
     afficherTarifs: false,
+    whatsapp: "",
+    devisSousHeures: 0,
+    interventionWeekend: false,
   },
   // Points de départ (SPEC : plancher 26 €/h) ; TVA, équipe et crédit d'impôt à régler.
   devis: {

@@ -82,11 +82,11 @@ describe("champs proposés", () => {
   it("selon la prestation : types de vitres, options et accès", () => {
     expect(windowGridFields("vitres")).toEqual({
       items: ["fenetres", "portesFenetres", "baies", "fenetresToit"],
-      extras: ["veranda", "petitsCarreaux", "encadrements"],
+      extras: ["veranda", "petitsCarreaux", "encadrements", "finDeChantier"],
       height: true,
       floors: true,
     });
-    expect(windowGridFields("vitres_professionnels")).toEqual({ items: ["fenetres", "vitrines", "portesVitrees"], extras: ["encadrements"], height: true, floors: false });
+    expect(windowGridFields("vitres_professionnels")).toEqual({ items: ["fenetres", "vitrines", "portesVitrees"], extras: ["encadrements", "finDeChantier"], height: true, floors: false });
     expect(windowGridFields("vitres_copropriete").items).toEqual(["fenetres", "portesVitrees", "entrees"]);
   });
 });
@@ -116,6 +116,21 @@ describe("grille des vitres", () => {
       frequenceRemiseBp: { une_fois: 0, mensuel: 2000, trimestriel: 1500, semestriel: 1000 },
       visiteAuDelaDeVitres: null,
     });
+  });
+
+  it("fin de chantier, minimum du passage unique, remise dès le 2e passage : lus s'ils sont remplis, absents sinon", () => {
+    const plain = parseWindowGridForm("vitres", HOME_GRID);
+    if (!plain.ok) throw new Error(JSON.stringify(plain.fieldErrors));
+    expect(plain.grid).not.toHaveProperty("finDeChantierBp");
+    expect(plain.grid).not.toHaveProperty("minimumPonctuelCents");
+    expect(plain.grid).not.toHaveProperty("remiseDesLe2ePassage");
+    const r = parseWindowGridForm("vitres", { ...HOME_GRID, finDeChantier: "40", minimumPonctuel: "80", remiseDesLe2ePassage: "on" });
+    if (!r.ok) throw new Error(JSON.stringify(r.fieldErrors));
+    expect(r.grid).toMatchObject({ finDeChantierBp: 4000, minimumPonctuelCents: 8000, remiseDesLe2ePassage: true });
+    expect(r.minimumCents).toBe(6000);
+    const bad = parseWindowGridForm("vitres", { ...HOME_GRID, finDeChantier: "beaucoup", minimumPonctuel: "-1" });
+    expect(bad.ok).toBe(false);
+    if (!bad.ok) expect(Object.keys(bad.fieldErrors).sort()).toEqual(["finDeChantier", "minimumPonctuel"]);
   });
 
   it("refuse des valeurs illisibles, avec un message par champ", () => {

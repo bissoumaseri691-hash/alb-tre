@@ -1064,6 +1064,12 @@
     background: #eae4d8;
   }
 
+  /* Bouton WhatsApp du haut de page : fond blanc, il se détache du papier sans concurrencer le devis. */
+  .site-btn-whatsapp {
+    background: #fff;
+    border-color: #d8cfbf;
+  }
+
   /* Menu du téléphone et de la tablette : bouton hamburger (cible de 44 px) qui devient une croix. */
   .site-menu-btn {
     display: inline-flex;

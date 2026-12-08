@@ -78,6 +78,15 @@ describe("buildContractDocument", () => {
     expect(prix).toContain("Passages suivants : 54,00");
   });
 
+  it("remise dès le 2e passage : 1er passage sans la remise, puis le prix courant", () => {
+    const doc = build({ quote: { ...QUOTE, totalHtCents: 6000, totalTtcCents: 6000, passagesSuivants: { totalHtCents: 5400, totalTtcCents: 5400, mention: "…" } } });
+    expect(doc.prix.annuelTtcCents).toBe(6000 + 3 * 5400);
+    const prix = doc.articles.find((a) => a.titre === "Prix")?.texte ?? "";
+    expect(prix).toContain("Premier passage (sans la remise de passage régulier) : 60,00");
+    expect(prix).not.toContain("offre de bienvenue");
+    expect(prix).toContain("Passages suivants : 54,00");
+  });
+
   it("franchise de TVA : montants sans « TTC » ; TVA facturée : TTC et HT", () => {
     expect(text(build())).not.toMatch(/TTC/);
     expect(contractPrice({ htCents: 9000, ttcCents: 10800 }, 2000)).toMatch(/^108,00\s€ TTC \(90,00\s€ HT\)$/);

@@ -27,6 +27,8 @@ export type SiteIdentity = {
   phone: string | null;
   /** Lien `tel:` (chiffres et « + »). */
   phoneHref: string | null;
+  /** Lien WhatsApp `https://wa.me/…` (réglage `site.whatsapp`), sinon null. */
+  whatsappHref: string | null;
   email: string | null;
   address: ParsedAddress | null;
   /** Ville de référence (dépôt, sinon adresse de la société). */
@@ -129,6 +131,25 @@ export function phoneHref(phone: string | null | undefined): string | null {
   return digits.replace(/\D/g, "").length >= 8 ? `tel:${digits}` : null;
 }
 
+/** Message prérempli de la conversation WhatsApp ouverte depuis le site. */
+const WHATSAPP_TEXT = "Bonjour, je souhaite un devis pour le lavage de mes vitres.";
+
+/**
+ * Lien WhatsApp à partir d'un numéro saisi librement : « 07 12 34 56 78 » (France) ou
+ * « +33 7 12 34 56 78 » → `https://wa.me/33712345678` ; null si le numéro est illisible.
+ */
+export function whatsappHref(number: string | null | undefined): string | null {
+  const v = filled(number);
+  if (!v) return null;
+  const international = v.trim().startsWith("+") || v.trim().startsWith("00");
+  let digits = v.replace(/\D/g, "");
+  if (international) digits = digits.replace(/^00/, "");
+  else if (/^0\d{9}$/.test(digits)) digits = `33${digits.slice(1)}`;
+  else return null;
+  if (digits.length < 8 || digits.length > 15) return null;
+  return `https://wa.me/${digits}?text=${encodeURIComponent(WHATSAPP_TEXT)}`;
+}
+
 export function buildSiteIdentity(
   societe: SettingValue<"societe">,
   zone: SiteZone | null,
@@ -152,6 +173,7 @@ export function buildSiteIdentity(
     siret: filled(societe.siret),
     phone: filled(societe.telephone),
     phoneHref: phoneHref(societe.telephone),
+    whatsappHref: whatsappHref(site?.whatsapp),
     email: filled(societe.email),
     address,
     city,

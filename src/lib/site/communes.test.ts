@@ -11,7 +11,7 @@ const SITE: SettingValue<"site"> = {
     { nom: "Secteur Fontainebleau", ville: "Fontainebleau", communes: ["77186", "77014", "77316"] },
     { nom: "Secteur vide", ville: "Nulle part", communes: ["99998"] },
   ],
-  afficherTarifs: false,
+  afficherTarifs: false, whatsapp: "", devisSousHeures: 0, interventionWeekend: false,
 };
 
 describe("communes publiées", () => {

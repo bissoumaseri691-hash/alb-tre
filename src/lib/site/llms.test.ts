@@ -6,7 +6,7 @@ import { buildLlmsTxt } from "./llms";
 const SITE = {
   nomZone: "Sud Seine-et-Marne",
   secteurs: [{ nom: "Secteur Fontainebleau", ville: "Fontainebleau", communes: ["77441"] }],
-  afficherTarifs: false,
+  afficherTarifs: false, whatsapp: "", devisSousHeures: 0, interventionWeekend: false,
 };
 const zone = { depotLabel: "Centre", depotLat: 48.47, depotLng: 2.68, radiusKm: 18 };
 
@@ -39,10 +39,10 @@ describe("llms.txt", () => {
   it("tarifs seulement quand la page est publiée, chiffres tirés de la grille", () => {
     const identity = buildSiteIdentity({ ...SETTINGS_DEFAULTS.societe, nom: "Albâtre" }, zone, SITE);
     const prices = {
-      particuliers: { audience: "particuliers" as const, rows: [{ item: "fenetres" as const, label: "Fenêtres", cents: 1000 }], minimumCents: 9000, verandaCents: null, taxLabel: "TVA non applicable" },
+      particuliers: { audience: "particuliers" as const, rows: [{ item: "fenetres" as const, label: "Fenêtres", cents: 1000 }], minimumCents: 9000, oneOffMinimumCents: null, verandaCents: null, taxLabel: "TVA non applicable" },
       pros: null,
       windowFromCents: 1000,
-      formulas: [{ frequency: "trimestriel" as const, discountBp: 1000, discountLabel: "−10 %" }],
+      formulas: [{ frequency: "trimestriel" as const, discountBp: 1000, discountLabel: "−10 %", fromSecond: false }],
       adjustments: [],
       travel: [],
       vatFranchise: true,

@@ -88,7 +88,7 @@ describe("publicPrices", () => {
       { label: "Cadres et rebords", value: "+20 %" },
       { label: "Vitres très encrassées", value: "+25 %" },
       { label: "Sans ascenseur, dès le 3ᵉ étage", value: "+5 € par étage" },
-      { label: "Maison à plusieurs étages", value: "sur visite" },
+      { label: "2 étages ou plus", value: "sur visite" },
     ]);
   });
 
@@ -100,6 +100,25 @@ describe("publicPrices", () => {
     expect(p?.examples[1]).toMatchObject({ oneOffCents: 9000, minimumApplied: true, regular: null });
     // Commerce : 2 × 20 + 10 = 50 €, minimum pro de 50 €.
     expect(p?.examples[2]).toMatchObject({ audience: "pros", oneOffCents: 5000 });
+  });
+
+  it("remise dès le 2e passage, minimum du passage unique, hauteur et fin de chantier : repris tels que réglés", () => {
+    const particuliers: StoredWindowGrid = {
+      grid: grid({ remiseDesLe2ePassage: true, finDeChantierBp: 4000, hauteurBp: { plain_pied: 0, un_etage: 2000, plusieurs_etages: null } }),
+      minimumCents: 9000,
+    };
+    const pros: StoredWindowGrid = { ...PROS, grid: { ...PROS.grid, minimumPonctuelCents: 8000 } };
+    const p = publicPrices({ particuliers, pros, config: config() });
+    expect(p?.formulas.every((f) => f.fromSecond)).toBe(true);
+    // Maison à un étage : 135 € + 20 % = 162 € ; passages suivants : 162 € − 10 % = 145,80 → 146 €.
+    expect(p?.examples[0]).toMatchObject({ oneOffCents: 16_200, regular: { label: "tous les 3 mois", cents: 14_600, fromSecond: true } });
+    // Commerce : 50 € de vitres, minimum de 80 € pour un passage unique, 50 € en passage régulier.
+    expect(p?.examples[2]).toMatchObject({ oneOffCents: 8000, minimumApplied: true });
+    expect(p?.pros).toMatchObject({ minimumCents: 5000, oneOffMinimumCents: 8000 });
+    expect(p?.particuliers?.oneOffMinimumCents).toBeNull();
+    expect(p?.adjustments).toContainEqual({ label: "Fin de chantier (peinture, colle)", value: "+40 %" });
+    expect(p?.adjustments).toContainEqual({ label: "Travail en hauteur (vitres à l'étage)", value: "+20 %" });
+    expect(pricesFaq(p!, null).find((q) => q.question.includes("régulier"))?.answer).toContain("La remise s'applique dès le 2e passage.");
   });
 
   it("un exemple que la grille ne chiffre pas est omis", () => {

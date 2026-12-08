@@ -123,7 +123,7 @@ export type WindowLastCleaned = (typeof WINDOW_LAST_CLEANED)[number];
 export const WINDOW_LAST_CLEANED_LABELS: Record<WindowLastCleaned, string> = {
   moins_6_mois: "Il y a moins de 6 mois",
   plus_6_mois: "Il y a 6 mois à 1 an",
-  plus_1_an: "Plus d'un an, jamais, ou après travaux",
+  plus_1_an: "Plus d'un an ou jamais",
 };
 
 /** Niveau de salissure de la fiche de chiffrage, déduit du dernier nettoyage. */
@@ -142,20 +142,21 @@ export const WINDOW_FREQUENCY_LABELS: Record<WindowFrequency, string> = {
   semestriel: "2 fois par an",
 };
 
-export const WINDOW_EXTRAS = ["veranda", "petitsCarreaux", "encadrements"] as const;
+export const WINDOW_EXTRAS = ["veranda", "petitsCarreaux", "encadrements", "finDeChantier"] as const;
 export type WindowExtra = (typeof WINDOW_EXTRAS)[number];
 export const WINDOW_EXTRA_LABELS: Record<WindowExtra, string> = {
   veranda: "Une véranda",
   petitsCarreaux: "Des fenêtres à petits carreaux",
   encadrements: "Les cadres et rebords aussi",
+  finDeChantier: "Après des travaux (peinture, colle, ciment)",
 };
 
 /** Options proposées selon le lieu. */
 export const WINDOW_EXTRAS_BY_PLACE: Record<WindowPlace, readonly WindowExtra[]> = {
-  maison: ["veranda", "petitsCarreaux", "encadrements"],
-  appartement: ["petitsCarreaux", "encadrements"],
-  commerce: ["encadrements"],
-  copropriete: ["encadrements"],
+  maison: ["veranda", "petitsCarreaux", "encadrements", "finDeChantier"],
+  appartement: ["petitsCarreaux", "encadrements", "finDeChantier"],
+  commerce: ["encadrements", "finDeChantier"],
+  copropriete: ["encadrements", "finDeChantier"],
 };
 
 // ---------------------------------------------------------------------------

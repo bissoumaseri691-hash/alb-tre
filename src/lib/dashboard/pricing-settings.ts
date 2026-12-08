@@ -55,7 +55,7 @@ export type WindowGridFields = {
 export function windowGridFields(service: ServiceKey): WindowGridFields {
   const places = windowPlacesForService(service);
   const items = WINDOW_ITEMS.filter((item) => places.some((p) => WINDOW_ITEMS_BY_PLACE[p].includes(item)));
-  const extras = (["veranda", "petitsCarreaux", "encadrements"] as const).filter((e) => places.some((p) => WINDOW_EXTRAS_BY_PLACE[p].includes(e)));
+  const extras = (["veranda", "petitsCarreaux", "encadrements", "finDeChantier"] as const).filter((e) => places.some((p) => WINDOW_EXTRAS_BY_PLACE[p].includes(e)));
   return { items, extras, height: places.some((p) => p !== "appartement"), floors: places.includes("appartement") };
 }
 
@@ -131,6 +131,8 @@ export function parseWindowGridForm(service: ServiceKey, values: Record<string, 
     if (price !== null) veranda = { prixCents: price, minutes: number("veranda_minutes", "Minutes", 600, 0) };
   }
   const minimumCents = euros("minimum", "Minimum de facturation") ?? 0;
+  const minimumPonctuelCents = euros("minimumPonctuel", "Minimum d'un passage unique");
+  const finDeChantierBp = fields.extras.includes("finDeChantier") ? (percent("finDeChantier", "Fin de chantier", 0) ?? 0) : 0;
   const visite = raw("visiteAuDela");
   let visiteAuDelaDeVitres: number | null = null;
   if (visite !== "") {
@@ -151,6 +153,10 @@ export function parseWindowGridForm(service: ServiceKey, values: Record<string, 
       : { aPartirDe: 0, parEtageCents: 0 },
     frequenceRemiseBp,
     visiteAuDelaDeVitres,
+    // Champs facultatifs : absents quand ils ne servent pas (grille identique à l'ancien format).
+    ...(finDeChantierBp > 0 ? { finDeChantierBp } : {}),
+    ...(minimumPonctuelCents !== null ? { minimumPonctuelCents } : {}),
+    ...(raw("remiseDesLe2ePassage") !== "" ? { remiseDesLe2ePassage: true } : {}),
   };
   return Object.keys(errors).length > 0 ? { ok: false, fieldErrors: errors } : { ok: true, grid, minimumCents };
 }

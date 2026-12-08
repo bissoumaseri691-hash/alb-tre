@@ -12,6 +12,7 @@ import {
   parseFrenchAddress,
   phoneHref,
   serializeJsonLd,
+  whatsappHref,
   serviceAreaLabel,
 } from "./identity";
 
@@ -38,6 +39,15 @@ describe("identité du site", () => {
     expect(phoneHref("01 99 00 00 00")).toBe("tel:0199000000");
     expect(phoneHref("+33 6 12 34 56 78")).toBe("tel:+33612345678");
     expect(phoneHref("à venir")).toBeNull();
+  });
+
+  it("WhatsApp : lien wa.me au format international, message prérempli ; null si le numéro est illisible", () => {
+    expect(whatsappHref("07 12 34 56 78")).toBe(`https://wa.me/33712345678?text=${encodeURIComponent("Bonjour, je souhaite un devis pour le lavage de mes vitres.")}`);
+    expect(whatsappHref("+33 7 12 34 56 78")).toMatch(/^https:\/\/wa\.me\/33712345678\?text=/);
+    expect(whatsappHref("0033 7 12 34 56 78")).toMatch(/^https:\/\/wa\.me\/33712345678\?/);
+    expect(whatsappHref("12 34")).toBeNull();
+    expect(whatsappHref("")).toBeNull();
+    expect(whatsappHref(undefined)).toBeNull();
   });
 
   it("valeurs par défaut : nom provisoire signalé, ville tirée de la zone provisoire", () => {
@@ -85,7 +95,7 @@ describe("identité du site", () => {
         { nom: "Secteur Melun", ville: "Melun", communes: ["77288"] },
         { nom: "Secteur Fontainebleau", ville: "Fontainebleau", communes: ["77186"] },
       ],
-      afficherTarifs: false,
+      afficherTarifs: false, whatsapp: "", devisSousHeures: 0, interventionWeekend: false,
     };
     const id = buildSiteIdentity(societe(), { ...zone, depotLabel: "Centre de zone entre Melun et Fontainebleau" }, site);
     expect(id).toMatchObject({ city: "Melun", department: "Seine-et-Marne", zoneName: "Sud Seine-et-Marne", mainCities: ["Melun", "Fontainebleau"] });

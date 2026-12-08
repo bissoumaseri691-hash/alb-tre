@@ -173,6 +173,7 @@ export function demandeSchema(now: Date) {
     extraVeranda: optionalField(parseChecked),
     extraSmallPanes: optionalField(parseChecked),
     extraFrames: optionalField(parseChecked),
+    extraAfterWorks: optionalField(parseChecked),
     timing: optionalField(parseChoice(Object.keys(TIMING_LABELS) as TimingChoice[])),
   });
 }
