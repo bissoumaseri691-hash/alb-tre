@@ -9,7 +9,7 @@
  * indicatif (recherche du 7 décembre 2026, docs/visibilite-locale.md).
  */
 import { WINDOW_ITEMS, WINDOW_ITEM_LABELS, type ContactType, type ServiceKey, type WindowDetails, type WindowItem } from "@/lib/domain";
-import { BP_ONE, applyBp, formatPercent, priceWindows, type PricingConfig, type StoredWindowGrid } from "@/lib/pricing";
+import { BP_ONE, VAT_FRANCHISE_MENTION, applyBp, formatPercent, priceWindows, type PricingConfig, type StoredWindowGrid } from "@/lib/pricing";
 import { siteFormulas, type SiteFormula } from "./formulas";
 
 /** Adresse de la page. */
@@ -27,7 +27,7 @@ export type PublicPriceTable = {
   minimumCents: number;
   /** Forfait véranda ; null = pas de forfait (sur visite). */
   verandaCents: number | null;
-  /** « TVA non applicable », « TTC » ou « HT ». */
+  /** « TVA non applicable, art. 293 B du CGI », « TTC » ou « HT ». */
   taxLabel: string;
 };
 
@@ -39,6 +39,8 @@ export type PriceExample = {
   detail: string;
   /** Prix d'un passage unique. */
   oneOffCents: number;
+  /** Le minimum par passage s'applique : le prix dépasse la somme des vitres. */
+  minimumApplied: boolean;
   /** Prix d'un passage avec la formule régulière la plus courante, si elle a une remise. */
   regular: { label: string; cents: number } | null;
   taxLabel: string;
@@ -72,7 +74,7 @@ export type PricesInput = {
 const FREQUENCY_ADJECTIVE = { semestriel: "2 fois par an", trimestriel: "tous les 3 mois", mensuel: "tous les mois" } as const;
 
 function taxLabel(config: PricingConfig, audience: PriceAudience): string {
-  if (config.tvaMode === "franchise") return "TVA non applicable";
+  if (config.tvaMode === "franchise") return VAT_FRANCHISE_MENTION;
   return audience === "particuliers" ? "TTC" : "HT";
 }
 
@@ -195,17 +197,22 @@ function examples(input: PricesInput, formulas: SiteFormula[]): PriceExample[] {
         input.config,
       );
       if (result.kind !== "devis") return null;
-      return spec.audience === "particuliers" ? result.totalTtcCents : result.totalHtCents;
+      return {
+        cents: spec.audience === "particuliers" ? result.totalTtcCents : result.totalHtCents,
+        minimumApplied: result.lines.some((l) => l.code === "minimum"),
+      };
     };
-    const oneOff = price("une_fois");
-    if (oneOff === null) return [];
-    const regularCents = formula ? price(formula.frequency) : null;
+    const once = price("une_fois");
+    if (once === null) return [];
+    const oneOff = once.cents;
+    const regularCents = formula ? (price(formula.frequency)?.cents ?? null) : null;
     return [
       {
         audience: spec.audience,
         title: spec.title,
         detail: spec.detail,
         oneOffCents: oneOff,
+        minimumApplied: once.minimumApplied,
         regular: formula && regularCents !== null && regularCents < oneOff ? { label: FREQUENCY_ADJECTIVE[formula.frequency], cents: regularCents } : null,
         taxLabel: taxLabel(input.config, spec.audience),
       },

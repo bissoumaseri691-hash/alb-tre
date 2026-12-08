@@ -202,11 +202,14 @@ export const COMMITMENTS: ReadonlyArray<Commitment> = [
  * Engagements du haut de l'accueil. Société de vitres : formulés pour les vitres ; « une fois ou
  * toute l'année » seulement si des formules régulières sont proposées (remises de la grille).
  */
-export function heroCommitments(theme: SiteTheme, opts: { formulas: boolean }): ReadonlyArray<Commitment> {
+export function heroCommitments(theme: SiteTheme, opts: { formulas: boolean; guarantee?: boolean }): ReadonlyArray<Commitment> {
   if (theme !== "vitres") return COMMITMENTS;
   return [
     { title: "Devis gratuit en 2 minutes", text: "Sans engagement, établi d'après vos vitres. Photos bienvenues." },
-    { title: "Un suivi de bout en bout", text: "Notre équipe vous accompagne, de votre demande jusqu'au dernier coup de raclette." },
+    // Garantie réglée (Réglages > Grille > Contrat d'entretien) : la promesse des publicités, mot pour mot.
+    opts.guarantee
+      ? { title: "Zéro trace garanti", text: "Si une trace subsiste après notre passage, nous repassons gratuitement." }
+      : { title: "Un suivi de bout en bout", text: "Notre équipe vous accompagne, de votre demande jusqu'au dernier coup de raclette." },
     opts.formulas
       ? { title: "Une fois ou toute l'année", text: "Passage ponctuel ou formule régulière, avec une remise à chaque passage." }
       : COMMITMENTS[2],
@@ -270,7 +273,7 @@ export const FORMULAS_COPY = {
   highlighted: "trimestriel",
 } as const;
 
-export type FaqItem = { question: string; answer: string; theme?: SiteTheme };
+export type FaqItem = { question: string; answer: string; theme?: SiteTheme; /** Affichée seulement si la garantie « zéro trace » est réglée. */ needsGuarantee?: boolean };
 
 /** Questions fréquentes de l'accueil (réponses à valider par le dirigeant). Sans `theme` : toujours affichée. */
 export const HOME_FAQ: readonly FaqItem[] = [
@@ -289,6 +292,17 @@ export const HOME_FAQ: readonly FaqItem[] = [
     answer: "Oui, en particulier pour les commerces, les bureaux et les copropriétés. Le rythme des passages est fixé avec vous dans le devis.",
   },
   {
+    theme: "vitres",
+    needsGuarantee: true,
+    question: "Et s'il reste une trace après votre passage ?",
+    answer: "Chaque vitre est contrôlée avant notre départ. Si une trace subsiste, signalez-la : nous repassons gratuitement.",
+  },
+  {
+    theme: "vitres",
+    question: "Que se passe-t-il s'il pleut le jour prévu ?",
+    answer: "Une pluie fine ne gêne pas le lavage des vitres. En cas de forte pluie ou de vent, nous vous prévenons et nous reportons le passage, sans frais.",
+  },
+  {
     question: "Faut-il être présent pendant l'intervention ?",
     answer: "Il faut au moins nous donner accès aux vitres à nettoyer, par exemple en nous confiant les clés pour l'intérieur. Nous convenons des modalités ensemble avant l'intervention.",
   },
@@ -302,6 +316,6 @@ export const HOME_FAQ: readonly FaqItem[] = [
   },
 ];
 
-export function faqFor(theme: SiteTheme): FaqItem[] {
-  return HOME_FAQ.filter((item) => !item.theme || item.theme === theme);
+export function faqFor(theme: SiteTheme, opts: { guarantee?: boolean } = {}): FaqItem[] {
+  return HOME_FAQ.filter((item) => (!item.theme || item.theme === theme) && (!item.needsGuarantee || opts.guarantee === true));
 }

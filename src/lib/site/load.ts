@@ -6,11 +6,13 @@ import { env } from "@/lib/env";
 import { getActiveServiceArea } from "@/lib/geo";
 import { captureError } from "@/lib/observability";
 import { loadPricingConfig, loadWindowGrid } from "@/lib/pricing/store";
+import { civilDateIn } from "@/lib/pricing/welcome";
 import { getSetting, SETTINGS_DEFAULTS, type SettingValue } from "@/lib/settings";
 import type { ServiceKey } from "@/lib/domain";
 import { clientAutoReplyActive } from "./auto-reply";
 import { validPixelId } from "./consent";
 import { siteFormulas, type SiteFormula } from "./formulas";
+import { siteWelcomeOffer, type SiteWelcomeOffer } from "./offers";
 import { publicPrices, type PublicPrices } from "./prices";
 import { buildSiteIdentity, type SiteIdentity, type SiteZone } from "./identity";
 
@@ -115,7 +117,16 @@ export type SiteOffers = {
   taxCredit: boolean;
   /** Numéro de déclaration « services à la personne », quand le crédit d'impôt est activé. */
   sapDeclaration: string | null;
+  /** Garantie « zéro trace » : annoncée tant que le texte de garantie est réglé (Réglages > Grille > Contrat d'entretien). */
+  guarantee: boolean;
+  /** Offre de bienvenue en cours (réglage `offreBienvenue`), celle des publicités. */
+  welcome: SiteWelcomeOffer | null;
+  /** Assurance RC pro renseignée (Réglages > Société) : mentionnée seulement dans ce cas. */
+  insured: boolean;
 };
+
+/** Aucune offre : société sans vitres, grille absente ou base indisponible. */
+export const NO_SITE_OFFERS: SiteOffers = { formulas: [], taxCredit: false, sapDeclaration: null, guarantee: false, welcome: null, insured: false };
 
 /**
  * Offres affichées sur le site : formules (grille tarifaire des vitres) et crédit d'impôt
@@ -125,12 +136,26 @@ export const loadSiteOffers = cache(async (): Promise<SiteOffers> => {
   await connection();
   try {
     const db = getDb();
-    const [grid, devis] = await Promise.all([loadWindowGrid(db, "vitres"), getSetting(db, "devis")]);
+    const [grid, devis, contrat, bienvenue, horaires, societe] = await Promise.all([
+      loadWindowGrid(db, "vitres"),
+      getSetting(db, "devis"),
+      getSetting(db, "contrat"),
+      getSetting(db, "offreBienvenue"),
+      getSetting(db, "horaires"),
+      getSetting(db, "societe"),
+    ]);
     const sapDeclaration = devis.sapActif && devis.sapNumeroDeclaration.trim() ? devis.sapNumeroDeclaration.trim() : null;
-    return { formulas: siteFormulas(grid?.grid.frequenceRemiseBp), taxCredit: sapDeclaration !== null, sapDeclaration };
+    return {
+      formulas: siteFormulas(grid?.grid.frequenceRemiseBp),
+      taxCredit: sapDeclaration !== null,
+      sapDeclaration,
+      guarantee: contrat.garantie.trim() !== "",
+      welcome: siteWelcomeOffer(bienvenue, civilDateIn(new Date(), horaires.fuseau)),
+      insured: societe.assuranceRcPro.trim() !== "",
+    };
   } catch (err) {
     captureError(err, { source: "site", etape: "lecture-offres" });
-    return { formulas: [], taxCredit: false, sapDeclaration: null };
+    return NO_SITE_OFFERS;
   }
 });
 

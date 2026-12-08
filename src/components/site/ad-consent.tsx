@@ -143,6 +143,7 @@ export function AdConsent({ pixelId, companyName, city, photo = null }: { pixelI
         </p>
       </div>
       <p id="cookies-texte" className="mt-2.5 text-[0.84rem] leading-[1.45] text-[#3C4956] sm:text-[0.875rem]">
+        {copy.intro ? <span className="max-sm:hidden">{copy.intro} </span> : null}
         {copy.text}
       </p>
       <p className="mt-2 text-[0.76rem] leading-snug text-[#5B6670]">

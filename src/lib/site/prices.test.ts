@@ -71,7 +71,7 @@ describe("publicPrices", () => {
       ["baies", 2500],
       ["fenetresToit", 1200],
     ]);
-    expect(p?.particuliers).toMatchObject({ minimumCents: 9000, verandaCents: 16_000, taxLabel: "TVA non applicable" });
+    expect(p?.particuliers).toMatchObject({ minimumCents: 9000, verandaCents: 16_000, taxLabel: "TVA non applicable, art. 293 B du CGI" });
     expect(p?.pros?.rows.map((r) => r.item)).toEqual(["fenetres", "vitrines", "portesVitrees"]);
     expect(p?.pros?.verandaCents).toBeNull();
     expect(p?.windowFromCents).toBe(1000);
@@ -95,9 +95,9 @@ describe("publicPrices", () => {
   it("exemples calculés par le moteur de prix (minimum et remise compris)", () => {
     const p = publicPrices({ particuliers: PARTICULIERS, pros: PROS, config: config() });
     // Maison : 8 × 10 + 2 × 15 + 1 × 25 = 135 € ; tous les 3 mois : −10 % → 121,50 → 122 € (arrondi à l'euro).
-    expect(p?.examples[0]).toMatchObject({ audience: "particuliers", title: "Maison", detail: "8 fenêtres, 2 portes-fenêtres et 1 baie vitrée", oneOffCents: 13_500, regular: { label: "tous les 3 mois", cents: 12_200 } });
+    expect(p?.examples[0]).toMatchObject({ audience: "particuliers", title: "Maison", detail: "8 fenêtres, 2 portes-fenêtres et 1 baie vitrée", oneOffCents: 13_500, minimumApplied: false, regular: { label: "tous les 3 mois", cents: 12_200 } });
     // Appartement : 4 × 10 + 15 = 55 € → minimum de 90 € ; la remise ne passe pas sous le minimum.
-    expect(p?.examples[1]).toMatchObject({ oneOffCents: 9000, regular: null });
+    expect(p?.examples[1]).toMatchObject({ oneOffCents: 9000, minimumApplied: true, regular: null });
     // Commerce : 2 × 20 + 10 = 50 €, minimum pro de 50 €.
     expect(p?.examples[2]).toMatchObject({ audience: "pros", oneOffCents: 5000 });
   });

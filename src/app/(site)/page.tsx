@@ -16,7 +16,7 @@ import { ZONE_PATH, communePath, sectorsWithPages } from "@/lib/site/communes";
 import { faqJsonLd, localBusinessJsonLd, mainCitiesLabel, serializeJsonLd, type SiteIdentity } from "@/lib/site/identity";
 import { prepareDemandeForm, preselectedService } from "@/lib/site/form";
 import { preselectedFrequency } from "@/lib/site/formulas";
-import { loadSiteContext, loadSiteOffers, loadSitePrices } from "@/lib/site/load";
+import { NO_SITE_OFFERS, loadSiteContext, loadSiteOffers, loadSitePrices } from "@/lib/site/load";
 import { afterTaxCreditCents } from "@/lib/pricing/tax-credit";
 import { euros } from "@/lib/site/prices";
 import { metaDescription } from "@/lib/site/seo";
@@ -69,7 +69,7 @@ export default async function HomePage({ searchParams }: Props) {
   const theme = siteTheme(offered);
   const copy = THEME_COPY[theme];
   // Formules d'abonnement : seulement pour une société de vitres (remises de la grille des vitres).
-  const offers = theme === "vitres" ? await loadSiteOffers() : { formulas: [], taxCredit: false, sapDeclaration: null };
+  const offers = theme === "vitres" ? await loadSiteOffers() : NO_SITE_OFFERS;
   const prices = await loadSitePrices();
   const groups = visibleGroups(offered);
   const groupPhotos = photosForCards(groups.map((g) => g.services[0].key));
@@ -102,6 +102,8 @@ export default async function HomePage({ searchParams }: Props) {
     (zoneLabel ?? "Propreté & remise en état")
   );
   const windowFromCents = theme === "vitres" ? (prices?.windowFromCents ?? null) : null;
+  // Minimum par passage (grille des particuliers) : dit à côté du prix d'appel, pour ne tromper personne.
+  const minimumCents = theme === "vitres" ? (prices?.particuliers?.minimumCents ?? null) : null;
   // Prix d'appel (grille) et crédit d'impôt (activé avec son numéro) : sous le titre du haut de page.
   const priceRow =
     windowFromCents !== null ? (
@@ -113,11 +115,24 @@ export default async function HomePage({ searchParams }: Props) {
           <span>
             soit <strong className="font-semibold whitespace-nowrap text-[#1C2B3A]">{euros(afterTaxCreditCents(windowFromCents))}</strong> après crédit d&apos;impôt
           </span>
+        ) : minimumCents !== null ? (
+          <span>
+            Minimum <span className="whitespace-nowrap">{euros(minimumCents)}</span> par passage · devis gratuit
+          </span>
         ) : (
           <span>Devis gratuit, réponse rapide</span>
         )}
       </p>
     ) : null;
+  // Offre de bienvenue en cours (réglage) : la promesse des publicités se retrouve sur le site.
+  const welcomeNote = offers.welcome ? (
+    <p className="site-offer">
+      <strong className="font-semibold text-[#1C2B3A]">
+        {offers.welcome.label} : <span className="whitespace-nowrap">{offers.welcome.discountLabel}</span>
+      </strong>{" "}
+      pour les nouveaux clients ({offers.welcome.places.join(", ")}).
+    </p>
+  ) : null;
   const taxNote = offers.taxCredit ? (
     <p className="text-[0.95rem] text-[#5B6670]">
       {TAX_CREDIT_COPY.heroNote}{" "}
@@ -129,7 +144,7 @@ export default async function HomePage({ searchParams }: Props) {
   const quoteCard = (
     <QuoteCard form={form} identity={identity} offered={offered} defaultPlace={preselectedPlace(params)} defaultFrequency={preselectedFrequency(params.frequence)} defaultService={service} />
   );
-  const commitments = heroCommitments(theme, { formulas: offers.formulas.length > 0 }).map((c) => (
+  const commitments = heroCommitments(theme, { formulas: offers.formulas.length > 0, guarantee: offers.guarantee }).map((c) => (
     <li key={c.title} className="flex gap-3">
       <Check />
       <span>
@@ -150,7 +165,7 @@ export default async function HomePage({ searchParams }: Props) {
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: serializeJsonLd([jsonLd, faqJsonLd(faqFor(theme))].filter(Boolean)) }}
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd([jsonLd, faqJsonLd(faqFor(theme, { guarantee: offers.guarantee }))].filter(Boolean)) }}
       />
 
       {/*
@@ -164,6 +179,7 @@ export default async function HomePage({ searchParams }: Props) {
               <p className="site-eyebrow">{eyebrow}</p>
               <h1 className="site-h1">{homeTitle(identity, theme, "heroHeadline")}</h1>
               {priceRow}
+              {welcomeNote}
               <PhotoFrame photo={heroPhoto} sizes={HERO_SIZES} eager className="site-photo-feature aspect-[4/3] sm:aspect-[16/10]" />
               <p className="max-w-xl text-lg leading-relaxed text-[#3C4956]">{copy.lead}</p>
               {taxNote}
@@ -172,9 +188,10 @@ export default async function HomePage({ searchParams }: Props) {
               {quoteCard}
               {phoneLine}
             </div>
-            <ul className="grid gap-4 border-t border-[#E4DDD0] pt-8 text-[1.02rem] md:grid-cols-3 md:gap-8 lg:col-span-2">
-              {commitments}
-            </ul>
+            <div className="border-t border-[#E4DDD0] pt-8 lg:col-span-2">
+              <ul className="grid gap-4 text-[1.02rem] md:grid-cols-3 md:gap-8">{commitments}</ul>
+              {offers.insured ? <p className="mt-5 text-[0.95rem] text-[#5B6670]">Entreprise assurée en responsabilité civile professionnelle.</p> : null}
+            </div>
           </div>
         ) : (
           <div className="site-container grid items-start gap-10 py-12 lg:grid-cols-[1.05fr_0.95fr] lg:gap-14 lg:py-20">
@@ -314,7 +331,7 @@ export default async function HomePage({ searchParams }: Props) {
         </div>
       </section>
 
-      <FaqSection title="Ce qu'on nous demande souvent" items={faqFor(theme)} />
+      <FaqSection title="Ce qu'on nous demande souvent" items={faqFor(theme, { guarantee: offers.guarantee })} />
 
       <CallToAction identity={identity} />
     </>

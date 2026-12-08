@@ -30,12 +30,13 @@ describe("textes du bandeau (inciter sans forcer)", () => {
   it("nom et commune viennent des réglages ; finalité et destinataire dits clairement", () => {
     const copy = consentCopy({ companyName: " Albâtre ", city: "Melun", afterLead: false });
     expect(copy.title).toBe("Un coup de pouce pour Albâtre ?");
-    expect(copy.text).toContain("petite entreprise basée à Melun");
+    expect(copy.intro).toBe("Nous sommes une petite entreprise basée à Melun.");
+    expect(copy.text.startsWith("Avec votre accord")).toBe(true);
     expect(copy.text).toContain("pixel de Meta (Facebook, Instagram)");
     expect(copy.text).toContain("Sans accord, rien n'est chargé.");
     expect(copy.note).toContain("6 mois");
     expect(copy.note).toContain("Cookies");
-    expect(consentCopy({ companyName: "X", city: null, afterLead: false }).text).toContain("petite entreprise locale.");
+    expect(consentCopy({ companyName: "X", city: null, afterLead: false }).intro).toContain("petite entreprise locale.");
   });
 
   it("après une demande : remerciement et texte adapté", () => {

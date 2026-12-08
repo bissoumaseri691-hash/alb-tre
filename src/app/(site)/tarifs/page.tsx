@@ -182,6 +182,12 @@ export default async function PricesPage() {
                 <span>la fenêtre, intérieur et extérieur</span>
               </p>
             ) : null}
+            {/* Sur téléphone le formulaire passe avant la grille : un lien mène droit aux prix. */}
+            <p>
+              <a href="#titre-grille" className="font-semibold text-[#1C2B3A] underline decoration-[#C9A46B] decoration-2 underline-offset-4">
+                Voir le détail des tarifs
+              </a>
+            </p>
             <p className="max-w-xl text-lg text-[#3C4956]">Devis gratuit, vérifié par notre équipe avant envoi.</p>
           </div>
           <QuoteCard mode="vitres" form={form} identity={identity} offered={offered} />
@@ -190,7 +196,7 @@ export default async function PricesPage() {
 
       <section className="site-section" aria-labelledby="titre-grille">
         <div className="site-container">
-          <h2 id="titre-grille" className="site-h2">
+          <h2 id="titre-grille" className="site-h2 scroll-mt-24">
             Le prix de chaque vitre
           </h2>
           <p className="mt-3 text-[#5B6670]">Intérieur et extérieur compris{sharedTax ? ` · ${sharedTax}` : ""}</p>
@@ -215,6 +221,7 @@ export default async function PricesPage() {
                   <h3 className="font-display text-lg font-semibold">{ex.title}</h3>
                   <p className="text-sm text-[#5B6670]">{ex.detail}</p>
                   <p className="mt-4 font-display text-3xl font-semibold text-[#1C2B3A]">{euros(ex.oneOffCents)}</p>
+                  {ex.minimumApplied ? <p className="text-sm text-[#5B6670]">Minimum par passage appliqué</p> : null}
                   {ex.regular ? (
                     <p className="mt-1 text-[#3C4956]">
                       ou {euros(ex.regular.cents)} {ex.regular.label}
@@ -239,6 +246,17 @@ export default async function PricesPage() {
                 <RowsCard key={card.title} title={card.title} rows={card.rows} />
               ))}
             </div>
+            {prices.particuliers ? (
+              <p className="mt-6 text-[#5B6670]">
+                Dans tous les cas, le minimum par passage reste dû : <span className="whitespace-nowrap">{euros(prices.particuliers.minimumCents)}</span> pour un particulier
+                {prices.pros ? (
+                  <>
+                    , <span className="whitespace-nowrap">{euros(prices.pros.minimumCents)}</span> pour un commerce ou des bureaux
+                  </>
+                ) : null}
+                .
+              </p>
+            ) : null}
           </div>
         </section>
       ) : null}

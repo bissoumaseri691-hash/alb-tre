@@ -1299,6 +1299,19 @@
     font-weight: 500;
   }
 
+  /* Offre de bienvenue (réglage) : une ligne sous le prix d'appel, liseré doré. */
+  .site-offer {
+    width: fit-content;
+    max-width: 100%;
+    border-left: 3px solid #c9a46b;
+    background: rgb(201 164 107 / 0.12);
+    border-radius: 0 0.6rem 0.6rem 0;
+    padding: 0.5rem 0.9rem;
+    font-size: 0.95rem;
+    line-height: 1.45;
+    color: #3c4956;
+  }
+
   /* Crédit d'impôt : panneau encre (le chiffre) et panneau papier (les étapes). */
   .site-tax {
     border-radius: 1.25rem;

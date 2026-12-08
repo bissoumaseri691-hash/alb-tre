@@ -43,6 +43,16 @@ describe("haut de l'accueil", () => {
     expect(withFormulas.map((c) => c.text).join(" ")).toContain("remise");
     expect(without.map((c) => c.text).join(" ")).not.toContain("remise");
     expect(heroCommitments("nettoyage", { formulas: true })).toBe(COMMITMENTS);
+    // Garantie réglée : la promesse des publicités remplace « un suivi de bout en bout », et la FAQ l'explique.
+    const guaranteed = heroCommitments("vitres", { formulas: true, guarantee: true });
+    expect(guaranteed).toHaveLength(3);
+    expect(guaranteed[1]).toMatchObject({ title: "Zéro trace garanti" });
+    expect(guaranteed[1].text).toContain("nous repassons gratuitement");
+    expect(withFormulas.some((c) => c.title.includes("Zéro trace"))).toBe(false);
+    expect(faqFor("vitres", { guarantee: true }).some((f) => f.question.includes("reste une trace"))).toBe(true);
+    expect(faqFor("vitres").some((f) => f.question.includes("reste une trace"))).toBe(false);
+    expect(faqFor("vitres").some((f) => f.question.includes("s'il pleut"))).toBe(true);
+    expect(faqFor("nettoyage", { guarantee: true }).some((f) => f.question.includes("trace") || f.question.includes("pleut"))).toBe(false);
     // Rendez-vous et intervention ne sont pas forcément assurés par la même personne : on ne le promet pas.
     for (const c of [...withFormulas, ...COMMITMENTS]) expect(`${c.title} ${c.text}`).not.toMatch(/même personne|seul interlocuteur|un interlocuteur/i);
   });

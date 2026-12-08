@@ -1,6 +1,6 @@
 # État du projet
 
-Dernière mise à jour : 8 décembre 2026, 1 h 20.
+Dernière mise à jour : 8 décembre 2026, 2 h 30.
 
 Ce fichier dit où en est le projet et comment le reprendre. Il doit rester **court** (moins de 150 lignes) : une conversation neuve le lit en entier. Le cahier des charges est `SPEC.md`, les règles de code `CLAUDE.md`. Tout le détail d'avant (décisions, essais, identifiants, incidents) est dans `docs/historique.md` : ne pas le lire en entier, chercher la section utile (`grep -n "^## " docs/historique.md`).
 
@@ -88,6 +88,7 @@ Autres documents : `docs/architecture.md`, `docs/deploiement.md`, `docs/securite
 
 ## Journal (les plus récents en premier)
 
+- **8 déc., 2 h 30** — Retours d'un relecteur sur le site, corrections retenues (en ligne) : garantie « Zéro trace » (si `contrat.garantie` est réglée) dans les engagements et la FAQ, offre de bienvenue en cours sous le prix d'appel (`lib/site/offers.ts`, réglage `offreBienvenue`), minimum par passage à côté de « Dès … la fenêtre », question « s'il pleut », mention RC pro seulement si renseignée, bandeau cookies plus court sur téléphone, lien « Espace équipe » retiré du pied de page (CRM : albatre-crm.vercel.app) ; page Tarifs : « TVA non applicable, art. 293 B du CGI », « Minimum par passage appliqué » sur l'exemple, rappel du minimum, lien vers la grille. Laissé au dirigeant (prix et engagements) : remise dès le 2e passage, minimum des commerces, fenêtres de toit, lignes hauteur et fin de chantier, délai « 24 h », week-end, bouton WhatsApp, photos et vidéos à lui.
 - **8 déc., 1 h 20** — Pied de page des emails : l'adresse affichée sur le site remplace celle du siège (la rue partait encore dans les emails). Maquettes des emails aux couleurs d'Albâtre validées par le dirigeant (bloc d'étoiles Google au-dessus de la carte de visite), 4 emails d'essai livrés à ses deux adresses ; rien n'est encore branché dans l'application (reste à coder : rendu HTML des modèles, modèle « rendez-vous confirmé », liens Google dans Réglages > Société).
 - **8 déc., 0 h 30** — Demandes du dirigeant, en ligne (`73244da`) : email de contact `devis@albatre-nettoyage.fr` et site web = nouveau domaine (réglage Société) ; **le siège est son domicile : la rue ne doit plus apparaître** → retirée du pied de page, des données structurées (commune seule), de la politique de confidentialité, des jeux d'essai et des docs ; nouveau réglage `societe.adressePublique` (« 77000 Melun » en base réelle) pour les mentions légales ; devis et contrats inchangés ; « Un seul interlocuteur » → « Un suivi de bout en bout ».
 - **7 déc., 21 h** — Domaine `albatre-nettoyage.fr` branché : DNS saisis par le dirigeant, site en HTTPS, `www` → domaine nu, `APP_URL` changée, Resend vérifié, clé d'envoi et `EMAIL_FROM` dans Vercel, production redéployée, email d'essai livré à `devis@albatre-nettoyage.fr`. WhatsApp client mis en attente (2e numéro dédié choisi).

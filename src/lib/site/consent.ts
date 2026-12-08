@@ -21,7 +21,8 @@ export type ConsentChoice = "oui" | "non";
 /** Délai avant l'apparition du bandeau : la page s'affiche d'abord (rien n'est chargé avant le choix). */
 export const CONSENT_SHOW_DELAY_MS = 1200;
 
-export type ConsentCopy = { title: string; text: string; note: string };
+/** `intro` : phrase d'accroche, masquée sur téléphone pour que le bandeau cache moins la page. */
+export type ConsentCopy = { title: string; intro: string | null; text: string; note: string };
 
 /**
  * Textes du bandeau. Inciter sans forcer (règles de la CNIL) : dire honnêtement à quoi sert
@@ -37,6 +38,7 @@ export function consentCopy(p: { companyName: string; city: string | null; after
   if (p.afterLead) {
     return {
       title: "Merci pour votre demande !",
+      intro: null,
       text: `Un dernier coup de pouce ? Avec votre accord, le pixel de Meta (Facebook, Instagram) nous dit si votre demande vient de nos publicités, ${purpose}`,
       note,
     };
@@ -44,7 +46,8 @@ export function consentCopy(p: { companyName: string; city: string | null; after
   const city = p.city?.trim();
   return {
     title: `Un coup de pouce pour ${p.companyName.trim()} ?`,
-    text: `Nous sommes une petite entreprise${city ? ` basée à ${city}` : " locale"}. Avec votre accord, le pixel de Meta (Facebook, Instagram) nous dit si nos publicités vous ont amené ici, ${purpose}`,
+    intro: `Nous sommes une petite entreprise${city ? ` basée à ${city}` : " locale"}.`,
+    text: `Avec votre accord, le pixel de Meta (Facebook, Instagram) nous dit si nos publicités vous ont amené ici, ${purpose}`,
     note,
   };
 }

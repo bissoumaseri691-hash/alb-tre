@@ -204,11 +204,6 @@ export function SiteFooter({
                   <CookieSettingsLink />
                 </li>
               ) : null}
-              <li>
-                <Link href="/connexion" className="site-footer-link" rel="nofollow">
-                  Espace équipe
-                </Link>
-              </li>
             </ul>
           </nav>
         </div>
