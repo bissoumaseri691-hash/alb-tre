@@ -141,3 +141,9 @@ retour arrière. Une autre musique pour « Corvée » reste dans Téléchargemen
 Page (réponses, case `consentement_recontact` cochée), réf. Meta `1631829925363487`. Arrivée dans le CRM en 4 s,
 alerte WhatsApp envoyée, pré-devis préparé. Meta n'accepte qu'un prospect de test par formulaire : supprimer
 celui-ci (`DELETE /{réf}`) avant d'en créer un autre, et sa fiche dans le CRM par le bouton RGPD.
+
+**Brouillons du Gestionnaire (9 décembre, 19 h)** : le Gestionnaire du dirigeant affichait « Vérifier et publier (6) » :
+son ancienne campagne WhatsApp, jamais publiée, et des « modifications non publiées » sur la campagne ci-dessus. Ces
+brouillons ne se lisent ni ne se suppriment par l'API. Les publier lancerait l'ancienne campagne et pourrait écraser
+les créations. Consigne : « Abandonner les brouillons », recharger, puis contrôler par l'API
+(`act_…/campaigns` et `act_…/ads` : 1 campagne, 2 pubs, créations `2709518596165976` et `1472084821773279`).
