@@ -105,3 +105,29 @@ Résultat de chaque décision : écran Publicité, carte « Décisions et suite 
    (`status`) accepté en mise à jour, et les budgets lus en centimes.
 3. Régler le **plafond de budget par jour** (Réglages > Publicité) et le plafond de dépenses du compte dans Meta.
 4. Cocher « Appliquer mes décisions chez Meta ».
+
+## Campagne créée par l'API le 9 décembre 2026 (en pause)
+
+Créée à la demande du dirigeant, hors de l'application (appels directs à l'API Marketing v27.0, documentation relue
+le jour même ; chaque création a d'abord été vérifiée avec `validate_only`). Le brouillon qu'il avait dans le
+Gestionnaire n'est pas visible par l'API : la campagne a été créée à côté.
+
+| Objet | Identifiant | Réglages |
+| --- | --- | --- |
+| Campagne « Albâtre – Vitres – Sud 77 – Formulaire » | `120251414522860507` | objectif Prospects (`OUTCOME_LEADS`), 15 € par jour au niveau de la campagne, `LOWEST_COST_WITHOUT_CAP` |
+| Ensemble | `120251414523930507` | formulaires instantanés (`ON_AD`), « maximiser le nombre de prospects » (`LEAD_GENERATION`), point 48.4746 / 2.6793 (centre de la zone du CRM) + 18 km, 25 ans et plus, audience Advantage+, emplacements automatiques, bénéficiaire et payeur « Albâtre » |
+| Pub « Corvée » | `120251414540070507` | vidéo `1650252889465229` (`albatre_pub_angle2_corvee_TOUTE-ANNEE_VOIX.mp4`), création `1142031181777555` |
+| Pub « Résultat » | `120251414540250507` | vidéo `1945769003055779` (`albatre_pub_angle3_resultat_TOUTE-ANNEE_VOIX.mp4`), création `1158737703229914` |
+| Formulaire v4 | `1790894645313941` | « intention plus élevée », bouton « Voir le site » (voir `docs/meta-lead-ads.md`) |
+
+Titre, description (« Devis gratuit sous 24 h »), bouton (`GET_QUOTE`) et texte se lisent sur la création
+(`/{création}?fields=title,body,object_story_spec`). Les prix du texte sortent du moteur de prix (grille du
+9 décembre) : s'ils changent, refaire les textes et le formulaire.
+
+**Remplacer une vidéo** (une création ne se modifie pas) : envoyer le fichier sur
+`graph-video.facebook.com/v27.0/act_…/advideos`, attendre `status.video_status = ready`, créer une nouvelle
+création avec le même `object_story_spec` (nouveau `video_id`, `image_url` = une vignette de la vidéo), l'attacher
+à la pub (`POST /{pub}` avec `creative={"creative_id":…}`), supprimer l'ancienne création. La pub reste en pause.
+Aucune amélioration automatique n'est activée (musique comprise) ; Meta a attaché de lui-même un compte Instagram
+« de substitution » de la Page : les pubs passent sur Instagram sous le nom de la Page.
+

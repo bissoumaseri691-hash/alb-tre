@@ -542,3 +542,4 @@ Documentation : `README.md` (installation), `docs/architecture.md`, `docs/confor
 
 - **7 déc., 06 h 20** — Vidéos sur l'accueil ; email en attente du domaine.
 - **7 déc., 07 h 45** — Contrat d'entretien PDF (`a3aeca6`), site sur téléphone sans débordement, nouveau bandeau cookies (`365f6e4`).
+- **7 déc., 16 h 15** — Photos de l'équipe sur l'accueil et dans la zone d'intervention (`d2beab8`).

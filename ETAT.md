@@ -1,10 +1,12 @@
 # État du projet
 
-Dernière mise à jour : 8 décembre 2026, 15 h 30.
+Dernière mise à jour : 9 décembre 2026, 2 h.
 
 Ce fichier dit où en est le projet et comment le reprendre. Il doit rester **court** (moins de 150 lignes) : une conversation neuve le lit en entier. Le cahier des charges est `SPEC.md`, les règles de code `CLAUDE.md`. Tout le détail d'avant (décisions, essais, identifiants, incidents) est dans `docs/historique.md` : ne pas le lire en entier, chercher la section utile (`grep -n "^## " docs/historique.md`).
 
 ## Reprendre (nouvelle conversation)
+
+**Où on en est (9 décembre, 2 h)** : la campagne Meta est prête et EN PAUSE (détail et marche à suivre : `docs/meta-publicite.md`, dernière section). Le dirigeant cherche une musique de fond pour ses deux vidéos ; il donnera le nom des nouveaux fichiers (dossier Téléchargements) pour les remplacer dans les pubs. Ensuite : demande d'essai sur le formulaire v4, puis il active lui-même. Le dernier commit (notes seulement) est resté en local : l'envoyer sur GitHub quand le dirigeant dira de publier.
 
 1. Lire ce fichier et `CLAUDE.md`. `SPEC.md` seulement pour la partie concernée.
 2. `git status` doit être propre et à jour avec `origin/main` (incident du 5 décembre : copie de travail revenue en arrière ; comparer au dernier commit avant de continuer).
@@ -20,7 +22,7 @@ Ce fichier dit où en est le projet et comment le reprendre. Il doit rester **co
 - **Simulation** : générale coupée ; gardée par agent pour `collecte`, `devis`, `relances`, `veille` ; coupée pour `pub` (renvoi des étapes à Meta seulement ; `publicite.ecritureMeta` = false, aucune écriture chez Meta).
 - **Alertes internes** : WhatsApp (API officielle, numéro de test Meta), modèles approuvés `nouvelle_demande_recue` et `demande_en_attente_rappel`. Telegram non utilisé (compte du dirigeant limité).
 - **Prix** : grille des vitres enregistrée, franchise de TVA, formules −5 / −10 / −15 % **dès le 2e passage** (1er passage sans remise), offre de bienvenue −20 % (maison) active depuis le 7 décembre, minimum 90 € (particuliers), 50 € en régulier et 80 € en passage unique (commerces), vitres à l'étage +20 %, fin de chantier +40 %, page `/tarifs` activée. Crédit d'impôt désactivé (pas de déclaration SAP).
-- **Meta** : formulaires → CRM vérifiés de bout en bout ; formulaire v2 (avec la fréquence) prêt ; renvoi des étapes (API Conversions) en marche ; pixel du site après consentement. **Aucune campagne lancée.**
+- **Meta** : formulaires → CRM vérifiés de bout en bout ; formulaire v4 (vrais prix dans l'intro, bouton « Voir le site ») ; renvoi des étapes (API Conversions) en marche ; pixel du site après consentement. **Campagne créée EN PAUSE le 9 décembre** (rien n'est dépensé) : 1 ensemble (18 km autour du centre de zone, 25 ans et plus, audience Advantage+), budget de 15 € par jour au niveau de la campagne (demande du dirigeant), 2 pubs vidéo « Corvée » et « Résultat » (titres, descriptions et textes réécrits ; aucun canal de discussion coché, ni WhatsApp ni Messenger). L'activation est le clic du dirigeant.
 - **Référencement** : le site est indexable sur `albatre-nettoyage.fr` (plus de `noindex`, lien canonique et `sitemap.xml` sur le domaine). Reste la Search Console (compte Google du dirigeant).
 - **Clients** : aucun vrai client en base au 7 décembre (essais du dirigeant et prospects de test).
 
@@ -36,7 +38,7 @@ Ce fichier dit où en est le projet et comment le reprendre. Il doit rester **co
 - **Adresse du siège (domicile)** : les mentions légales n'affichent que « 77000 Melun », ce qui n'est pas complet au regard de la loi (LCEN), et les devis portent encore l'adresse du domicile. À régulariser par une **adresse de domiciliation** (à déclarer au guichet unique, puis Réglages > Société : « Adresse du siège », et vider « Adresse affichée sur le site »). Demander aussi à l'INSEE la diffusion partielle de sa fiche (annuaires publics).
 - **Contrat d'entretien** : adhérer à un médiateur de la consommation (Réglages > Grille > Contrat d'entretien) ; faire relire le contrat par un juriste.
 - **Avant les premières interventions** : assurance RC Pro ; vérifier le code APE (lavage de vitres, 81.22Z).
-- **Publicité** : créer la campagne Meta avec le formulaire v2, archiver le v1, régler les seuils de l'écran Publicité.
+- **Publicité (campagne en pause, à activer par le dirigeant)** : (1) monter une musique sous la voix des deux vidéos puis donner les noms des fichiers ; filtres conseillés dans la Sound Collection de Meta (facebook.com/sound/collection) : chant « instrumental », tempo « Medium », ambiance calme ou positive, genres Acoustic, Ambient ou Pop, ou la vignette « Background » ; (2) envoyer une demande d'essai sur le formulaire v4 (outil de test de Meta) et la faire vérifier dans le CRM ; (3) supprimer son ancien brouillon (numéro WhatsApp de test) ; (4) activer campagne, ensemble et les 2 pubs ; (5) régler un plafond de dépenses du compte ; (6) relier son compte Instagram professionnel dans Business Suite (les pubs passent déjà sur Instagram sous le nom de la Page) ; (7) écrire la garantie « Zéro trace » dans Réglages > Contrat (les pubs la promettent, le réglage est vide) ; (8) « Payé par » : « Albâtre » (à lui de voir s'il met sa raison sociale) ; (9) garder l'accord écrit de l'auteur des images des vidéos ; (10) archiver les formulaires v1 et v2. À savoir : les vidéos affichent « Maison 108 € » sans dire plain-pied ; le texte des pubs donne aussi le prix avec un étage (130 €).
 - **À faire relire par un professionnel** : politique de confidentialité, registre des traitements (`docs/registre-traitements.md`).
 - **Divers** : liens de la fiche Google dans Réglages > Société ; supprimer le prospect de test « Test Meta Albatre » (bouton RGPD) ; **tenir les promesses du site** (devis sous 24 h, week-end, réponses WhatsApp sur son numéro : Réglages > Site pour les retirer) ; vidéo publicitaire « pour les 10 premiers foyers » à accorder avec l'offre réelle ; garder la preuve écrite de l'autorisation des vidéos de l'accueil ; vérifier que les inscriptions Supabase sont fermées.
 
@@ -54,6 +56,8 @@ Ce fichier dit où en est le projet et comment le reprendre. Il doit rester **co
 
 ## Précautions
 
+- Ordinateur du dirigeant (8 Go) : lancer VS Code depuis le dossier Applications (l'icône du Dock a été corrigée le 9 décembre : elle pointait sur l'image disque de Téléchargements), une seule conversation Claude ouverte à la fois, et repartir d'une conversation neuve quand elle devient longue.
+
 - Ne jamais envoyer de formulaire sur l'application branchée à la vraie base : les essais se font sur la démo (`pnpm demo --port 3400`, données fictives dans `.demo/`).
 - Un seul `next dev` à la fois dans ce dossier (`pnpm demo`, `pnpm smoke` et `pnpm dev` s'excluent). Ne pas toucher au port 3100 (autre projet du dirigeant).
 - Secrets : le dirigeant les écrit lui-même dans les fichiers `.env.*.local` (ignorés par git) ; ne jamais les afficher ni les recopier.
@@ -70,8 +74,12 @@ Ce fichier dit où en est le projet et comment le reprendre. Il doit rester **co
 | App Meta `albatre` | `1719378393157515` |
 | Page Facebook Albâtre | `1412494955285967` |
 | Compte publicitaire | `act_1418156557059642` |
-| Formulaire Meta v2 (à utiliser) | `2250583209143148` |
-| Formulaire Meta v1 (à archiver) | `1082349851480034` |
+| Formulaire Meta v4 (à utiliser) | `1790894645313941` |
+| Formulaire Meta v3 (archivé le 9 décembre : bouton « Appeler » refusé par le dirigeant) | `987182534187443` |
+| Formulaires Meta v2 et v1 (à archiver) | `2250583209143148`, `1082349851480034` |
+| Campagne Meta (en pause) | `120251414522860507` |
+| Ensemble de publicités | `120251414523930507` |
+| Pubs « Corvée » et « Résultat » | `120251414540070507`, `120251414540250507` |
 | Jeu de données CRM / pixel | `1039891141723446` |
 | Domaine Resend `albatre-nettoyage.fr` (`eu-west-1`) | `125d5b77-416e-4722-9c92-4933c6069c4b` |
 
@@ -91,6 +99,7 @@ Autres documents : `docs/architecture.md`, `docs/deploiement.md`, `docs/securite
 
 ## Journal (les plus récents en premier)
 
+- **9 déc., 1 h** — Publicité Meta préparée par l'API à la demande du dirigeant (documentation Meta relue, v27.0) : campagne, ensemble et 2 pubs vidéo créés EN PAUSE ; formulaire v4 créé (mêmes clés de questions que le v2 ; le v3, avec un bouton « Appeler », a été archivé : le dirigeant ne peut pas toujours décrocher) et ajouté à `collecte.formulairesMetaConsentementObligatoire` ; prix des textes recalculés par le moteur (maison de plain-pied 135 → 108 €, véranda 160 → 128 €) ; bénéficiaire et payeur affichés : « Albâtre ». Aucune modification de code.
 - **8 déc., 17 h** — CRM sur `https://crm.albatre-nettoyage.fr` (sous-domaine IONOS, `A 76.76.21.21`, `CRM_URL` dans Vercel, redéploiement) ; taux « gros chantier » passé à 15 % ; deuxième assistante en place (`e009455` pour le code).
 - **8 déc., 16 h 15** — En ligne : « Ma journée » (accueil des assistantes, `/ma-journee`, `/accueil` choisit l'accueil selon les droits) ; nouvelles demandes assignées chacune son tour (`notifications.assignerNouvellesDemandesA` devient une liste) ; rémunération des assistantes (table `commissions`, migration 0005, `src/lib/commissions`, écran `/gains`, réglage `remuneration`).
 - **8 déc., 15 h 30** — En ligne : pictogrammes Phosphor (`d7ab3b8`). Assistante : réglage `notifications.assignerNouvellesDemandesA` (Réglages > Notifications) ; `ingestIncomingLead` assigne chaque nouvelle demande à cette personne si elle est active ; `sendCallbackAlert` prévient les propriétaires **et** la personne assignée. Sans migration (réglage JSON, `null` par défaut : rien ne change tant qu'il est vide).
@@ -105,4 +114,3 @@ Autres documents : `docs/architecture.md`, `docs/deploiement.md`, `docs/securite
 - **7 déc., 19 h** — Menu hamburger sous 1024 px (`mobile-nav.tsx` ; sur téléphone l'appel passe de l'en-tête au menu) et photo de l'équipe dans le bandeau cookies (`CONSENT_PHOTO`, thème vitres). En ligne (`82e5649`), vérifié sur le vrai site à 320 et 390 px.
 - **7 déc., 18 h 30** — Analyse de l'architecture : règles de `CLAUDE.md` respectées partout (vérifié par recherche dans le code). Corrigé : montants négatifs des alertes (« -12,-50 € »), mentions légales qui niaient le cookie publicitaire alors que le pixel est actif, `brand.ts` déplacé de `components/` vers `lib/dashboard/`, dépendances indirectes mises à jour (alertes critique et élevées de `pnpm audit` levées), `ETAT.md` raccourci (170 Ko → archive `docs/historique.md`) (`8d0d563`, en ligne).
 - **7 déc., 17 h 50** — Titres en Fraunces, haut de page réécrit (« Des vitres impeccables à … », prix d'appel), section crédit d'impôt masquée tant que le numéro SAP manque (`4078336`).
-- **7 déc., 16 h 15** — Photos de l'équipe sur l'accueil et dans la zone d'intervention (`d2beab8`).
