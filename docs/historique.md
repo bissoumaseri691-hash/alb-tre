@@ -543,3 +543,7 @@ Documentation : `README.md` (installation), `docs/architecture.md`, `docs/confor
 - **7 déc., 06 h 20** — Vidéos sur l'accueil ; email en attente du domaine.
 - **7 déc., 07 h 45** — Contrat d'entretien PDF (`a3aeca6`), site sur téléphone sans débordement, nouveau bandeau cookies (`365f6e4`).
 - **7 déc., 16 h 15** — Photos de l'équipe sur l'accueil et dans la zone d'intervention (`d2beab8`).
+
+## Lignes du journal sorties d'ETAT.md le 9 décembre 2026 (18 h 30)
+
+- **7 déc., 17 h 50** — Titres en Fraunces, haut de page réécrit (« Des vitres impeccables à … », prix d'appel), section crédit d'impôt masquée tant que le numéro SAP manque (`4078336`).

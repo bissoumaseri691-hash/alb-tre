@@ -116,8 +116,8 @@ Gestionnaire n'est pas visible par l'API : la campagne a été créée à côté
 | --- | --- | --- |
 | Campagne « Albâtre – Vitres – Sud 77 – Formulaire » | `120251414522860507` | objectif Prospects (`OUTCOME_LEADS`), 15 € par jour au niveau de la campagne, `LOWEST_COST_WITHOUT_CAP` |
 | Ensemble | `120251414523930507` | formulaires instantanés (`ON_AD`), « maximiser le nombre de prospects » (`LEAD_GENERATION`), point 48.4746 / 2.6793 (centre de la zone du CRM) + 18 km, 25 ans et plus, audience Advantage+, emplacements automatiques, bénéficiaire et payeur « Albâtre » |
-| Pub « Corvée » | `120251414540070507` | vidéo `1650252889465229` (`albatre_pub_angle2_corvee_TOUTE-ANNEE_VOIX.mp4`), création `1142031181777555` |
-| Pub « Résultat » | `120251414540250507` | vidéo `1945769003055779` (`albatre_pub_angle3_resultat_TOUTE-ANNEE_VOIX.mp4`), création `1158737703229914` |
+| Pub « Corvée » | `120251414540070507` | vidéo `3295563970639527` (`albatre_pub_CORVEE_finale.mp4`, voix et musique), création `2709518596165976` |
+| Pub « Résultat » | `120251414540250507` | vidéo `4614472905482245` (`albatre_pub_RESULTAT_finale.mp4`, voix et musique), création `1472084821773279` |
 | Formulaire v4 | `1790894645313941` | « intention plus élevée », bouton « Voir le site » (voir `docs/meta-lead-ads.md`) |
 
 Titre, description (« Devis gratuit sous 24 h »), bouton (`GET_QUOTE`) et texte se lisent sur la création
@@ -131,3 +131,13 @@ création avec le même `object_story_spec` (nouveau `video_id`, `image_url` = u
 Aucune amélioration automatique n'est activée (musique comprise) ; Meta a attaché de lui-même un compte Instagram
 « de substitution » de la Page : les pubs passent sur Instagram sous le nom de la Page.
 
+**Vidéos remplacées le 9 décembre (18 h)** par les versions avec musique de fond choisies par le dirigeant (même
+image, même voix ; musique environ 15 dB sous la voix, mesurée sur les fichiers). Mêmes textes, même formulaire,
+même vignette (`image_hash` repris). Les anciennes créations, voix seule (`1142031181777555` pour « Corvée »,
+`1158737703229914` pour « Résultat »), ne sont plus attachées à rien et n'ont pas été supprimées : elles servent de
+retour arrière. Une autre musique pour « Corvée » reste dans Téléchargements (`albatre_pub_CORVEE_reserve-bad-hair.mp4`).
+
+**Demande d'essai sur le formulaire v4 (9 décembre, 18 h 23)** : `POST /{formulaire}/test_leads` avec le jeton de
+Page (réponses, case `consentement_recontact` cochée), réf. Meta `1631829925363487`. Arrivée dans le CRM en 4 s,
+alerte WhatsApp envoyée, pré-devis préparé. Meta n'accepte qu'un prospect de test par formulaire : supprimer
+celui-ci (`DELETE /{réf}`) avant d'en créer un autre, et sa fiche dans le CRM par le bouton RGPD.
