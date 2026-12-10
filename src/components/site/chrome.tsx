@@ -6,7 +6,8 @@
 import Link from "next/link";
 import type { CommuneContent } from "@/content/communes";
 import type { ServicePage } from "@/content/services";
-import { SITE_TAGLINE, THEME_COPY, siteTheme, visibleGroups } from "@/content/site";
+import { SITE_TAGLINE, TAX_CREDIT_PATH, THEME_COPY, siteTheme, visibleGroups } from "@/content/site";
+import type { SiteTaxCredit } from "@/lib/site/offers";
 import { ZONE_PATH, communePath } from "@/lib/site/communes";
 import type { SiteIdentity } from "@/lib/site/identity";
 import { CookieSettingsLink } from "./ad-consent";
@@ -21,12 +22,24 @@ function PhoneIcon({ className }: { className?: string }) {
   );
 }
 
-export function SiteHeader({ identity, hasZonePage, hasPricesPage = false }: { identity: SiteIdentity; hasZonePage: boolean; hasPricesPage?: boolean }) {
-  // Quatre liens au plus (l'en-tête déborde au-delà) : « Tarifs » remplace « Questions » quand la page existe.
+export function SiteHeader({
+  identity,
+  hasZonePage,
+  hasPricesPage = false,
+  hasTaxCreditPage = false,
+}: {
+  identity: SiteIdentity;
+  hasZonePage: boolean;
+  hasPricesPage?: boolean;
+  /** Page « Crédit d'impôt » publiée (crédit d'impôt activé avec son numéro). */
+  hasTaxCreditPage?: boolean;
+}) {
+  // Quatre liens au plus (l'en-tête déborde au-delà) : « Tarifs » remplace « Questions » quand la
+  // page existe, « Crédit d'impôt » remplace « Comment ça marche ».
   const nav = [
     { href: "/#prestations", label: "Prestations" },
     ...(hasPricesPage ? [{ href: "/tarifs", label: "Tarifs" }] : []),
-    { href: "/#fonctionnement", label: "Comment ça marche" },
+    hasTaxCreditPage ? { href: TAX_CREDIT_PATH, label: "Crédit d'impôt" } : { href: "/#fonctionnement", label: "Comment ça marche" },
     { href: hasZonePage ? ZONE_PATH : "/#zone", label: "Zone d'intervention" },
     ...(hasPricesPage ? [] : [{ href: "/#faq", label: "Questions" }]),
   ];
@@ -74,9 +87,12 @@ export function SiteFooter({
   communes,
   cookieSettings = false,
   hasPricesPage = false,
+  taxCredit = null,
 }: {
   /** Lien « Tarifs » : seulement quand la page est publiée. */
   hasPricesPage?: boolean;
+  /** Crédit d'impôt activé : lien vers sa page et mention de l'organisme déclaré « services à la personne ». */
+  taxCredit?: SiteTaxCredit | null;
   /** Lien « Cookies » (rouvre le bandeau) : seulement quand un pixel est réglé. */
   cookieSettings?: boolean;
   identity: SiteIdentity;
@@ -122,6 +138,13 @@ export function SiteFooter({
               <li>
                 <Link href="/tarifs" className="site-footer-link">
                   Tarifs
+                </Link>
+              </li>
+            ) : null}
+            {taxCredit ? (
+              <li>
+                <Link href={TAX_CREDIT_PATH} className="site-footer-link">
+                  Crédit d&apos;impôt
                 </Link>
               </li>
             ) : null}
@@ -186,6 +209,11 @@ export function SiteFooter({
           <p>
             © {year} {identity.legalName ?? identity.name}
             {identity.siret ? ` · SIRET ${identity.siret}` : ""}
+            {taxCredit
+              ? taxCredit.cooperative
+                ? ` · Membre de la coopérative ${taxCredit.cooperative}, déclarée services à la personne n° ${taxCredit.declaration}`
+                : ` · Services à la personne, déclaration n° ${taxCredit.declaration}`
+              : ""}
           </p>
           <nav aria-label="Informations légales">
             <ul className="flex flex-wrap gap-x-5 gap-y-2">

@@ -76,7 +76,11 @@ export async function loadPricingConfig(db: DbOrTx): Promise<PricingConfig> {
     tauxTvaProBp: devis.tauxTvaProBp,
     plancherHoraireCents: devis.plancherHoraireCents,
     seuilDeuxAgentsMinutes: devis.seuilDeuxAgentsMinutes,
-    sap: { actif: devis.sapActif, numeroDeclaration: devis.sapNumeroDeclaration },
+    sap: {
+      actif: devis.sapActif,
+      numeroDeclaration: devis.sapNumeroDeclaration,
+      cooperative: devis.sapCooperative ? { nom: devis.sapCooperative, tauxTvaBp: devis.sapCooperativeTvaBp } : null,
+    },
     travelFees,
   };
 }

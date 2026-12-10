@@ -6,10 +6,11 @@ import { FormulasSection } from "@/components/site/formulas-section";
 import { VideoShowcase } from "@/components/site/video-showcase";
 import { CallToAction, Check, FaqSection, WhatsAppIcon } from "@/components/site/sections";
 import { TaxCreditSection } from "@/components/site/tax-credit-section";
+import { TaxCreditTicket } from "@/components/site/tax-credit-ticket";
 import { CARD_SIZES_HALF, CARD_SIZES_THIRD, HERO_SIZES, PhotoFrame, ZONE_SIZES } from "@/components/site/site-photo";
 import { HOME_PHOTOS, photosForCards } from "@/content/photos";
 import { SITE_VIDEOS } from "@/content/videos";
-import { TAX_CREDIT_COPY, THEME_COPY, heroCommitments, howItWorks, faqFor, siteTheme, visibleGroups, type SiteTheme } from "@/content/site";
+import { FORMULAS_COPY, TAX_CREDIT_PATH, THEME_COPY, heroCommitments, howItWorks, faqFor, siteTheme, visibleGroups, type SiteTheme } from "@/content/site";
 import { servicePageFor } from "@/content/services";
 import { isWindowPlace, isServiceKey, windowPlacesForService, type WindowPlace } from "@/lib/domain";
 import { ZONE_PATH, communePath, sectorsWithPages } from "@/lib/site/communes";
@@ -17,7 +18,6 @@ import { faqJsonLd, localBusinessJsonLd, mainCitiesLabel, serializeJsonLd, type 
 import { prepareDemandeForm, preselectedService } from "@/lib/site/form";
 import { formulaDiscountScope, preselectedFrequency } from "@/lib/site/formulas";
 import { NO_SITE_OFFERS, loadSiteContext, loadSiteOffers, loadSitePrices } from "@/lib/site/load";
-import { afterTaxCreditCents } from "@/lib/pricing/tax-credit";
 import { euros } from "@/lib/site/prices";
 import { metaDescription } from "@/lib/site/seo";
 
@@ -106,18 +106,41 @@ export default async function HomePage({ searchParams }: Props) {
   const minimumCents = theme === "vitres" ? (prices?.particuliers?.minimumCents ?? null) : null;
   // Délai d'envoi du devis promis (Réglages > Site) : « sous 24 h », sinon rien.
   const quoteDelay = offers.quoteWithinHours ? ` sous ${offers.quoteWithinHours}\u00a0h` : "";
-  // Prix d'appel (grille) et crédit d'impôt (activé avec son numéro) : sous le titre du haut de page.
+  // Crédit d'impôt activé (Réglages > Devis) et prix publiés : un cas chiffré par le moteur, prix
+  // facturé en grand, reste à charge à côté en plus petit (arrêté du 17 mars 2015, art. 5).
+  const taxFigures = offers.taxCredit ? (prices?.taxCredit ?? null) : null;
+  const underline = "font-semibold whitespace-nowrap text-[#1C2B3A] underline decoration-[#C9A46B] decoration-2 underline-offset-4";
+  // Prix d'appel (grille) sous le titre du haut de page ; avec le crédit d'impôt, le cas chiffré passe devant.
   const priceRow =
-    windowFromCents !== null ? (
+    taxFigures && offers.taxCredit ? (
+      <div className="space-y-3">
+        <TaxCreditTicket example={taxFigures.featured} />
+        <p className="max-w-xl leading-relaxed text-[#3C4956]">
+          {offers.taxCredit.advance
+            ? "Avec l'avance immédiate de l'Urssaf, vous ne réglez que cette part."
+            : "Vous réglez la facture, puis les impôts vous rendent la moitié."}{" "}
+          <Link href={TAX_CREDIT_PATH} className={underline}>
+            Comment ça marche
+          </Link>
+        </p>
+        {windowFromCents !== null ? (
+          <p className="text-[0.95rem] text-[#5B6670]">
+            Dès <span className="whitespace-nowrap">{euros(windowFromCents)}</span> la fenêtre
+            {minimumCents !== null ? (
+              <>
+                , minimum <span className="whitespace-nowrap">{euros(minimumCents)}</span> par passage
+              </>
+            ) : null}
+            . Prix TTC. Devis gratuit{quoteDelay}.
+          </p>
+        ) : null}
+      </div>
+    ) : windowFromCents !== null ? (
       <p className="flex flex-wrap items-center gap-x-3 gap-y-2 text-[#3C4956]">
         <span className="site-price-tag">
           Dès <strong className="font-display text-[1.2rem] font-semibold whitespace-nowrap">{euros(windowFromCents)}</strong> la fenêtre
         </span>
-        {offers.taxCredit ? (
-          <span>
-            soit <strong className="font-semibold whitespace-nowrap text-[#1C2B3A]">{euros(afterTaxCreditCents(windowFromCents))}</strong> après crédit d&apos;impôt
-          </span>
-        ) : minimumCents !== null ? (
+        {minimumCents !== null ? (
           <span>
             Minimum <span className="whitespace-nowrap">{euros(minimumCents)}</span> par passage · devis gratuit{quoteDelay}
           </span>
@@ -138,12 +161,21 @@ export default async function HomePage({ searchParams }: Props) {
       </span>
     </p>
   ) : null;
-  const taxNote = offers.taxCredit ? (
-    <p className="text-[0.95rem] text-[#5B6670]">
-      {TAX_CREDIT_COPY.heroNote}{" "}
-      <a href="#credit-impot" className="font-semibold whitespace-nowrap text-[#1C2B3A] underline decoration-[#C9A46B] decoration-2 underline-offset-4">
-        Comment ça marche
-      </a>
+  // Crédit d'impôt activé mais prix non publiés : une phrase, sans chiffre.
+  const taxNote =
+    offers.taxCredit && !taxFigures ? (
+      <p className="text-[0.95rem] text-[#5B6670]">
+        {FORMULAS_COPY.taxCredit}{" "}
+        <Link href={TAX_CREDIT_PATH} className={underline}>
+          Comment ça marche
+        </Link>
+      </p>
+    ) : null;
+  // Date des premières interventions, tant qu'elle est à venir (Réglages > Site) : dite au-dessus du formulaire.
+  const startNote = offers.start ? (
+    <p className="leading-relaxed text-[#3C4956]">
+      <strong className="font-semibold text-[#1C2B3A]">Premières interventions à partir du {offers.start.label}.</strong> Demandez votre devis dès maintenant pour réserver
+      votre créneau.
     </p>
   ) : null;
   const quoteCard = (
@@ -176,6 +208,7 @@ export default async function HomePage({ searchParams }: Props) {
         ) : null}
       </div>
     ) : null;
+  const faq = faqFor(theme, { guarantee: offers.guarantee, weekend: offers.weekend, taxCredit: offers.taxCredit !== null });
   // Sous les engagements : ce qui n'est annoncé que si c'est réglé (assurance, week-end).
   const trustLine = [
     offers.insured ? "Entreprise assurée en responsabilité civile professionnelle." : null,
@@ -188,7 +221,7 @@ export default async function HomePage({ searchParams }: Props) {
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: serializeJsonLd([jsonLd, faqJsonLd(faqFor(theme, { guarantee: offers.guarantee, weekend: offers.weekend }))].filter(Boolean)) }}
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd([jsonLd, faqJsonLd(faq)].filter(Boolean)) }}
       />
 
       {/*
@@ -208,6 +241,7 @@ export default async function HomePage({ searchParams }: Props) {
               {taxNote}
             </div>
             <div className="space-y-5">
+              {startNote}
               {quoteCard}
               {phoneLine}
             </div>
@@ -281,9 +315,9 @@ export default async function HomePage({ searchParams }: Props) {
         </div>
       </section>
 
-      <FormulasSection formulas={offers.formulas} taxCredit={offers.taxCredit} pricesLink={prices !== null} />
+      <FormulasSection formulas={offers.formulas} taxCredit={offers.taxCredit !== null} pricesLink={prices !== null} />
 
-      <TaxCreditSection sapDeclaration={offers.sapDeclaration} windowFromCents={windowFromCents} />
+      <TaxCreditSection taxCredit={offers.taxCredit} company={identity.name} />
 
       <section id="fonctionnement" className="site-section site-band scroll-mt-20" aria-labelledby="titre-fonctionnement">
         <div className="site-container">
@@ -354,7 +388,7 @@ export default async function HomePage({ searchParams }: Props) {
         </div>
       </section>
 
-      <FaqSection title="Ce qu'on nous demande souvent" items={faqFor(theme, { guarantee: offers.guarantee, weekend: offers.weekend })} />
+      <FaqSection title="Ce qu'on nous demande souvent" items={faq} />
 
       <CallToAction identity={identity} />
     </>

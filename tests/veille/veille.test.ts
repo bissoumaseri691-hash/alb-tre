@@ -105,7 +105,7 @@ beforeAll(async () => {
   await seedDefaultSettings(t.db);
   await seedDefaultServiceArea(t.db);
   ownerId = (await insertUser(t.db, { role: "proprietaire", telegramChatId: "900000001" })).id;
-  await setSetting(t.db, "site", { nomZone: "Sud Seine-et-Marne", secteurs: [{ nom: "Secteur Melun", ville: "Melun", communes: ["77288", "77285"] }], afficherTarifs: false, whatsapp: "", devisSousHeures: 0, interventionWeekend: false }, null);
+  await setSetting(t.db, "site", { nomZone: "Sud Seine-et-Marne", secteurs: [{ nom: "Secteur Melun", ville: "Melun", communes: ["77288", "77285"] }], afficherTarifs: false, whatsapp: "", devisSousHeures: 0, interventionWeekend: false, debutInterventions: null }, null);
 });
 
 afterAll(async () => {

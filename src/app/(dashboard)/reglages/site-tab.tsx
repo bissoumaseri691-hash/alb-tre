@@ -118,6 +118,13 @@ export function SiteTab({
               />
               <p className="field-hint">Affiche « Devis gratuit sous 24 h ».</p>
             </div>
+            <div>
+              <label htmlFor="site-debut-interventions" className="field-label">
+                Premières interventions à partir du
+              </label>
+              <input id="site-debut-interventions" name="debutInterventions" type="date" className="control" defaultValue={site.debutInterventions ?? ""} />
+              <p className="field-hint">Tant que la date est à venir, le site l&apos;annonce et le mode appel ne propose aucun créneau avant. Vide : rien n&apos;est dit.</p>
+            </div>
           </div>
           <label className="mt-4 flex items-center gap-3 text-sm">
             <input type="checkbox" name="interventionWeekend" defaultChecked={site.interventionWeekend} className="size-4" />

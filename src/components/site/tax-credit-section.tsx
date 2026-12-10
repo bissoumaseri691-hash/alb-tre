@@ -1,16 +1,16 @@
 /**
  * Section « Crédit d'impôt » de l'accueil (société de vitres) : affichée seulement si le crédit
  * d'impôt « services à la personne » est activé avec son numéro de déclaration (Réglages > Devis).
- * L'exemple chiffré vient de la grille (prix d'une fenêtre) et du taux légal, jamais d'un texte.
+ * Elle explique le mécanisme sans donner de prix : les exemples chiffrés sont en haut de page et
+ * sur la page dédiée, où le prix facturé reste le plus gros chiffre (arrêté du 17 mars 2015, art. 5).
  */
 import Link from "next/link";
-import { TAX_CREDIT_COPY } from "@/content/site";
-import { afterTaxCreditCents } from "@/lib/pricing/tax-credit";
-import { euros } from "@/lib/site/prices";
+import { TAX_CREDIT_COPY, TAX_CREDIT_PATH, taxCreditSteps } from "@/content/site";
+import type { SiteTaxCredit } from "@/lib/site/offers";
 import { Check } from "./sections";
 
-export function TaxCreditSection({ sapDeclaration, windowFromCents }: { sapDeclaration: string | null; windowFromCents: number | null }) {
-  if (!sapDeclaration) return null;
+export function TaxCreditSection({ taxCredit, company }: { taxCredit: SiteTaxCredit | null; company: string }) {
+  if (!taxCredit) return null;
   const copy = TAX_CREDIT_COPY;
   return (
     <section id="credit-impot" className="site-section scroll-mt-20" aria-labelledby="titre-credit-impot">
@@ -19,22 +19,19 @@ export function TaxCreditSection({ sapDeclaration, windowFromCents }: { sapDecla
           <div className="site-tax-main space-y-5 p-7 sm:p-10">
             <p className="site-eyebrow text-[#C9A46B]">{copy.eyebrow}</p>
             <h2 id="titre-credit-impot" className="site-h2 text-[#F3EFE7]">
-              <span className="block text-[4.5rem] leading-none text-[#C9A46B] sm:text-[5.5rem]">{copy.rate}</span>
-              <span className="mt-3 block">{copy.title}</span>
+              {copy.title}
             </h2>
             <p className="text-lg leading-relaxed text-[#E4DDD0]">{copy.intro}</p>
-            {windowFromCents !== null ? (
-              <p className="rounded-xl border border-[#C9A46B]/50 px-4 py-3 text-[#F3EFE7]">
-                Exemple : une fenêtre à <strong className="whitespace-nowrap">{euros(windowFromCents)}</strong> vous revient à{" "}
-                <strong className="whitespace-nowrap text-[#C9A46B]">{euros(afterTaxCreditCents(windowFromCents))}</strong> après crédit d&apos;impôt.
-              </p>
-            ) : null}
-            <p className="text-sm text-[#B8BFC6]">Organisme déclaré «&nbsp;services à la personne&nbsp;», n°&nbsp;{sapDeclaration}.</p>
+            <p className="text-sm leading-relaxed text-[#B8BFC6]">
+              {taxCredit.cooperative
+                ? `${company} est membre de la coopérative ${taxCredit.cooperative}, déclarée services à la personne sous le numéro ${taxCredit.declaration}.`
+                : `Organisme déclaré services à la personne sous le numéro ${taxCredit.declaration}.`}
+            </p>
           </div>
 
           <div className="site-tax-side p-7 sm:p-10">
             <ol className="space-y-6">
-              {copy.steps.map((step, i) => (
+              {taxCreditSteps(taxCredit.advance).map((step, i) => (
                 <li key={step.title} className="flex gap-4">
                   <span className="site-step shrink-0" aria-hidden="true">
                     {String(i + 1).padStart(2, "0")}
@@ -54,13 +51,14 @@ export function TaxCreditSection({ sapDeclaration, windowFromCents }: { sapDecla
                 </li>
               ))}
             </ul>
+            <p className="mt-4 text-sm text-[#5B6670]">{copy.excluded}</p>
             <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-4">
               <Link href="#devis" className="site-btn site-btn-primary">
                 Demander mon devis
               </Link>
-              <a href={copy.sourceUrl} target="_blank" rel="noopener noreferrer" className="text-sm font-semibold text-[#1C2B3A] underline decoration-[#C9A46B] decoration-2 underline-offset-4">
-                {copy.sourceLabel}
-              </a>
+              <Link href={TAX_CREDIT_PATH} className="text-sm font-semibold text-[#1C2B3A] underline decoration-[#C9A46B] decoration-2 underline-offset-4">
+                {copy.pageLink}
+              </Link>
             </div>
           </div>
         </div>

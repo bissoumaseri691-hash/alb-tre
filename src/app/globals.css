@@ -1473,6 +1473,73 @@
     color: #f3efe7;
   }
 
+  /*
+   * Prix et crédit d'impôt côte à côte. Le prix facturé est le plus gros chiffre ; la part du crédit
+   * d'impôt est dans un panneau à part, en caractères plus petits (arrêté du 17 mars 2015, art. 5 :
+   * l'avantage fiscal est détaché du prix et écrit plus petit que lui).
+   */
+  .site-ticket {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: stretch;
+    max-width: 100%;
+    background: #fff;
+    border-radius: 1rem;
+    overflow: hidden;
+    box-shadow:
+      0 1px 2px rgb(28 43 58 / 0.05),
+      0 14px 30px -18px rgb(28 43 58 / 0.4);
+  }
+  .site-ticket-price,
+  .site-ticket-credit {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    justify-content: center;
+    gap: 0.2rem;
+    padding: 0.8rem 1.25rem 0.9rem;
+  }
+  .site-ticket-credit {
+    background: #1c2b3a;
+    color: #f3efe7;
+  }
+  .site-ticket-label {
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: #5b6670;
+  }
+  .site-ticket-credit .site-ticket-label {
+    color: #c9a46b;
+  }
+  .site-ticket-amount {
+    font-family: var(--font-fraunces), Georgia, "Times New Roman", serif;
+    font-size: 2.5rem;
+    font-weight: 600;
+    line-height: 1;
+    letter-spacing: -0.01em;
+    white-space: nowrap;
+    color: #1c2b3a;
+  }
+  .site-ticket-amount small {
+    font-family: var(--font-inter), var(--font-sans);
+    font-size: 0.9rem;
+    font-weight: 600;
+    letter-spacing: 0;
+    color: #5b6670;
+  }
+  .site-ticket-rest {
+    font-size: 0.95rem;
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+  .site-ticket-rest strong {
+    font-family: var(--font-fraunces), Georgia, "Times New Roman", serif;
+    font-size: 1.75rem;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    color: #c9a46b;
+  }
+
   /* Crédit d'impôt : panneau encre (le chiffre) et panneau papier (les étapes). */
   .site-tax {
     border-radius: 1.25rem;

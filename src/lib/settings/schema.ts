@@ -86,6 +86,15 @@ export const SiteSettingsSchema = z.object({
   whatsapp: z.string().trim().max(30).default(""),
   devisSousHeures: z.number().int().min(0).max(168).default(0),
   interventionWeekend: z.boolean().default(false),
+  /**
+   * Date des premières interventions (« AAAA-MM-JJ »), tant qu'elle est à venir : le site l'annonce
+   * et le mode appel ne propose aucun créneau avant. Vide ou passée : rien n'est dit.
+   */
+  debutInterventions: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "Date attendue (AAAA-MM-JJ)")
+    .nullable()
+    .default(null),
 });
 
 const AgentSwitchSchema = z.object({
@@ -270,6 +279,16 @@ export const DevisSettingsSchema = z
     /** Crédit d'impôt de 50 % (services à la personne) : actif seulement avec un numéro de déclaration. */
     sapActif: z.boolean().default(false),
     sapNumeroDeclaration: z.string().trim().max(40).default(""),
+    /**
+     * Coopérative de services à la personne dont la société est membre (« Unipros ») : c'est elle
+     * qui porte la déclaration ci-dessus et qui facture les particuliers, avec sa TVA. Vide : la
+     * société a sa propre déclaration et facture elle-même.
+     */
+    sapCooperative: z.string().trim().max(80).default(""),
+    /** TVA facturée par la coopérative aux particuliers (1000 = 10 %, entretien de la maison : art. 279 i du CGI). */
+    sapCooperativeTvaBp: z.number().int().min(0).max(10_000).default(1000),
+    /** Avance immédiate de l'Urssaf proposée aux clients : ils ne règlent que la part qui reste à leur charge. */
+    sapAvanceImmediate: z.boolean().default(false),
     /** Conditions de paiement imprimées sur le devis (à valider par le comptable). Vide : « [à compléter] ». */
     conditionsPaiement: z.string().trim().max(1000).default(""),
   })
@@ -487,6 +506,7 @@ export const SETTINGS_DEFAULTS: { [K in SettingKey]: SettingValue<K> } = {
     whatsapp: "",
     devisSousHeures: 0,
     interventionWeekend: false,
+    debutInterventions: null,
   },
   // Points de départ (SPEC : plancher 26 €/h) ; TVA, équipe et crédit d'impôt à régler.
   devis: {
@@ -498,6 +518,9 @@ export const SETTINGS_DEFAULTS: { [K in SettingKey]: SettingValue<K> } = {
     seuilDeuxAgentsMinutes: 240,
     sapActif: false,
     sapNumeroDeclaration: "",
+    sapCooperative: "",
+    sapCooperativeTvaBp: 1000,
+    sapAvanceImmediate: false,
     conditionsPaiement: "",
   },
   offreBienvenue: { active: false, remiseBp: 2000, du: null, au: null, lieux: ["maison"], libelle: "Offre de bienvenue, 1re intervention" },

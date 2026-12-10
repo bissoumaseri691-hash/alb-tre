@@ -547,3 +547,7 @@ Documentation : `README.md` (installation), `docs/architecture.md`, `docs/confor
 ## Lignes du journal sorties d'ETAT.md le 9 décembre 2026 (18 h 30)
 
 - **7 déc., 17 h 50** — Titres en Fraunces, haut de page réécrit (« Des vitres impeccables à … », prix d'appel), section crédit d'impôt masquée tant que le numéro SAP manque (`4078336`).
+
+## Lignes du journal sorties d'ETAT.md le 10 décembre 2026 (21 h 45)
+
+- **7 déc., 18 h 30** — Analyse de l'architecture : règles de `CLAUDE.md` respectées partout (vérifié par recherche dans le code). Corrigé : montants négatifs des alertes (« -12,-50 € »), mentions légales qui niaient le cookie publicitaire alors que le pixel est actif, `brand.ts` déplacé de `components/` vers `lib/dashboard/`, dépendances indirectes mises à jour (alertes critique et élevées de `pnpm audit` levées), `ETAT.md` raccourci (170 Ko → archive `docs/historique.md`) (`8d0d563`, en ligne).

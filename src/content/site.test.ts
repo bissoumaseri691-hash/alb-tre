@@ -1,7 +1,21 @@
 import { describe, expect, it } from "vitest";
 import { SERVICE_KEYS } from "@/lib/domain";
 import { serviceOptionsFor } from "@/lib/forms/shared";
-import { COMMITMENTS, SERVICE_GROUPS, TAX_CREDIT_COPY, THEME_COPY, faqFor, heroCommitments, siteTheme, visibleGroups } from "./site";
+import {
+  COMMITMENTS,
+  SERVICE_GROUPS,
+  TAX_CREDIT_COPY,
+  TAX_CREDIT_PAGE,
+  THEME_COPY,
+  faqFor,
+  heroCommitments,
+  siteTheme,
+  taxCreditFaq,
+  taxCreditPartner,
+  taxCreditSteps,
+  taxCreditWays,
+  visibleGroups,
+} from "./site";
 
 const VITRES = ["vitres", "vitres_professionnels", "vitres_copropriete"];
 
@@ -66,17 +80,57 @@ describe("haut de l'accueil", () => {
 });
 
 describe("crédit d'impôt", () => {
-  const all = [TAX_CREDIT_COPY.title, TAX_CREDIT_COPY.intro, TAX_CREDIT_COPY.heroNote, ...TAX_CREDIT_COPY.conditions, ...TAX_CREDIT_COPY.steps.flatMap((s) => [s.title, s.text])].join(" ");
+  const facts = { company: "Vitres Exemple", declaration: "SAP123456789", cooperative: "Coop Exemple", advance: true };
+  const flat = (ways: ReturnType<typeof taxCreditWays>) => ways.flatMap((w) => [w.title, w.promise, ...w.steps, w.note ?? ""]).join(" ");
+  const home = [TAX_CREDIT_COPY.title, TAX_CREDIT_COPY.intro, ...TAX_CREDIT_COPY.conditions, TAX_CREDIT_COPY.excluded].join(" ");
 
-  it("rappelle les limites : particuliers à domicile, plafonds, hors locaux pros et parties communes", () => {
-    expect(TAX_CREDIT_COPY.rate).toBe("50\u00a0%");
-    expect(all).toContain("particuliers");
-    expect(all).toContain("plafonds");
-    expect(all).toContain("parties communes de copropriété");
+  it("rappelle les limites : particuliers à domicile, plafond, hors locaux pros et parties communes", () => {
+    expect(home).toContain("particuliers");
+    expect(home).toContain("12 000 €");
+    expect(home).toContain("parties communes de copropriété");
+    expect(TAX_CREDIT_PAGE.who.no.join(" ")).toMatch(/commerces.*bureaux.*copropriété/);
+    expect(TAX_CREDIT_PAGE.who.no.join(" ")).toContain("donnez en location");
+    expect(TAX_CREDIT_PAGE.who.yes.join(" ")).toContain("autrement qu'en espèces");
+    expect(TAX_CREDIT_COPY.sourceUrl).toMatch(/^https:\/\/www\.impots\.gouv\.fr\//);
   });
 
-  it("aucune promesse non tenue par le site (avance immédiate, délai, « gratuit »)", () => {
-    expect(all).not.toMatch(/avance immédiate|immédiat|sous \d|gratuit/i);
-    expect(TAX_CREDIT_COPY.sourceUrl).toMatch(/^https:\/\/www\.impots\.gouv\.fr\//);
+  it("l'avance immédiate n'est annoncée que si elle est proposée (réglage)", () => {
+    const without = [...taxCreditSteps(false).flatMap((s) => [s.title, s.text]), flat(taxCreditWays({ cooperative: null, advance: false })), ...taxCreditFaq({ advance: false }).map((f) => f.answer)].join(" ");
+    expect(`${home} ${without}`).not.toMatch(/avance immédiate/i);
+    expect(taxCreditWays({ cooperative: null, advance: false })).toHaveLength(1);
+    const ways = taxCreditWays(facts);
+    expect(ways.map((w) => w.title)).toEqual(["Avec l'avance immédiate", "Sans l'avance immédiate"]);
+    expect(flat(ways)).toContain("votre espace client Coop Exemple");
+    expect(ways[0].note).toMatch(/APA.*PCH/);
+    expect(taxCreditSteps(true).map((s) => s.text).join(" ")).toContain("avance immédiate");
+    expect(taxCreditFaq({ advance: true }).map((f) => f.answer).join(" ")).toContain("avance immédiate");
+  });
+
+  it("coopérative : son nom et son numéro viennent des réglages, la société reste celle qui intervient", () => {
+    const partner = taxCreditPartner(facts);
+    expect(partner.title).toBe("Vitres Exemple et la coopérative Coop Exemple");
+    expect(partner.intro).toContain("membre de la coopérative Coop Exemple, déclarée sous le numéro SAP123456789");
+    expect(partner.points.map((p) => p.title)).toEqual(["Qui vient chez vous", "Qui établit le devis et la facture", "À qui vous réglez", "Qui vous envoie l'attestation fiscale"]);
+    expect(partner.notes.join(" ")).toMatch(/mode prestataire/);
+    expect(partner.notes.join(" ")).toContain("TVA à 10 %");
+    // Déclaration en propre : pas de coopérative, pas de TVA annoncée.
+    const own = taxCreditPartner({ ...facts, cooperative: null });
+    expect(own.intro).toContain("Vitres Exemple est déclarée sous le numéro SAP123456789");
+    expect(own.points).toEqual([]);
+    expect(own.notes.join(" ")).not.toContain("TVA");
+  });
+
+  it("aucun texte ne nomme une entreprise ni une coopérative réelle, ni ne donne de prix", () => {
+    const all = JSON.stringify([TAX_CREDIT_COPY, TAX_CREDIT_PAGE, taxCreditSteps(true), taxCreditSteps(false), taxCreditWays({ cooperative: null, advance: true }), taxCreditFaq({ advance: true })]);
+    expect(all).not.toMatch(/unipros|albâtre|albatre/i);
+    // Seuls les plafonds légaux et le seuil du devis obligatoire sont chiffrés en euros.
+    expect([...all.matchAll(/(\d[\d  ]*) €/g)].map((m) => m[1].replace(/[  ]/g, ""))).toEqual(expect.arrayContaining(["12000", "1500", "15000", "100", "6000"]));
+    expect([...all.matchAll(/(\d[\d  ]*) €/g)].every((m) => ["12000", "1500", "15000", "100", "6000"].includes(m[1].replace(/[  ]/g, "")))).toBe(true);
+  });
+
+  it("question de l'accueil : seulement si le crédit d'impôt est activé", () => {
+    expect(faqFor("vitres").some((f) => f.question.includes("crédit d'impôt"))).toBe(false);
+    expect(faqFor("vitres", { taxCredit: true }).some((f) => f.question.includes("crédit d'impôt"))).toBe(true);
+    expect(faqFor("nettoyage", { taxCredit: true }).some((f) => f.question.includes("crédit d'impôt"))).toBe(false);
   });
 });

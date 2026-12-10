@@ -18,7 +18,9 @@
  *     passages suivants, remise comprise, est donné ;
  *  6. frais de déplacement selon la distance ;
  *  7. minimum de facturation (celui du passage unique s'il est réglé), puis arrondi à l'euro ;
- *  8. TVA (ou franchise), TTC, crédit d'impôt éventuel ;
+ *  8. TVA (ou franchise), TTC, crédit d'impôt éventuel ; avec une coopérative de services à la
+ *     personne, c'est elle qui facture le particulier à son domicile, avec sa TVA, même si la
+ *     société est en franchise ;
  *  9. temps estimé, nombre de personnes, alerte « sous le coût » (plancher horaire).
  * « Visite nécessaire » (aucun montant) : grille absente, type de vitre non chiffré, quantité
  * inconnue, hauteur ou véranda « sur visite », trop de vitres.
@@ -48,10 +50,35 @@ export type PricingConfig = {
   tauxTvaProBp: number;
   plancherHoraireCents: number;
   seuilDeuxAgentsMinutes: number;
-  sap: { actif: boolean; numeroDeclaration: string };
+  sap: {
+    actif: boolean;
+    numeroDeclaration: string;
+    /** Coopérative de services à la personne qui porte la déclaration et facture les particuliers ; absente : déclaration en propre. */
+    cooperative?: SapCooperative | null;
+  };
   /** Frais de déplacement par tranche de distance (croissantes). */
   travelFees: { tranches: ReadonlyArray<{ jusquaKm: number; montantCents: number }> };
 };
+
+/** Coopérative de services à la personne : son nom et la TVA qu'elle facture (points de base). */
+export type SapCooperative = { nom: string; tauxTvaBp: number };
+
+/** Coopérative en vigueur : crédit d'impôt activé, numéro de déclaration et nom réglés ; sinon null. */
+export function activeSapCooperative(config: Pick<PricingConfig, "sap">): SapCooperative | null {
+  const { actif, numeroDeclaration, cooperative } = config.sap;
+  if (!actif || numeroDeclaration.trim().length === 0 || !cooperative || cooperative.nom.trim().length === 0) return null;
+  return { nom: cooperative.nom.trim(), tauxTvaBp: cooperative.tauxTvaBp };
+}
+
+/**
+ * TVA d'un particulier pour l'entretien courant des vitres de son logement (points de base) :
+ * celle de la coopérative quand elle facture, sinon celle de la société ; null = franchise.
+ */
+export function householdVatRateBp(config: Pick<PricingConfig, "sap" | "tvaMode" | "tauxTvaParticulierBp">): number | null {
+  const cooperative = activeSapCooperative(config);
+  if (cooperative) return cooperative.tauxTvaBp;
+  return config.tvaMode === "franchise" ? null : config.tauxTvaParticulierBp;
+}
 
 export type WindowPricingInput = {
   service: ServiceKey;
@@ -294,20 +321,27 @@ export function priceWindows(input: WindowPricingInput, stored: StoredWindowGrid
   if (rounding !== 0) lines.push(line("arrondi", "Arrondi à l'euro", rounding));
 
   // 8. TVA, TTC, crédit d'impôt
-  const franchise = config.tvaMode === "franchise";
-  const vatRateBp = franchise ? null : input.clientType === "pro" ? config.tauxTvaProBp : config.tauxTvaParticulierBp;
-  const vatCents = vatRateBp === null ? 0 : applyBp(totalHt, vatRateBp);
-  const totalTtc = totalHt + vatCents;
   const atHome = d.lieu === "maison" || d.lieu === "appartement";
   const sapOk = config.sap.actif && config.sap.numeroDeclaration.trim().length > 0;
-  const taxCredit =
-    sapOk && atHome && input.clientType !== "pro"
-      ? {
-          creditCents: taxCreditCents(totalTtc),
-          resteAChargeCents: afterTaxCreditCents(totalTtc),
-          mention: `Crédit d'impôt de 50 % des sommes versées pour les services à la personne (art. 199 sexdecies du CGI), dans la limite des plafonds en vigueur. Déclaration n° ${config.sap.numeroDeclaration.trim()}.`,
-        }
-      : null;
+  // Services à la personne : l'entretien courant du logement d'un particulier. Le lavage de fin de
+  // chantier est une remise en état (prestation spécialisée) : il n'ouvre pas droit au crédit d'impôt.
+  const sapEligible = sapOk && atHome && input.clientType !== "pro" && !d.options.includes("finDeChantier");
+  // Coopérative : elle facture les prestations éligibles, avec sa TVA ; le reste est facturé par la société.
+  const cooperative = sapEligible ? activeSapCooperative(config) : null;
+  const franchise = cooperative === null && config.tvaMode === "franchise";
+  const vatRateBp = cooperative ? cooperative.tauxTvaBp : franchise ? null : input.clientType === "pro" ? config.tauxTvaProBp : config.tauxTvaParticulierBp;
+  const vatCents = vatRateBp === null ? 0 : applyBp(totalHt, vatRateBp);
+  const totalTtc = totalHt + vatCents;
+  const declaration = config.sap.numeroDeclaration.trim();
+  const taxCredit = sapEligible
+    ? {
+        creditCents: taxCreditCents(totalTtc),
+        resteAChargeCents: afterTaxCreditCents(totalTtc),
+        mention: cooperative
+          ? `Crédit d'impôt de 50 % des sommes versées pour les services à la personne (art. 199 sexdecies du CGI), dans la limite des plafonds en vigueur. Prestation facturée par la coopérative ${cooperative.nom}, déclarée services à la personne sous le n° ${declaration}.`
+          : `Crédit d'impôt de 50 % des sommes versées pour les services à la personne (art. 199 sexdecies du CGI), dans la limite des plafonds en vigueur. Déclaration n° ${declaration}.`,
+      }
+    : null;
 
   // 9. Temps, équipe, plancher
   const estimatedMinutes = roundUpMinutes(minutes);

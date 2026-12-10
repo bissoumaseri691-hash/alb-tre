@@ -95,7 +95,7 @@ describe("identité du site", () => {
         { nom: "Secteur Melun", ville: "Melun", communes: ["77288"] },
         { nom: "Secteur Fontainebleau", ville: "Fontainebleau", communes: ["77186"] },
       ],
-      afficherTarifs: false, whatsapp: "", devisSousHeures: 0, interventionWeekend: false,
+      afficherTarifs: false, whatsapp: "", devisSousHeures: 0, interventionWeekend: false, debutInterventions: null,
     };
     const id = buildSiteIdentity(societe(), { ...zone, depotLabel: "Centre de zone entre Melun et Fontainebleau" }, site);
     expect(id).toMatchObject({ city: "Melun", department: "Seine-et-Marne", zoneName: "Sud Seine-et-Marne", mainCities: ["Melun", "Fontainebleau"] });

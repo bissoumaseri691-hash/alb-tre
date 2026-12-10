@@ -136,6 +136,45 @@ describe("publicPrices", () => {
     expect(p?.vatFranchise).toBe(false);
   });
 
+  it("coopérative de services à la personne : particuliers TTC (TVA de la coopérative), professionnels en franchise", () => {
+    const coop = config({ sap: { actif: true, numeroDeclaration: "SAP123456789", cooperative: { nom: "Coop Exemple", tauxTvaBp: 1000 } } });
+    const particuliers: StoredWindowGrid = { grid: grid({ veranda: { prixCents: 18_000, minutes: 90 } }), minimumCents: 9000 };
+    const p = publicPrices({ particuliers, pros: PROS, config: coop });
+    // Fenêtre : 10 € HT, 11 € TTC ; véranda : 180 € HT, 198 € TTC ; minimum : 90 € HT, 99 € TTC.
+    expect(p?.particuliers).toMatchObject({ taxLabel: "TTC", vatRateBp: 1000, minimumCents: 9900, verandaCents: 19_800, verandaHtCents: 18_000 });
+    expect(p?.particuliers?.rows[0]).toMatchObject({ cents: 1100, htCents: 1000 });
+    expect(p?.windowFromCents).toBe(1100);
+    expect(p?.pros).toMatchObject({ taxLabel: "TVA non applicable, art. 293 B du CGI", vatRateBp: null, minimumCents: 5000 });
+    expect(p?.pros?.rows[0]).toMatchObject({ cents: 1000, htCents: 1000 });
+    expect(p?.vatFranchise).toBe(false);
+    // Crédit d'impôt : la véranda d'abord (cas mis en avant), puis la maison et l'appartement.
+    expect(p?.taxCredit?.featured).toEqual({ title: "Véranda", detail: "Le forfait, intérieur et extérieur", priceCents: 19_800, htCents: 18_000, creditCents: 9900, afterCents: 9900 });
+    expect(p?.taxCredit?.examples.map((e) => [e.title, e.priceCents, e.afterCents])).toEqual([
+      ["Véranda", 19_800, 9900],
+      // Maison : 135 € HT → 148,50 € TTC → 74,25 € ; appartement : minimum de 90 € HT → 99 € TTC → 49,50 €.
+      ["Maison", 14_850, 7425],
+      ["Appartement", 9900, 4950],
+    ]);
+    expect(p?.examples[0]).toMatchObject({ title: "Maison", oneOffCents: 14_850, taxLabel: "TTC", afterTaxCreditCents: 7425 });
+    // Commerce : jamais de crédit d'impôt, prix sans TVA.
+    expect(p?.examples[2]).toMatchObject({ audience: "pros", oneOffCents: 5000, afterTaxCreditCents: null, taxLabel: "TVA non applicable, art. 293 B du CGI" });
+    expect(pricesFaq(p!, null).find((q) => q.question.includes("crédit d'impôt"))?.answer).toContain("Exemple : véranda, 198 € TTC, dont 99 € de crédit d'impôt.");
+  });
+
+  it("crédit d'impôt : aucun chiffre s'il n'est pas activé ; sans forfait véranda, le premier exemple est mis en avant", () => {
+    const off = publicPrices({ particuliers: PARTICULIERS, pros: null, config: config() });
+    expect(off?.taxCredit).toBeNull();
+    expect(off?.examples[0].afterTaxCreditCents).toBeNull();
+    expect(pricesFaq(off!, null).some((q) => q.question.includes("crédit d'impôt"))).toBe(false);
+    // Déclaration en propre, société en franchise : pas de TVA, la moitié du prix.
+    const own = config({ sap: { actif: true, numeroDeclaration: "SAP123456789" } });
+    const sansVeranda: StoredWindowGrid = { grid: grid({ veranda: null }), minimumCents: 9000 };
+    const p = publicPrices({ particuliers: sansVeranda, pros: null, config: own });
+    expect(p?.particuliers).toMatchObject({ taxLabel: "TVA non applicable, art. 293 B du CGI", vatRateBp: null });
+    expect(p?.taxCredit?.featured).toMatchObject({ title: "Maison", priceCents: 13_500, creditCents: 6750, afterCents: 6750 });
+    expect(p?.vatFranchise).toBe(true);
+  });
+
   it("frais de déplacement : affichés seulement s'il y en a", () => {
     expect(publicPrices({ particuliers: PARTICULIERS, pros: null, config: config({ travelFees: { tranches: [{ jusquaKm: 10, montantCents: 0 }] } }) })?.travel).toEqual([]);
     const p = publicPrices({

@@ -4,6 +4,7 @@
  * Hors plan : /demande/merci et /mentions-legales (non indexées).
  */
 import { offeredServicePages } from "@/content/services";
+import { TAX_CREDIT_PATH } from "@/content/site";
 import { offeredWindowPlaces } from "@/lib/domain";
 import type { SettingValue } from "@/lib/settings";
 import { ZONE_PATH, communePath, publishedCommunes } from "./communes";
@@ -15,12 +16,15 @@ export function sitemapEntries(p: {
   site: SettingValue<"site">;
   /** Page « Tarifs » publiée (réglage activé et grille des particuliers réglée). */
   pricesPage?: boolean;
+  /** Page « Crédit d'impôt » publiée (crédit d'impôt activé avec son numéro, société de vitres). */
+  taxCreditPage?: boolean;
 }): SitemapEntry[] {
   const entries: SitemapEntry[] = [
     { path: "/", priority: 1, changeFrequency: "monthly" },
     { path: "/demande", priority: 0.8, changeFrequency: "monthly" },
   ];
   if (p.pricesPage) entries.push({ path: "/tarifs", priority: 0.8, changeFrequency: "monthly" });
+  if (p.taxCreditPage) entries.push({ path: TAX_CREDIT_PATH, priority: 0.8, changeFrequency: "monthly" });
   for (const page of offeredServicePages(p.offered)) {
     entries.push({ path: `/prestations/${page.slug}`, priority: 0.8, changeFrequency: "monthly" });
   }

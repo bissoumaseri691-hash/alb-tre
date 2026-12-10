@@ -6,7 +6,7 @@ import { buildLlmsTxt } from "./llms";
 const SITE = {
   nomZone: "Sud Seine-et-Marne",
   secteurs: [{ nom: "Secteur Fontainebleau", ville: "Fontainebleau", communes: ["77441"] }],
-  afficherTarifs: false, whatsapp: "", devisSousHeures: 0, interventionWeekend: false,
+  afficherTarifs: false, whatsapp: "", devisSousHeures: 0, interventionWeekend: false, debutInterventions: null,
 };
 const zone = { depotLabel: "Centre", depotLat: 48.47, depotLng: 2.68, radiusKm: 18 };
 
@@ -39,7 +39,16 @@ describe("llms.txt", () => {
   it("tarifs seulement quand la page est publiée, chiffres tirés de la grille", () => {
     const identity = buildSiteIdentity({ ...SETTINGS_DEFAULTS.societe, nom: "Albâtre" }, zone, SITE);
     const prices = {
-      particuliers: { audience: "particuliers" as const, rows: [{ item: "fenetres" as const, label: "Fenêtres", cents: 1000 }], minimumCents: 9000, oneOffMinimumCents: null, verandaCents: null, taxLabel: "TVA non applicable" },
+      particuliers: {
+        audience: "particuliers" as const,
+        rows: [{ item: "fenetres" as const, label: "Fenêtres", cents: 1000, htCents: 1000 }],
+        minimumCents: 9000,
+        oneOffMinimumCents: null,
+        verandaCents: null,
+        verandaHtCents: null,
+        taxLabel: "TVA non applicable",
+        vatRateBp: null,
+      },
       pros: null,
       windowFromCents: 1000,
       formulas: [{ frequency: "trimestriel" as const, discountBp: 1000, discountLabel: "−10 %", fromSecond: false }],
@@ -47,10 +56,33 @@ describe("llms.txt", () => {
       travel: [],
       vatFranchise: true,
       examples: [],
+      taxCredit: null,
     };
     const text = buildLlmsTxt({ identity, siteUrl: "https://albatre.fr", offered: ["vitres"], site: SITE, prices });
     expect(text).toContain("## Tarifs (TVA non applicable)");
     expect(text).toContain("- Particuliers : fenêtres 10 € (par vitre, intérieur et extérieur) ; minimum 90 € par passage.");
     expect(text).toContain("- [Tous les tarifs et des exemples chiffrés](https://albatre.fr/tarifs)");
+    expect(text).not.toContain("crédit d'impôt");
+
+    // Coopérative : particuliers TTC, professionnels sans TVA, crédit d'impôt avec son exemple et sa page.
+    const example = { title: "Véranda", detail: "Le forfait, intérieur et extérieur", priceCents: 19_800, htCents: 18_000, creditCents: 9900, afterCents: 9900 };
+    const withCredit = buildLlmsTxt({
+      identity,
+      siteUrl: "https://albatre.fr",
+      offered: ["vitres"],
+      site: SITE,
+      prices: {
+        ...prices,
+        particuliers: { ...prices.particuliers, rows: [{ item: "fenetres" as const, label: "Fenêtres", cents: 1100, htCents: 1000 }], minimumCents: 9900, taxLabel: "TTC", vatRateBp: 1000 },
+        pros: { ...prices.particuliers, audience: "pros" as const, minimumCents: 5000 },
+        vatFranchise: false,
+        taxCredit: { featured: example, examples: [example] },
+      },
+    });
+    expect(withCredit).toContain("## Tarifs\n");
+    expect(withCredit).toContain("- Particuliers (TTC) : fenêtres 11 € (par vitre, intérieur et extérieur) ; minimum 99 € par passage.");
+    expect(withCredit).toContain("- Commerces et bureaux (TVA non applicable) : fenêtres 10 €");
+    expect(withCredit).toContain("- Particuliers : crédit d'impôt de 50 % (services à la personne), dans la limite des plafonds en vigueur. Exemple : véranda, 198 € TTC, dont 99 € de crédit d'impôt.");
+    expect(withCredit).toContain("- [Le crédit d'impôt expliqué](https://albatre.fr/credit-impot)");
   });
 });

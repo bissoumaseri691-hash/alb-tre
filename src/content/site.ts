@@ -220,38 +220,210 @@ export function heroCommitments(theme: SiteTheme, opts: { formulas: boolean; gua
   ];
 }
 
+/** Adresse de la page « Crédit d'impôt ». */
+export const TAX_CREDIT_PATH = "/credit-impot";
+
+/** Ce que les réglages disent du crédit d'impôt (Réglages > Devis) : rien d'écrit ici ne nomme l'entreprise ni la coopérative. */
+export type TaxCreditFacts = {
+  /** Nom de la société. */
+  company: string;
+  /** Numéro de déclaration « services à la personne ». */
+  declaration: string;
+  /** Coopérative qui porte la déclaration et facture les particuliers ; null : déclaration en propre. */
+  cooperative: string | null;
+  /** Avance immédiate de l'Urssaf proposée. */
+  advance: boolean;
+};
+
 /**
- * Crédit d'impôt « services à la personne » : section de l'accueil et mention du haut de page,
- * affichées seulement s'il est activé avec le numéro de déclaration (Réglages > Devis).
- * Règles vérifiées le 7 décembre 2026 (impots.gouv.fr, servicesalapersonne.gouv.fr) : 50 % des
- * sommes versées, remboursé aux foyers non imposables, plafond de 12 000 € de dépenses par an
- * (majoré dans certains cas) ; parties communes de copropriété et locaux professionnels exclus.
+ * Crédit d'impôt « services à la personne » : section de l'accueil et page dédiée, affichées
+ * seulement s'il est activé avec le numéro de déclaration (Réglages > Devis).
+ *
+ * Règles vérifiées le 10 décembre 2026 sur les sources officielles :
+ * - service-public.gouv.fr (fiche F12, vérifiée le 15 avril 2026) : 50 % des dépenses, plafond de
+ *   12 000 € par an, majoré de 1 500 € par enfant à charge ou membre du foyer de plus de 65 ans
+ *   sans dépasser 15 000 € ; domicile fiscal en France ; résidence principale ou secondaire ; une
+ *   facture payée en espèces n'est pas acceptée comme justificatif ;
+ * - circulaire « services à la personne » (entretien de la maison) : intérieur du domicile, balcons
+ *   et terrasses, propriétaire ou locataire ; prestations spécialisées exclues ; logement donné en
+ *   location exclu ;
+ * - BOFIP BOI-TVA-LIQ-30-20-80 : TVA à 10 % pour l'entretien de la maison (art. 279 i du CGI) ;
+ * - Urssaf (avance immédiate) : gratuite et facultative, inscription par l'organisme, 48 heures
+ *   pour valider chaque demande de paiement, fermée aux bénéficiaires de l'APA et de la PCH.
+ *
+ * Affichage des prix (arrêté du 17 mars 2015, art. 5) : l'avantage fiscal est détaché du prix et
+ * écrit plus petit que lui. Aucun prix « après crédit d'impôt » n'est donc mis en avant seul.
  */
 export const TAX_CREDIT_COPY = {
   eyebrow: "Crédit d'impôt",
-  /** Titre en deux temps : le chiffre en grand, puis la phrase. */
-  rate: "50\u00a0%",
-  title: "de chaque passage vous revient",
+  title: "La moitié de chaque passage vous est rendue",
   intro:
-    "Le lavage des vitres de votre logement fait partie des services à la personne : chaque passage ouvre droit à un crédit d'impôt de 50 %, que vous soyez imposable ou non.",
-  steps: [
-    { title: "Vous réglez votre passage", text: "Au prix de votre devis, sans démarche particulière." },
-    { title: "Nous vous envoyons l'attestation", text: "Chaque année, une attestation fiscale récapitule les sommes versées." },
-    {
-      title: "Vous récupérez 50 %",
-      text: "Vous reportez le montant sur votre déclaration de revenus : la moitié est déduite de votre impôt, ou remboursée si vous n'êtes pas imposable.",
-    },
-  ],
+    "Le lavage des vitres de votre logement est un service à la personne. L'État vous rend 50 % de ce que vous payez, que vous soyez imposable ou non.",
   conditions: [
-    "Pour les particuliers, à leur domicile (résidence principale ou secondaire), locataires comme propriétaires.",
-    "Dans la limite des plafonds légaux : 12 000 € de dépenses par an et par foyer, davantage dans certains cas.",
-    "Hors commerces, bureaux et parties communes de copropriété.",
+    "Pour les particuliers, dans le logement où ils vivent : résidence principale ou secondaire, propriétaire ou locataire.",
+    "Jusqu'à 12 000 € de dépenses par an et par foyer, davantage dans certains cas.",
+    "Règlement par virement, carte bancaire, chèque ou CESU.",
   ],
-  /** Mention courte du haut de l'accueil. */
-  heroNote: "Particuliers : 50 % de crédit d'impôt sur chaque passage.",
+  excluded: "Les commerces, les bureaux et les parties communes de copropriété n'y ont pas droit.",
+  pageLink: "Tout comprendre sur le crédit d'impôt",
   sourceLabel: "Le crédit d'impôt expliqué sur impots.gouv.fr",
   sourceUrl: "https://www.impots.gouv.fr/particulier/emploi-domicile",
 } as const;
+
+/** Les trois temps du crédit d'impôt (section de l'accueil), selon que l'avance immédiate est proposée ou non. */
+export function taxCreditSteps(advance: boolean): ReadonlyArray<{ title: string; text: string }> {
+  if (advance) {
+    return [
+      { title: "Vous recevez votre facture", text: "Au prix de votre devis, toutes taxes comprises." },
+      { title: "Vous n'en réglez que la moitié", text: "Avec l'avance immédiate de l'Urssaf, le crédit d'impôt est déduit tout de suite. C'est gratuit." },
+      { title: "Ou vous êtes remboursé plus tard", text: "Sans l'avance immédiate, vous réglez la facture entière et les impôts vous rendent la moitié l'année suivante." },
+    ];
+  }
+  return [
+    { title: "Vous réglez votre passage", text: "Au prix de votre devis, sans démarche particulière." },
+    { title: "Vous recevez l'attestation", text: "Chaque début d'année, une attestation fiscale récapitule ce que vous avez payé." },
+    { title: "Les impôts vous rendent 50 %", text: "Vous reportez le montant dans votre déclaration de revenus. Si vous n'êtes pas imposable, la somme vous est versée." },
+  ];
+}
+
+/** Textes de la page « Crédit d'impôt » (à relire par le dirigeant). */
+export const TAX_CREDIT_PAGE = {
+  title: "Le crédit d'impôt pour le lavage de vos vitres",
+  lead: "Le lavage des vitres de votre logement est un service à la personne. L'État vous rend la moitié de ce que vous payez, que vous soyez imposable ou non.",
+  figures: {
+    title: "Ce que ça donne sur votre facture",
+    intro: "Des exemples calculés avec nos tarifs. Le prix est celui que porte la facture, le crédit d'impôt vient ensuite.",
+    columns: { price: "Prix facturé", credit: "Crédit d'impôt", rest: "Reste à votre charge" },
+  },
+  ways: { title: "Deux façons d'en profiter" },
+  who: {
+    title: "Qui y a droit",
+    yesTitle: "Vous y avez droit si",
+    yes: [
+      "Vous êtes un particulier et votre domicile fiscal est en France.",
+      "Nous lavons les vitres du logement où vous vivez : résidence principale ou secondaire, en France.",
+      "Vous êtes propriétaire ou locataire, imposable ou non.",
+      "Vous réglez autrement qu'en espèces.",
+    ],
+    noTitle: "Ce qui n'est pas concerné",
+    no: [
+      "Les commerces, les bureaux et les parties communes de copropriété.",
+      "Un logement que vous donnez en location.",
+      "Le lavage après des travaux (peinture, colle, ciment) : c'est une remise en état, pas de l'entretien courant.",
+    ],
+    ceiling:
+      "Le crédit d'impôt porte sur 12 000 € de dépenses par an et par foyer, tous services à la personne confondus (ménage, jardinage, vitres). Ce plafond monte de 1 500 € par enfant à charge ou par personne de plus de 65 ans dans le foyer, sans dépasser 15 000 €.",
+  },
+  insurance: {
+    title: "Une intervention assurée",
+    text: "Nos interventions sont couvertes par une assurance responsabilité civile professionnelle. Si nous abîmons quelque chose chez vous, elle prend en charge la réparation.",
+  },
+  /** Mention imposée par l'arrêté du 17 mars 2015 (art. 6) sur les offres de services à la personne proposées à distance. */
+  quoteNotice:
+    "Le vendeur remet gratuitement un devis personnalisé au consommateur à qui il propose une prestation ou un ensemble de prestations dont le prix total est supérieur ou égal à 100 € TTC ou au consommateur qui lui en fait la demande.",
+  sourcesTitle: "Sources officielles",
+  sourcesChecked: "Règles vérifiées le 10 décembre 2026.",
+  sources: [
+    { label: "impots.gouv.fr, emploi à domicile", url: "https://www.impots.gouv.fr/particulier/emploi-domicile" },
+    { label: "service-public.gouv.fr, crédit d'impôt pour l'emploi à domicile", url: "https://www.service-public.gouv.fr/particuliers/vosdroits/F12" },
+    { label: "Urssaf, avance immédiate", url: "https://www.particulier.urssaf.fr/" },
+  ],
+} as const;
+
+export type TaxCreditWay = { title: string; promise: string; steps: string[]; note: string | null };
+
+/** Les façons de toucher le crédit d'impôt : l'avance immédiate si elle est proposée, puis le remboursement l'année suivante. */
+export function taxCreditWays(facts: Pick<TaxCreditFacts, "cooperative" | "advance">): TaxCreditWay[] {
+  const account = facts.cooperative ? `votre espace client ${facts.cooperative}` : "votre espace client";
+  const classic: TaxCreditWay = {
+    title: facts.advance ? "Sans l'avance immédiate" : "Comment ça se passe",
+    promise: "Vous êtes remboursé l'année suivante",
+    steps: [
+      "Vous réglez votre facture en entier, par virement, carte bancaire, chèque ou CESU.",
+      "Au début de l'année suivante, vous recevez une attestation fiscale avec le total de l'année.",
+      "Vous reportez ce total dans votre déclaration de revenus, case 7DB. Les impôts vous rendent la moitié, par virement si vous n'êtes pas imposable.",
+    ],
+    note: null,
+  };
+  if (!facts.advance) return [classic];
+  return [
+    {
+      title: "Avec l'avance immédiate",
+      promise: "Vous ne réglez que la moitié",
+      steps: [
+        `À votre première facture, vous demandez l'avance immédiate depuis ${account}. C'est un service de l'Urssaf, gratuit et facultatif.`,
+        "L'Urssaf vous envoie un email pour activer votre compte. Vous le faites une seule fois.",
+        "Ensuite, à chaque facture, l'Urssaf vous prévient par email. Vous avez 48 heures pour la valider, puis elle prélève la moitié sur votre compte. L'autre moitié est réglée pour vous.",
+      ],
+      note: "L'avance immédiate n'est pas ouverte aux bénéficiaires de l'APA ou de la PCH.",
+    },
+    classic,
+  ];
+}
+
+/** Qui fait quoi entre la société et l'organisme déclaré « services à la personne ». */
+export function taxCreditPartner(facts: TaxCreditFacts): { title: string; intro: string; points: Array<{ title: string; text: string }>; notes: string[] } {
+  if (!facts.cooperative) {
+    return {
+      title: `${facts.company}, organisme déclaré`,
+      intro: `Pour ouvrir droit au crédit d'impôt, une prestation doit être facturée par un organisme déclaré « services à la personne ». ${facts.company} est déclarée sous le numéro ${facts.declaration}.`,
+      points: [],
+      notes: ["Nous intervenons en mode prestataire : vous n'êtes l'employeur de personne et vous n'avez rien à déclarer à l'Urssaf."],
+    };
+  }
+  const coop = facts.cooperative;
+  return {
+    title: `${facts.company} et la coopérative ${coop}`,
+    intro: `Pour ouvrir droit au crédit d'impôt, une prestation doit être facturée par un organisme déclaré « services à la personne ». ${facts.company} est membre de la coopérative ${coop}, déclarée sous le numéro ${facts.declaration}.`,
+    points: [
+      { title: "Qui vient chez vous", text: "Toujours nous. Vous gardez le même interlocuteur, de votre demande jusqu'au dernier coup de raclette." },
+      { title: "Qui établit le devis et la facture", text: `La coopérative ${coop}, à son en-tête. C'est ce qui vous donne droit au crédit d'impôt.` },
+      { title: "À qui vous réglez", text: "À la coopérative, par virement, carte bancaire, chèque ou CESU. Jamais en espèces : l'administration fiscale ne les accepte pas." },
+      { title: "Qui vous envoie l'attestation fiscale", text: "La coopérative, au début de chaque année, pour votre déclaration de revenus." },
+    ],
+    notes: [
+      "Nous intervenons en mode prestataire : vous n'êtes l'employeur de personne et vous n'avez rien à déclarer à l'Urssaf.",
+      "Nos prix pour les particuliers sont affichés toutes taxes comprises. La coopérative facture la TVA à 10 %, le taux réduit de l'entretien de la maison.",
+    ],
+  };
+}
+
+/** Questions de la page « Crédit d'impôt ». */
+export function taxCreditFaq(facts: Pick<TaxCreditFacts, "advance">): Array<{ question: string; answer: string }> {
+  return [
+    {
+      question: "Je ne paie pas d'impôt sur le revenu. Est-ce que j'y ai droit ?",
+      answer: "Oui. C'est un crédit d'impôt, pas une réduction : si vous n'êtes pas imposable, la somme vous est versée par virement.",
+    },
+    {
+      question: "Dois-je avancer toute la facture ?",
+      answer: facts.advance
+        ? "Non, si vous choisissez l'avance immédiate de l'Urssaf : vous ne réglez que la moitié à chaque facture. Sinon, vous payez la facture entière et la moitié vous revient l'année suivante."
+        : "Oui. Vous réglez la facture entière, et la moitié vous revient l'année suivante, après votre déclaration de revenus.",
+    },
+    {
+      question: "Je suis locataire, ou c'est ma résidence secondaire. Ça marche aussi ?",
+      answer: "Oui, dans les deux cas, tant que le logement est en France et que vous l'occupez vous-même.",
+    },
+    {
+      question: "Le crédit d'impôt vaut-il pour mon commerce ou mes bureaux ?",
+      answer: "Non. Il est réservé aux particuliers, pour le logement où ils vivent.",
+    },
+    {
+      question: "Y a-t-il un plafond ?",
+      answer:
+        "Oui : 12 000 € de dépenses par an et par foyer, tous services à la personne confondus, soit 6 000 € de crédit d'impôt. Ce plafond est relevé pour les enfants à charge et les personnes de plus de 65 ans.",
+    },
+    {
+      question: "Comment je le déclare ?",
+      answer: "Vous recevez chaque début d'année une attestation fiscale. Le montant est à reporter dans votre déclaration de revenus, case 7DB.",
+    },
+    {
+      question: "Puis-je payer en espèces ?",
+      answer: "Non. Une facture réglée en espèces n'est pas acceptée par l'administration fiscale. Vous réglez par virement, carte bancaire, chèque ou CESU.",
+    },
+  ];
+}
 
 /**
  * Formules d'abonnement de l'accueil (textes à relire par le dirigeant). Les remises ne sont pas
@@ -266,8 +438,7 @@ export const FORMULAS_COPY = {
   /** Ajouté à la note quand la remise commence au 2e passage. */
   noteFromSecond: "Le 1er passage est au tarif sans remise.",
   /** Affiché seulement si le crédit d'impôt est activé (Réglages > Devis, avec le numéro de déclaration). */
-  taxCredit:
-    "Particuliers : 50 % de crédit d'impôt sur chaque passage (services à la personne), dans la limite des plafonds en vigueur.",
+  taxCredit: "Particuliers : crédit d'impôt de 50 % sur chaque passage (services à la personne), dans la limite des plafonds en vigueur.",
   cta: "Demander mon devis",
   highlight: "Conseillée",
   items: {
@@ -287,6 +458,8 @@ export type FaqItem = {
   needsGuarantee?: boolean;
   /** Affichée seulement si les interventions du week-end sont annoncées (Réglages > Site). */
   needsWeekend?: boolean;
+  /** Affichée seulement si le crédit d'impôt est activé (Réglages > Devis). */
+  needsTaxCredit?: boolean;
 };
 
 /** Questions fréquentes de l'accueil (réponses à valider par le dirigeant). Sans `theme` : toujours affichée. */
@@ -294,6 +467,13 @@ export const HOME_FAQ: readonly FaqItem[] = [
   {
     question: "Le devis est-il payant ?",
     answer: "Non. Le devis est gratuit et sans engagement. Plus votre demande est précise (nombre de fenêtres, étage, photos), plus il est juste dès le départ.",
+  },
+  {
+    theme: "vitres",
+    needsTaxCredit: true,
+    question: "Ai-je droit au crédit d'impôt ?",
+    answer:
+      "Oui si vous êtes un particulier et que nous lavons les vitres du logement où vous vivez : la moitié de ce que vous payez vous est rendue, que vous soyez imposable ou non. Les commerces, les bureaux et les copropriétés ne sont pas concernés.",
   },
   {
     theme: "vitres",
@@ -336,8 +516,12 @@ export const HOME_FAQ: readonly FaqItem[] = [
   },
 ];
 
-export function faqFor(theme: SiteTheme, opts: { guarantee?: boolean; weekend?: boolean } = {}): FaqItem[] {
+export function faqFor(theme: SiteTheme, opts: { guarantee?: boolean; weekend?: boolean; taxCredit?: boolean } = {}): FaqItem[] {
   return HOME_FAQ.filter(
-    (item) => (!item.theme || item.theme === theme) && (!item.needsGuarantee || opts.guarantee === true) && (!item.needsWeekend || opts.weekend === true),
+    (item) =>
+      (!item.theme || item.theme === theme) &&
+      (!item.needsGuarantee || opts.guarantee === true) &&
+      (!item.needsWeekend || opts.weekend === true) &&
+      (!item.needsTaxCredit || opts.taxCredit === true),
   );
 }

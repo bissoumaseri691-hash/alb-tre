@@ -9,7 +9,7 @@
  * indicatif (recherche du 7 décembre 2026, docs/visibilite-locale.md).
  */
 import { WINDOW_ITEMS, WINDOW_ITEM_LABELS, type ContactType, type ServiceKey, type WindowDetails, type WindowItem } from "@/lib/domain";
-import { BP_ONE, VAT_FRANCHISE_MENTION, applyBp, formatPercent, priceWindows, type PricingConfig, type StoredWindowGrid } from "@/lib/pricing";
+import { BP_ONE, VAT_FRANCHISE_MENTION, applyBp, formatPercent, householdVatRateBp, priceWindows, type PricingConfig, type StoredWindowGrid } from "@/lib/pricing";
 import { siteFormulas, type SiteFormula } from "./formulas";
 
 /** Adresse de la page. */
@@ -17,7 +17,8 @@ export const PRICES_PATH = "/tarifs";
 
 export type PriceAudience = "particuliers" | "pros";
 
-export type PublicPriceRow = { item: WindowItem; label: string; cents: number };
+/** `cents` : prix affiché (TTC pour un particulier quand la TVA s'applique) ; `htCents` : le même prix hors taxes. */
+export type PublicPriceRow = { item: WindowItem; label: string; cents: number; htCents: number };
 
 export type PublicPriceTable = {
   audience: PriceAudience;
@@ -29,8 +30,14 @@ export type PublicPriceTable = {
   oneOffMinimumCents: number | null;
   /** Forfait véranda ; null = pas de forfait (sur visite). */
   verandaCents: number | null;
+  verandaHtCents: number | null;
   /** « TVA non applicable, art. 293 B du CGI », « TTC » ou « HT ». */
   taxLabel: string;
+  /**
+   * TVA comprise dans les prix affichés (points de base) ; null : aucune (franchise, ou prix HT des
+   * professionnels). Non null : la page donne aussi le prix hors taxes (arrêté du 17 mars 2015, art. 4).
+   */
+  vatRateBp: number | null;
 };
 
 export type PriceExample = {
@@ -46,6 +53,27 @@ export type PriceExample = {
   /** Prix d'un passage avec la formule régulière la plus courante, si elle a une remise. */
   regular: { label: string; cents: number; fromSecond: boolean } | null;
   taxLabel: string;
+  /** Reste à la charge du particulier après le crédit d'impôt (passage unique) ; null : pas de crédit d'impôt. */
+  afterTaxCreditCents: number | null;
+};
+
+/** Un cas chiffré par le moteur : prix TTC, part rendue par le crédit d'impôt, reste à charge. */
+export type TaxCreditExample = {
+  title: string;
+  detail: string;
+  priceCents: number;
+  /** Le même prix hors taxes. */
+  htCents: number;
+  creditCents: number;
+  afterCents: number;
+};
+
+/** Crédit d'impôt « services à la personne » en chiffres ; null s'il n'est pas activé. */
+export type PublicTaxCredit = {
+  /** Cas mis en avant en haut de l'accueil : le forfait véranda s'il existe, sinon le premier exemple. */
+  featured: TaxCreditExample;
+  /** Tous les cas (page « Crédit d'impôt ») : véranda, maison, appartement. */
+  examples: TaxCreditExample[];
 };
 
 export type PublicPrices = {
@@ -59,8 +87,10 @@ export type PublicPrices = {
   adjustments: PriceAdjustment[];
   /** Frais de déplacement par tranche ; vide si aucun frais. */
   travel: Array<{ label: string; cents: number }>;
+  /** Aucune TVA nulle part (société en franchise, sans coopérative) : la mention est dite une seule fois. */
   vatFranchise: boolean;
   examples: PriceExample[];
+  taxCredit: PublicTaxCredit | null;
 };
 
 export type PriceAdjustment = { label: string; value: string };
@@ -75,22 +105,27 @@ export type PricesInput = {
 
 const FREQUENCY_ADJECTIVE = { semestriel: "2 fois par an", trimestriel: "tous les 3 mois", mensuel: "tous les mois" } as const;
 
+/** TVA comprise dans les prix affichés à ce public ; null : aucune (franchise, ou prix HT des professionnels). */
+function includedVatBp(config: PricingConfig, audience: PriceAudience): number | null {
+  return audience === "particuliers" ? householdVatRateBp(config) : null;
+}
+
 function taxLabel(config: PricingConfig, audience: PriceAudience): string {
-  if (config.tvaMode === "franchise") return VAT_FRANCHISE_MENTION;
-  return audience === "particuliers" ? "TTC" : "HT";
+  if (audience === "particuliers") return householdVatRateBp(config) === null ? VAT_FRANCHISE_MENTION : "TTC";
+  return config.tvaMode === "franchise" ? VAT_FRANCHISE_MENTION : "HT";
 }
 
 /** Prix affiché d'un montant HT : TTC pour les particuliers si la TVA s'applique, sinon tel quel. */
 function shown(htCents: number, config: PricingConfig, audience: PriceAudience): number {
-  if (config.tvaMode === "franchise" || audience === "pros") return htCents;
-  return htCents + applyBp(htCents, config.tauxTvaParticulierBp);
+  const vatBp = includedVatBp(config, audience);
+  return vatBp === null ? htCents : htCents + applyBp(htCents, vatBp);
 }
 
 function table(stored: StoredWindowGrid | null, config: PricingConfig, audience: PriceAudience): PublicPriceTable | null {
   if (!stored) return null;
   const rows = WINDOW_ITEMS.flatMap((item) => {
     const article = stored.grid.articles[item];
-    return article && article.prixCents > 0 ? [{ item, label: WINDOW_ITEM_LABELS[item], cents: shown(article.prixCents, config, audience) }] : [];
+    return article && article.prixCents > 0 ? [{ item, label: WINDOW_ITEM_LABELS[item], cents: shown(article.prixCents, config, audience), htCents: article.prixCents }] : [];
   });
   if (rows.length === 0) return null;
   const oneOff = stored.grid.minimumPonctuelCents ?? null;
@@ -100,7 +135,9 @@ function table(stored: StoredWindowGrid | null, config: PricingConfig, audience:
     minimumCents: shown(stored.minimumCents, config, audience),
     oneOffMinimumCents: oneOff !== null && oneOff !== stored.minimumCents ? shown(oneOff, config, audience) : null,
     verandaCents: stored.grid.veranda && stored.grid.veranda.prixCents > 0 ? shown(stored.grid.veranda.prixCents, config, audience) : null,
+    verandaHtCents: stored.grid.veranda && stored.grid.veranda.prixCents > 0 ? stored.grid.veranda.prixCents : null,
     taxLabel: taxLabel(config, audience),
+    vatRateBp: includedVatBp(config, audience),
   };
 }
 
@@ -207,6 +244,7 @@ function examples(input: PricesInput, formulas: SiteFormula[]): PriceExample[] {
       const amount = following ?? result;
       return {
         cents: spec.audience === "particuliers" ? amount.totalTtcCents : amount.totalHtCents,
+        afterTaxCreditCents: result.taxCredit?.resteAChargeCents ?? null,
         minimumApplied: result.lines.some((l) => l.code === "minimum"),
         // « dès le 2e passage » seulement si le 1er passage de la formule coûte autre chose.
         fromSecond: following !== null && following.totalHtCents !== result.totalHtCents,
@@ -229,9 +267,46 @@ function examples(input: PricesInput, formulas: SiteFormula[]): PriceExample[] {
             ? { label: FREQUENCY_ADJECTIVE[formula.frequency], cents: regularCents, fromSecond: regular.fromSecond }
             : null,
         taxLabel: taxLabel(input.config, spec.audience),
+        afterTaxCreditCents: once.afterTaxCreditCents,
       },
     ];
   });
+}
+
+/** Véranda seule, au forfait : le cas mis en avant pour le crédit d'impôt (choix du dirigeant, 10 décembre 2026). */
+const VERANDA_CASE = { title: "Véranda", detail: "Le forfait, intérieur et extérieur" } as const;
+
+/**
+ * Crédit d'impôt en chiffres : chaque cas est chiffré par le moteur (prix TTC d'un passage
+ * unique, sans déplacement), qui dit lui-même s'il ouvre droit au crédit d'impôt. Aucun cas
+ * éligible (crédit d'impôt non activé, grille absente) : null.
+ */
+function taxCreditFigures(input: PricesInput): PublicTaxCredit | null {
+  const stored = input.particuliers;
+  if (!stored) return null;
+  const cases: Array<{ title: string; detail: string; details: Omit<WindowDetails, "frequence">; floor: number | null; hasElevator: boolean | null }> = [
+    { ...VERANDA_CASE, details: { lieu: "maison", quantites: {}, cotes: "les_deux", hauteur: "plain_pied", options: ["veranda"] }, floor: null, hasElevator: null },
+    ...EXAMPLES.filter((e) => e.audience === "particuliers"),
+  ];
+  const examples = cases.flatMap((c): TaxCreditExample[] => {
+    const result = priceWindows(
+      { service: "vitres", clientType: "particulier", details: { ...c.details, frequence: "une_fois" }, soilingLevel: "standard", floor: c.floor, hasElevator: c.hasElevator, distanceKm: null },
+      stored,
+      input.config,
+    );
+    if (result.kind !== "devis" || !result.taxCredit) return [];
+    return [
+      {
+        title: c.title,
+        detail: c.detail,
+        priceCents: result.totalTtcCents,
+        htCents: result.totalHtCents,
+        creditCents: result.taxCredit.creditCents,
+        afterCents: result.taxCredit.resteAChargeCents,
+      },
+    ];
+  });
+  return examples.length > 0 ? { featured: examples[0], examples } : null;
 }
 
 /** Prix publics ; null si la grille des particuliers n'est pas réglée (la page n'existe pas). */
@@ -253,8 +328,9 @@ export function publicPrices(input: PricesInput): PublicPrices | null {
     formulas,
     adjustments: adjustments(input.particuliers, input.config),
     travel,
-    vatFranchise: input.config.tvaMode === "franchise",
+    vatFranchise: input.config.tvaMode === "franchise" && householdVatRateBp(input.config) === null,
     examples: examples(input, formulas),
+    taxCredit: taxCreditFigures(input),
   };
 }
 
@@ -278,6 +354,15 @@ export function pricesFaq(prices: PublicPrices, where: string | null): Array<{ q
       answer:
         `Oui : ${prices.formulas.map((f) => `${f.discountLabel} ${FREQUENCY_ADJECTIVE[f.frequency]}`).join(", ")}, sans engagement de durée.` +
         (prices.formulas.some((f) => f.fromSecond) ? " La remise s'applique dès le 2e passage." : ""),
+    });
+  }
+  if (prices.taxCredit) {
+    const ex = prices.taxCredit.featured;
+    items.push({
+      question: "Ai-je droit au crédit d'impôt ?",
+      answer:
+        "Oui si vous êtes un particulier et que nous lavons les vitres du logement où vous vivez : 50 % de crédit d'impôt, dans la limite des plafonds en vigueur. " +
+        `Exemple : ${ex.title.toLowerCase()}, ${euros(ex.priceCents)} TTC, dont ${euros(ex.creditCents)} de crédit d'impôt.`,
     });
   }
   if (p) {

@@ -11,7 +11,7 @@ const SITE: SettingValue<"site"> = {
     { nom: "Secteur Fontainebleau", ville: "Fontainebleau", communes: ["77186", "77014", "77316"] },
     { nom: "Secteur vide", ville: "Nulle part", communes: ["99998"] },
   ],
-  afficherTarifs: false, whatsapp: "", devisSousHeures: 0, interventionWeekend: false,
+  afficherTarifs: false, whatsapp: "", devisSousHeures: 0, interventionWeekend: false, debutInterventions: null,
 };
 
 describe("communes publiées", () => {
@@ -58,6 +58,11 @@ describe("plan du site", () => {
   it("page Tarifs seulement quand elle est publiée", () => {
     expect(sitemapEntries({ offered: ["vitres"], site: SITE }).map((e) => e.path)).not.toContain("/tarifs");
     expect(sitemapEntries({ offered: ["vitres"], site: SITE, pricesPage: true }).map((e) => e.path).slice(0, 3)).toEqual(["/", "/demande", "/tarifs"]);
+  });
+
+  it("page Crédit d'impôt seulement quand elle est publiée", () => {
+    expect(sitemapEntries({ offered: ["vitres"], site: SITE, pricesPage: true }).map((e) => e.path)).not.toContain("/credit-impot");
+    expect(sitemapEntries({ offered: ["vitres"], site: SITE, pricesPage: true, taxCreditPage: true }).map((e) => e.path).slice(0, 4)).toEqual(["/", "/demande", "/tarifs", "/credit-impot"]);
   });
 
   it("sans prestation de vitres, ni zone ni communes", () => {

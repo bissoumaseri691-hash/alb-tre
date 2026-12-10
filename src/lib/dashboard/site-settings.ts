@@ -29,6 +29,13 @@ export async function saveOfferedServices(db: Db, actor: Actor, form: FormData):
 
 const CITYCODE = /^(\d{2}|2A|2B)\d{3}$/;
 
+/** « AAAA-MM-JJ » qui existe au calendrier (le 31 février est refusé). */
+function isCivilDate(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
 /** « 77288, 77285 77152 » → codes INSEE ; erreur avec les codes illisibles. */
 export function parseCitycodes(text: string): { codes: string[] } | { invalid: string[] } {
   const parts = text
@@ -79,8 +86,8 @@ export async function saveSitePricesSettings(db: Db, actor: Actor, form: FormDat
 }
 
 /**
- * Promesses annoncées sur le site : numéro WhatsApp public, délai d'envoi du devis, week-end.
- * Rien n'est affiché tant que le champ est vide, à 0 ou décoché.
+ * Promesses annoncées sur le site : numéro WhatsApp public, délai d'envoi du devis, week-end,
+ * date des premières interventions. Rien n'est affiché tant que le champ est vide, à 0 ou décoché.
  */
 export async function saveSitePromisesSettings(db: Db, actor: Actor, form: FormData): Promise<ActionResult> {
   if (!can(actor, "settings:edit")) return actionError(FORBIDDEN);
@@ -94,7 +101,12 @@ export async function saveSitePromisesSettings(db: Db, actor: Actor, form: FormD
     return actionError("Délai du devis illisible.", { devisSousHeures: "Nombre d'heures attendu (ex. 24), ou vide." });
   }
   const interventionWeekend = form.get("interventionWeekend") === "on";
-  await updateSetting(db, "site", actor.id, (current) => ({ ...current, whatsapp, devisSousHeures, interventionWeekend }));
+  const rawStart = String(form.get("debutInterventions") ?? "").trim();
+  if (rawStart !== "" && !isCivilDate(rawStart)) {
+    return actionError("Date des premières interventions illisible.", { debutInterventions: "Date attendue (jour, mois, année), ou vide." });
+  }
+  const debutInterventions = rawStart === "" ? null : rawStart;
+  await updateSetting(db, "site", actor.id, (current) => ({ ...current, whatsapp, devisSousHeures, interventionWeekend, debutInterventions }));
   return actionOk("Promesses du site enregistrées : le site est à jour.");
 }
 

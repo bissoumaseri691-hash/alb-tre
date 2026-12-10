@@ -12,7 +12,7 @@ import type { ServiceKey } from "@/lib/domain";
 import { clientAutoReplyActive } from "./auto-reply";
 import { validPixelId } from "./consent";
 import { siteFormulas, type SiteFormula } from "./formulas";
-import { siteWelcomeOffer, type SiteWelcomeOffer } from "./offers";
+import { siteTaxCredit, siteWelcomeOffer, upcomingStart, type SiteTaxCredit, type SiteWelcomeOffer } from "./offers";
 import { publicPrices, type PublicPrices } from "./prices";
 import { buildSiteIdentity, type SiteIdentity, type SiteZone } from "./identity";
 
@@ -113,10 +113,11 @@ export const loadSiteContext = cache(async (): Promise<SiteContext> => {
 export type SiteOffers = {
   /** Formules d'abonnement, d'après les remises de la grille des vitres (particuliers). */
   formulas: SiteFormula[];
-  /** Crédit d'impôt « services à la personne » activé avec son numéro (Réglages > Devis). */
-  taxCredit: boolean;
-  /** Numéro de déclaration « services à la personne », quand le crédit d'impôt est activé. */
-  sapDeclaration: string | null;
+  /**
+   * Crédit d'impôt « services à la personne » activé avec son numéro (Réglages > Devis) : numéro de
+   * déclaration, coopérative éventuelle, avance immédiate ; null : rien n'est annoncé.
+   */
+  taxCredit: SiteTaxCredit | null;
   /** Garantie « zéro trace » : annoncée tant que le texte de garantie est réglé (Réglages > Grille > Contrat d'entretien). */
   guarantee: boolean;
   /** Offre de bienvenue en cours (réglage `offreBienvenue`), celle des publicités. */
@@ -127,10 +128,12 @@ export type SiteOffers = {
   quoteWithinHours: number | null;
   /** Interventions possibles le week-end (réglage `site.interventionWeekend`). */
   weekend: boolean;
+  /** Date des premières interventions, tant qu'elle est à venir (réglage `site.debutInterventions`). */
+  start: { date: string; label: string } | null;
 };
 
 /** Aucune offre : société sans vitres, grille absente ou base indisponible. */
-export const NO_SITE_OFFERS: SiteOffers = { formulas: [], taxCredit: false, sapDeclaration: null, guarantee: false, welcome: null, insured: false, quoteWithinHours: null, weekend: false };
+export const NO_SITE_OFFERS: SiteOffers = { formulas: [], taxCredit: null, guarantee: false, welcome: null, insured: false, quoteWithinHours: null, weekend: false, start: null };
 
 /**
  * Offres affichées sur le site : formules (grille tarifaire des vitres) et crédit d'impôt
@@ -149,16 +152,16 @@ export const loadSiteOffers = cache(async (): Promise<SiteOffers> => {
       getSetting(db, "societe"),
       getSetting(db, "site"),
     ]);
-    const sapDeclaration = devis.sapActif && devis.sapNumeroDeclaration.trim() ? devis.sapNumeroDeclaration.trim() : null;
+    const today = civilDateIn(new Date(), horaires.fuseau);
     return {
       formulas: siteFormulas(grid?.grid.frequenceRemiseBp, grid?.grid.remiseDesLe2ePassage === true),
-      taxCredit: sapDeclaration !== null,
-      sapDeclaration,
+      taxCredit: siteTaxCredit(devis),
       guarantee: contrat.garantie.trim() !== "",
-      welcome: siteWelcomeOffer(bienvenue, civilDateIn(new Date(), horaires.fuseau)),
+      welcome: siteWelcomeOffer(bienvenue, today),
       insured: societe.assuranceRcPro.trim() !== "",
       quoteWithinHours: site.devisSousHeures > 0 ? site.devisSousHeures : null,
       weekend: site.interventionWeekend,
+      start: upcomingStart(site.debutInterventions, today),
     };
   } catch (err) {
     captureError(err, { source: "site", etape: "lecture-offres" });

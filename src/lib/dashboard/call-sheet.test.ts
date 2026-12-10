@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { CALL_MESSAGES, CALL_OBJECTIONS, CALL_SCRIPT, fillScript } from "@/content/call-script";
 import type { PricingConfig, StoredWindowGrid, WindowGrid, WindowPricingInput } from "@/lib/pricing";
-import { callPrice, callSlots, callVars, spokenSlot, suggestCallSlots, type CallFacts } from "./call-sheet";
+import { callPrice, callSlots, callVars, firstSlotDay, spokenSlot, suggestCallSlots, type CallFacts } from "./call-sheet";
 
 const GRID: WindowGrid = {
   articles: { fenetres: { prixCents: 1000, minutes: 8 }, portesFenetres: { prixCents: 1500, minutes: 12 }, baies: { prixCents: 2500, minutes: 18 }, fenetresToit: null, vitrines: null, portesVitrees: null, entrees: null },
@@ -89,6 +89,19 @@ describe("créneaux à proposer", () => {
     const all = callSlots({ ...base, weekend: true, items: [] });
     expect([...new Set(all.map((s) => s.date))]).toHaveLength(7);
     expect(all.filter((s) => s.date === "2026-12-12")).toHaveLength(2);
+  });
+
+  it("aucun créneau avant la date des premières interventions ; une date passée ne change rien", () => {
+    // Premières interventions le vendredi 1er janvier 2027 : 7 jours à partir de ce jour-là.
+    const january = callSlots({ ...base, weekend: false, items: [], notBefore: "2027-01-01" });
+    expect([...new Set(january.map((s) => s.date))]).toEqual(["2027-01-01", "2027-01-04", "2027-01-05", "2027-01-06", "2027-01-07"]);
+    expect(january[0].dayLabel).toBe("vendredi 1 janvier");
+    expect(firstSlotDay("2026-12-09", "2027-01-01")).toBe("2027-01-01");
+    // Date passée, du jour ou absente : dès demain, comme avant.
+    for (const notBefore of ["2026-12-01", "2026-12-09", "2026-12-10", null]) {
+      expect(firstSlotDay("2026-12-09", notBefore)).toBe("2026-12-10");
+      expect(callSlots({ ...base, weekend: false, items: [], notBefore })[0].date).toBe("2026-12-10");
+    }
   });
 
   it("compte ce qui est déjà noté, repère les tournées dans la commune, propose deux jours différents", () => {

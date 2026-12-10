@@ -162,10 +162,33 @@ export function GridTab({
               <input type="checkbox" name="sapActif" defaultChecked={devis.sapActif} className="mt-1 size-4" />
               <span>
                 <span className="font-medium">Crédit d&apos;impôt « services à la personne »</span>
-                <span className="field-hint block">Affiche le prix après crédit d&apos;impôt de 50 % aux particuliers. Seulement avec ton numéro de déclaration.</span>
+                <span className="field-hint block">Annonce le crédit d&apos;impôt de 50 % aux particuliers (site, devis, mode appel). Seulement avec un numéro de déclaration.</span>
               </span>
             </label>
-            <Input name="sapNumeroDeclaration" label="Numéro de déclaration SAP" value={devis.sapNumeroDeclaration} idSuffix="devis" inputMode="text" />
+            <Input name="sapNumeroDeclaration" label="Numéro de déclaration SAP" value={devis.sapNumeroDeclaration} idSuffix="devis" inputMode="text" hint="Le tien, ou celui de ta coopérative." />
+            <Input
+              name="sapCooperative"
+              label="Coopérative de services à la personne"
+              value={devis.sapCooperative}
+              idSuffix="devis"
+              inputMode="text"
+              hint="Son nom si tu passes par une coopérative : c'est elle qui facture les particuliers, avec sa TVA. Vide : tu as ta propre déclaration."
+            />
+            <Input
+              name="sapCooperativeTva"
+              label="TVA de la coopérative"
+              value={percentValue(devis.sapCooperativeTvaBp)}
+              suffix="%"
+              idSuffix="devis"
+              hint="10 % pour l'entretien de la maison. Ajoutée aux prix des particuliers, même si tu es en franchise."
+            />
+            <label className="flex items-start gap-3 text-sm sm:col-span-2">
+              <input type="checkbox" name="sapAvanceImmediate" defaultChecked={devis.sapAvanceImmediate} className="mt-1 size-4" />
+              <span>
+                <span className="font-medium">Avance immédiate de l&apos;Urssaf</span>
+                <span className="field-hint block">Le site dit que le client peut ne régler que la moitié. À cocher seulement si ta coopérative la propose.</span>
+              </span>
+            </label>
           </div>
           <div className="mt-4">
             <label htmlFor="grille-devis-conditionsPaiement" className="label">

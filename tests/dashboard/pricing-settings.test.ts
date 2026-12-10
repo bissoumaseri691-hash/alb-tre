@@ -171,6 +171,21 @@ describe("réglages des devis", () => {
     expect((await saveDevisSettings(t.db, owner, form({ ...DEVIS, sapActif: "on", sapNumeroDeclaration: "SAP123456789" }))).ok).toBe(true);
     expect((await saveDevisSettings(t.db, employee, form(DEVIS))).ok).toBe(false);
   });
+
+  it("coopérative de services à la personne : nom, TVA (10 % si le champ est vide), avance immédiate", async () => {
+    const coop = { ...DEVIS, sapActif: "on", sapNumeroDeclaration: "SAP123456789", sapCooperative: " Coop Exemple ", sapAvanceImmediate: "on" };
+    expect((await saveDevisSettings(t.db, owner, form(coop))).ok).toBe(true);
+    expect(await getSetting(t.db, "devis")).toMatchObject({ sapCooperative: "Coop Exemple", sapCooperativeTvaBp: 1000, sapAvanceImmediate: true });
+    // Le moteur reçoit la coopérative : les particuliers sont facturés avec sa TVA.
+    expect((await loadPricingConfig(t.db)).sap).toEqual({ actif: true, numeroDeclaration: "SAP123456789", cooperative: { nom: "Coop Exemple", tauxTvaBp: 1000 } });
+    expect((await saveDevisSettings(t.db, owner, form({ ...coop, sapCooperativeTva: "5,5" }))).ok).toBe(true);
+    expect((await getSetting(t.db, "devis")).sapCooperativeTvaBp).toBe(550);
+    expect((await saveDevisSettings(t.db, owner, form({ ...coop, sapCooperativeTva: "beaucoup" }))).ok).toBe(false);
+    // Sans coopérative : déclaration en propre, aucune TVA ajoutée par ce biais.
+    expect((await saveDevisSettings(t.db, owner, form({ ...DEVIS, sapActif: "on", sapNumeroDeclaration: "SAP123456789" }))).ok).toBe(true);
+    expect((await loadPricingConfig(t.db)).sap.cooperative).toBeNull();
+    expect((await getSetting(t.db, "devis")).sapAvanceImmediate).toBe(false);
+  });
 });
 
 describe("frais de déplacement", () => {

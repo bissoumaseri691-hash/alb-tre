@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { QuoteCard } from "@/components/site/quote-card";
+import Link from "next/link";
 import { Breadcrumbs, CallToAction, FaqSection, breadcrumbJsonLd, type Crumb } from "@/components/site/sections";
+import { TAX_CREDIT_PAGE, TAX_CREDIT_PATH } from "@/content/site";
+import { formatPercent } from "@/lib/pricing/money";
 import { publishedCommunes } from "@/lib/site/communes";
 import { businessEntityJsonLd, faqJsonLd, mainCitiesLabel, serializeJsonLd } from "@/lib/site/identity";
 import { prepareDemandeForm } from "@/lib/site/form";
@@ -70,11 +73,14 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 /** Une ligne « libellé … valeur », la même pour les prix, les remises et les suppléments. */
-function Row({ label, value, muted = false }: { label: string; value: string; muted?: boolean }) {
+function Row({ label, value, sub, muted = false }: { label: string; value: string; sub?: string; muted?: boolean }) {
   return (
     <div className="flex items-baseline justify-between gap-4 py-3">
       <dt className={muted ? "text-[#5B6670]" : undefined}>{label}</dt>
-      <dd className={`whitespace-nowrap font-semibold ${muted ? "text-[#5B6670]" : "text-[#1C2B3A]"}`}>{value}</dd>
+      <dd className={`whitespace-nowrap text-right font-semibold ${muted ? "text-[#5B6670]" : "text-[#1C2B3A]"}`}>
+        {value}
+        {sub ? <span className="block text-sm font-normal text-[#5B6670]">{sub}</span> : null}
+      </dd>
     </div>
   );
 }
@@ -85,12 +91,18 @@ function PriceTable({ table, title, id, showTax }: { table: PublicPriceTable; ti
       <h3 id={id} className="font-display text-xl font-semibold">
         {title}
       </h3>
-      {showTax ? <p className="mt-1 text-sm text-[#5B6670]">{table.taxLabel}</p> : null}
+      {showTax ? (
+        <p className="mt-1 text-sm text-[#5B6670]">
+          {table.vatRateBp !== null ? `Prix TTC, TVA à ${formatPercent(table.vatRateBp)} comprise. Le prix hors taxes est donné dessous.` : table.taxLabel}
+        </p>
+      ) : null}
       <dl className="mt-3 divide-y divide-[#E4DED3] text-lg">
         {table.rows.map((row) => (
-          <Row key={row.item} label={row.label} value={euros(row.cents)} />
+          <Row key={row.item} label={row.label} value={euros(row.cents)} sub={table.vatRateBp !== null ? `${euros(row.htCents)} HT` : undefined} />
         ))}
-        {table.verandaCents !== null ? <Row label="Véranda (forfait)" value={euros(table.verandaCents)} /> : null}
+        {table.verandaCents !== null ? (
+          <Row label="Véranda (forfait)" value={euros(table.verandaCents)} sub={table.vatRateBp !== null && table.verandaHtCents !== null ? `${euros(table.verandaHtCents)} HT` : undefined} />
+        ) : null}
         {table.oneOffMinimumCents !== null ? (
           <>
             <Row label="Minimum par passage régulier" value={euros(table.minimumCents)} muted />
@@ -195,6 +207,14 @@ export default async function PricesPage() {
                 Voir le détail des tarifs
               </a>
             </p>
+            {prices.taxCredit ? (
+              <p className="max-w-xl text-[#3C4956]">
+                Particuliers : la moitié vous est rendue par le crédit d&apos;impôt.{" "}
+                <Link href={TAX_CREDIT_PATH} className="font-semibold whitespace-nowrap text-[#1C2B3A] underline decoration-[#C9A46B] decoration-2 underline-offset-4">
+                  Comment ça marche
+                </Link>
+              </p>
+            ) : null}
             <p className="max-w-xl text-lg text-[#3C4956]">Devis gratuit, vérifié par notre équipe avant envoi.</p>
           </div>
           <QuoteCard mode="vitres" form={form} identity={identity} offered={offered} />
@@ -236,6 +256,12 @@ export default async function PricesPage() {
                     </p>
                   ) : null}
                   {prices.vatFranchise ? null : <p className="mt-1 text-sm text-[#5B6670]">{ex.taxLabel}</p>}
+                  {ex.afterTaxCreditCents !== null ? (
+                    <p className="mt-3 border-t border-[#E4DDD0] pt-3 text-sm text-[#3C4956]">
+                      Après crédit d&apos;impôt de 50&nbsp;% : <strong className="whitespace-nowrap font-semibold text-[#1C2B3A]">{euros(ex.afterTaxCreditCents)}</strong> à votre
+                      charge
+                    </p>
+                  ) : null}
                 </li>
               ))}
             </ul>
@@ -276,6 +302,13 @@ export default async function PricesPage() {
       ) : null}
 
       <FaqSection title="Vos questions sur les prix" items={faq} />
+
+      {/* Services à la personne : mention du devis gratuit imposée sur les offres à distance (arrêté du 17 mars 2015, art. 6). */}
+      {prices.taxCredit ? (
+        <div className="site-container py-8">
+          <p className="max-w-3xl text-sm leading-relaxed text-[#5B6670]">{TAX_CREDIT_PAGE.quoteNotice}</p>
+        </div>
+      ) : null}
 
       <CallToAction identity={identity} />
     </>

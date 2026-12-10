@@ -117,9 +117,17 @@ function weekdayOf(dateKey: string): number {
 }
 
 /**
- * Demi-journées des `days` jours qui suivent `today` (jamais le jour même : on ne promet pas un
- * passage dans l'heure). Samedi et dimanche seulement si les interventions du week-end sont
- * annoncées (réglage du site).
+ * Premier jour à proposer : demain (jamais le jour même : on ne promet pas un passage dans
+ * l'heure), ou la date des premières interventions (réglage du site) si elle est plus tard.
+ */
+export function firstSlotDay(today: string, notBefore?: string | null): string {
+  const tomorrow = addDays(today, 1);
+  return notBefore && notBefore > tomorrow ? notBefore : tomorrow;
+}
+
+/**
+ * Demi-journées de `days` jours à partir du premier jour à proposer (`firstSlotDay`). Samedi et
+ * dimanche seulement si les interventions du week-end sont annoncées (réglage du site).
  */
 export function callSlots(p: {
   today: string;
@@ -128,11 +136,14 @@ export function callSlots(p: {
   timeZone: string;
   commune: string | null;
   items: ReadonlyArray<{ startsAt: Date; endsAt: Date; place: string | null }>;
+  /** Date des premières interventions (AAAA-MM-JJ) : aucun créneau avant. */
+  notBefore?: string | null;
 }): CallSlot[] {
   const commune = p.commune ? fold(p.commune) : "";
   const out: CallSlot[] = [];
-  for (let i = 1; i <= p.days; i += 1) {
-    const date = addDays(p.today, i);
+  const first = firstSlotDay(p.today, p.notBefore);
+  for (let i = 0; i < p.days; i += 1) {
+    const date = addDays(first, i);
     const weekday = weekdayOf(date);
     if (!p.weekend && (weekday === 0 || weekday === 6)) continue;
     const dayStart = startOfLocalDay(date, p.timeZone);
@@ -279,10 +290,12 @@ export async function loadCallSheet(db: DbOrTx, user: Pick<CurrentUser, "id" | "
   }
 
   const today = localDateKey(now, horaires.fuseau);
+  // Aucun créneau avant la date des premières interventions (Réglages > Site).
+  const firstDay = firstSlotDay(today, site.debutInterventions);
   const items = can(user, "agenda:manage")
-    ? await listAgenda(db, user, { from: startOfLocalDay(addDays(today, 1), horaires.fuseau), to: startOfLocalDay(addDays(today, SLOT_DAYS + 1), horaires.fuseau) })
+    ? await listAgenda(db, user, { from: startOfLocalDay(firstDay, horaires.fuseau), to: startOfLocalDay(addDays(firstDay, SLOT_DAYS), horaires.fuseau) })
     : [];
-  const slots = callSlots({ today, days: SLOT_DAYS, weekend: site.interventionWeekend, timeZone: horaires.fuseau, commune: lead.city, items });
+  const slots = callSlots({ today, days: SLOT_DAYS, weekend: site.interventionWeekend, timeZone: horaires.fuseau, commune: lead.city, items, notBefore: site.debutInterventions });
 
   const frequency = input?.details.frequence ?? null;
   const oneOff = frequency === null || frequency === "une_fois";

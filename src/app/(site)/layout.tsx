@@ -9,7 +9,7 @@ import { siteTheme } from "@/content/site";
 import { offeredWindowPlaces } from "@/lib/domain";
 import { publishedCommunes } from "@/lib/site/communes";
 import { env } from "@/lib/env";
-import { loadSiteContext, loadSitePrices } from "@/lib/site/load";
+import { loadSiteContext, loadSiteOffers, loadSitePrices } from "@/lib/site/load";
 
 /**
  * Site vitrine (accueil, puis pages de prestations) : charte Albâtre, en-tête et pied de page
@@ -33,17 +33,19 @@ export default async function SiteLayout({ children }: { children: ReactNode }) 
   const [{ identity, offered, site, pixelId }, prices] = await Promise.all([loadSiteContext(), loadSitePrices()]);
   // Pages de communes : seulement tant qu'une prestation de vitres est proposée.
   const communes = offeredWindowPlaces(offered).length > 0 ? publishedCommunes(site) : [];
+  // Crédit d'impôt (page, lien, mention du pied de page) : seulement pour une société de vitres.
+  const taxCredit = siteTheme(offered) === "vitres" ? (await loadSiteOffers()).taxCredit : null;
   return (
     <div className="site flex min-h-full flex-1 flex-col">
       <LandingMemo />
       <a href="#contenu" className="site-skip">
         Aller au contenu
       </a>
-      <SiteHeader identity={identity} hasZonePage={communes.length > 0} hasPricesPage={prices !== null} />
+      <SiteHeader identity={identity} hasZonePage={communes.length > 0} hasPricesPage={prices !== null} hasTaxCreditPage={taxCredit !== null} />
       <main id="contenu" className="flex-1">
         {children}
       </main>
-      <SiteFooter identity={identity} offered={offered} servicePages={offeredServicePages(offered)} communes={communes} cookieSettings={pixelId !== null} hasPricesPage={prices !== null} />
+      <SiteFooter identity={identity} offered={offered} servicePages={offeredServicePages(offered)} communes={communes} cookieSettings={pixelId !== null} hasPricesPage={prices !== null} taxCredit={taxCredit} />
       {pixelId ? (
         <AdConsent
           pixelId={pixelId}

@@ -6,7 +6,17 @@
  */
 import { describe, expect, it } from "vitest";
 import type { WindowDetails } from "@/lib/domain";
-import { VAT_FRANCHISE_MENTION, priceWindows, travelFeeCents, type PricedQuote, type PricingConfig, type PricingResult, type WindowPricingInput } from "./engine";
+import {
+  VAT_FRANCHISE_MENTION,
+  activeSapCooperative,
+  householdVatRateBp,
+  priceWindows,
+  travelFeeCents,
+  type PricedQuote,
+  type PricingConfig,
+  type PricingResult,
+  type WindowPricingInput,
+} from "./engine";
 import { applyBp, formatEuros, parseEurosToCents, parsePercentToBp, roundToEuro } from "./money";
 import type { StoredWindowGrid, WindowGrid } from "./window-grid";
 
@@ -300,6 +310,73 @@ describe("crédit d'impôt services à la personne", () => {
     const shopDetails: WindowDetails = { lieu: "commerce", quantites: { vitrines: 4 }, cotes: "les_deux", hauteur: "plain_pied", options: [] };
     expect(quote(input(shopDetails, { service: "vitres_professionnels" }), STORED, sap).taxCredit).toBeNull();
     expect(quote(input(house({ fenetres: 8 })), STORED, { ...sap, sap: { actif: true, numeroDeclaration: " " } }).taxCredit).toBeNull();
+  });
+
+  it("30 bis. jamais pour un lavage de fin de chantier (remise en état, pas entretien courant)", () => {
+    const q = quote(input(house({ fenetres: 8, baies: 2 }, { options: ["finDeChantier"] })), STORED, sap);
+    expect(q.taxCredit).toBeNull();
+  });
+});
+
+describe("coopérative de services à la personne (elle facture les particuliers, avec sa TVA)", () => {
+  // Société en franchise de TVA, membre d'une coopérative qui facture à 10 %.
+  const coop: PricingConfig = { ...CONFIG, sap: { actif: true, numeroDeclaration: "SAP123456789", cooperative: { nom: "Coop Exemple", tauxTvaBp: 1000 } } };
+  const shopDetails: WindowDetails = { lieu: "commerce", quantites: { vitrines: 4 }, cotes: "les_deux", hauteur: "plain_pied", options: [] };
+
+  it("C1. particulier à domicile : TVA de la coopérative, crédit d'impôt sur le TTC", () => {
+    const q = quote(input(house({ fenetres: 8, baies: 2 })), STORED, coop);
+    // 8 × 10 € + 2 × 25 € = 130 € HT ; TVA 10 % = 13 € ; 143 € TTC ; la moitié revient au client.
+    expect(q).toMatchObject({ totalHtCents: 13000, vatRateBp: 1000, vatCents: 1300, totalTtcCents: 14300, vatMention: null });
+    expect(q.taxCredit).toMatchObject({ creditCents: 7150, resteAChargeCents: 7150 });
+    expect(q.taxCredit?.mention).toContain("facturée par la coopérative Coop Exemple");
+    expect(q.taxCredit?.mention).toContain("SAP123456789");
+  });
+
+  it("C2. véranda au forfait : le prix TTC et le reste à charge", () => {
+    const stored: StoredWindowGrid = { grid: { ...GRID, veranda: { prixCents: 18000, minutes: 90 } }, minimumCents: 6000 };
+    const q = quote(input(house({}, { options: ["veranda"] })), stored, coop);
+    expect(q).toMatchObject({ totalHtCents: 18000, vatCents: 1800, totalTtcCents: 19800 });
+    expect(q.taxCredit).toMatchObject({ creditCents: 9900, resteAChargeCents: 9900 });
+  });
+
+  it("C3. professionnel ou commerce : facturé par la société, en franchise, sans crédit d'impôt", () => {
+    for (const q of [quote(input(house({ fenetres: 8 }), { clientType: "pro" }), STORED, coop), quote(input(shopDetails, { service: "vitres_professionnels" }), STORED, coop)]) {
+      expect(q).toMatchObject({ vatRateBp: null, vatCents: 0, vatMention: VAT_FRANCHISE_MENTION, taxCredit: null });
+      expect(q.totalTtcCents).toBe(q.totalHtCents);
+    }
+  });
+
+  it("C4. fin de chantier chez un particulier : facturée par la société, sans TVA ni crédit d'impôt", () => {
+    const q = quote(input(house({ fenetres: 8, baies: 2 }, { options: ["finDeChantier"] })), STORED, coop);
+    expect(q).toMatchObject({ vatRateBp: null, vatMention: VAT_FRANCHISE_MENTION, taxCredit: null });
+  });
+
+  it("C5. formule régulière : le prix des passages suivants est TTC lui aussi", () => {
+    const q = quote(input(house({ fenetres: 8, baies: 2 }, { frequence: "trimestriel" }), { welcomeOffer: { remiseBp: 2000, libelle: "Offre de bienvenue" } }), STORED, coop);
+    const next = q.followingPassages;
+    expect(next).not.toBeNull();
+    expect(next?.totalTtcCents).toBe((next?.totalHtCents ?? 0) + applyBp(next?.totalHtCents ?? 0, 1000));
+    expect(next?.mention).toContain("TTC par passage");
+  });
+
+  it("C6. sans nom de coopérative, sans numéro ou crédit d'impôt coupé : la société facture comme avant", () => {
+    const noName: PricingConfig = { ...coop, sap: { ...coop.sap, cooperative: { nom: " ", tauxTvaBp: 1000 } } };
+    const off: PricingConfig = { ...coop, sap: { ...coop.sap, actif: false } };
+    const noNumber: PricingConfig = { ...coop, sap: { ...coop.sap, numeroDeclaration: "" } };
+    expect(quote(input(house({ fenetres: 8, baies: 2 })), STORED, noName)).toMatchObject({ vatRateBp: null, vatMention: VAT_FRANCHISE_MENTION });
+    expect(quote(input(house({ fenetres: 8, baies: 2 })), STORED, noName).taxCredit?.mention).toContain("Déclaration n° SAP123456789");
+    for (const config of [off, noNumber]) {
+      expect(activeSapCooperative(config)).toBeNull();
+      expect(quote(input(house({ fenetres: 8, baies: 2 })), STORED, config)).toMatchObject({ vatRateBp: null, taxCredit: null });
+    }
+  });
+
+  it("C7. TVA d'un particulier pour l'affichage des prix publics", () => {
+    expect(householdVatRateBp(coop)).toBe(1000);
+    expect(householdVatRateBp(CONFIG)).toBeNull();
+    expect(householdVatRateBp({ ...CONFIG, tvaMode: "assujetti" })).toBe(2000);
+    // La coopérative l'emporte sur le régime de la société.
+    expect(householdVatRateBp({ ...coop, tvaMode: "assujetti" })).toBe(1000);
   });
 });
 

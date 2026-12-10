@@ -70,6 +70,7 @@ describe("zone présentée sur le site", () => {
       whatsapp: "",
       devisSousHeures: 0,
       interventionWeekend: false,
+      debutInterventions: null,
     });
     expect(await saveSiteSettings(t.db, owner, form([["secteur_0_nom", "Secteur sans ville"]]))).toMatchObject({ ok: false });
     expect(await saveSiteSettings(t.db, owner, form([["secteur_0_nom", "S"], ["secteur_0_ville", "V"], ["secteur_0_communes", "Melun"]]))).toMatchObject({ ok: false });
@@ -93,7 +94,7 @@ describe("page Tarifs du site", () => {
 
 describe("promesses du site", () => {
   it("rien n'est annoncé par défaut ; WhatsApp, délai du devis et week-end enregistrés ; refusé à un employé", async () => {
-    expect(await getSetting(t.db, "site")).toMatchObject({ whatsapp: "", devisSousHeures: 0, interventionWeekend: false });
+    expect(await getSetting(t.db, "site")).toMatchObject({ whatsapp: "", devisSousHeures: 0, interventionWeekend: false, debutInterventions: null });
     const ok = await saveSitePromisesSettings(t.db, owner, form([["whatsapp", "07 12 34 56 78"], ["devisSousHeures", "24"], ["interventionWeekend", "on"]]));
     expect(ok.ok).toBe(true);
     expect(await getSetting(t.db, "site")).toMatchObject({ whatsapp: "07 12 34 56 78", devisSousHeures: 24, interventionWeekend: true });
@@ -102,9 +103,15 @@ describe("promesses du site", () => {
     expect(await saveSitePromisesSettings(t.db, owner, form([["devisSousHeures", "vite"]]))).toMatchObject({ ok: false });
     expect(await saveSitePromisesSettings(t.db, owner, form([["devisSousHeures", "500"]]))).toMatchObject({ ok: false });
     expect((await getSetting(t.db, "site")).devisSousHeures).toBe(24);
+    // Date des premières interventions : enregistrée telle quelle, refusée si elle n'existe pas.
+    expect((await saveSitePromisesSettings(t.db, owner, form([["devisSousHeures", "24"], ["debutInterventions", "2027-01-01"]]))).ok).toBe(true);
+    expect((await getSetting(t.db, "site")).debutInterventions).toBe("2027-01-01");
+    expect(await saveSitePromisesSettings(t.db, owner, form([["debutInterventions", "2027-02-31"]]))).toMatchObject({ ok: false });
+    expect(await saveSitePromisesSettings(t.db, owner, form([["debutInterventions", "janvier"]]))).toMatchObject({ ok: false });
+    expect((await getSetting(t.db, "site")).debutInterventions).toBe("2027-01-01");
     // Tout vide : les mentions disparaissent.
     expect((await saveSitePromisesSettings(t.db, owner, form([]))).ok).toBe(true);
-    expect(await getSetting(t.db, "site")).toMatchObject({ whatsapp: "", devisSousHeures: 0, interventionWeekend: false });
+    expect(await getSetting(t.db, "site")).toMatchObject({ whatsapp: "", devisSousHeures: 0, interventionWeekend: false, debutInterventions: null });
     expect(await saveSitePromisesSettings(t.db, employee, form([["devisSousHeures", "24"]]))).toMatchObject({ ok: false });
   });
 });

@@ -226,6 +226,18 @@ export const DevisFormSchema = z
       .optional()
       .transform((v) => v === "on"),
     sapNumeroDeclaration: z.string().trim().max(40, "40 caractères au plus.").default(""),
+    sapCooperative: z.string().trim().max(80, "80 caractères au plus.").default(""),
+    // Champ vide : 10 % (entretien de la maison, art. 279 i du CGI).
+    sapCooperativeTva: z
+      .string()
+      .trim()
+      .default("")
+      .transform((v) => (v === "" ? "10" : v))
+      .pipe(percentField("TVA de la coopérative")),
+    sapAvanceImmediate: z
+      .string()
+      .optional()
+      .transform((v) => v === "on"),
     conditionsPaiement: z.string().trim().max(1000, "1 000 caractères au plus.").default(""),
   })
   .refine((v) => !v.sapActif || v.sapNumeroDeclaration.length > 0, {
@@ -247,6 +259,9 @@ export async function saveDevisSettings(db: Db, actor: Actor, form: FormData): P
     seuilDeuxAgentsMinutes: v.seuilDeuxAgentsMinutes,
     sapActif: v.sapActif,
     sapNumeroDeclaration: v.sapNumeroDeclaration,
+    sapCooperative: v.sapCooperative,
+    sapCooperativeTvaBp: v.sapCooperativeTva,
+    sapAvanceImmediate: v.sapAvanceImmediate,
     conditionsPaiement: v.conditionsPaiement,
   }));
   return actionOk("Réglages des devis enregistrés.");

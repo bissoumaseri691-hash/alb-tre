@@ -6,6 +6,7 @@ describe("nom des pages du site", () => {
     expect(sitePageLabel("/")).toBe("Accueil");
     expect(sitePageLabel("/demande")).toBe("Formulaire de devis");
     expect(sitePageLabel("/tarifs")).toBe("Tarifs");
+    expect(sitePageLabel("/credit-impot/")).toBe("Crédit d'impôt");
     expect(sitePageLabel("/lavage-de-vitres")).toBe("Zone d'intervention");
     expect(sitePageLabel("/lavage-de-vitres/le-mee-sur-seine/")).toBe("Page commune : Le Mée-sur-Seine");
     expect(sitePageLabel("/prestations/lavage-vitres-copropriete")).toBe("Prestation : Copropriétés");
