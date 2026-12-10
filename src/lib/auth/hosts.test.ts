@@ -1,5 +1,6 @@
 /** Site et CRM sur deux adresses (src/lib/auth/hosts.ts). */
 import { describe, expect, it } from "vitest";
+import { TAX_CREDIT_PATH } from "@/content/site";
 import { classifyPath, hostConfigFrom, routeByHost } from "./hosts";
 
 const SITE = "https://alb-tre-nniinn.vercel.app";
@@ -22,7 +23,7 @@ describe("configuration", () => {
 
 describe("classement des chemins", () => {
   it("site vitrine, CRM (connexion comprise), pages partagées", () => {
-    for (const p of ["/", "/lavage-de-vitres/melun", "/prestations/coproprietes", "/tarifs", "/demande", "/demande/merci", "/mentions-legales", "/sitemap.xml", "/llms.txt"]) {
+    for (const p of ["/", "/lavage-de-vitres/melun", "/prestations/coproprietes", "/tarifs", TAX_CREDIT_PATH, "/demande", "/demande/merci", "/mentions-legales", "/sitemap.xml", "/llms.txt"]) {
       expect(classifyPath(p), p).toBe("site");
     }
     for (const p of ["/pipeline", "/accueil", "/ma-journee", "/leads/123", "/reglages", "/veille", "/devis/abc", "/connexion", "/deconnexion", "/mfa/verifier", "/mot-de-passe-oublie", "/mot-de-passe/nouveau", "/auth/callback", "/inconnu", "/demande/../pipeline"]) {

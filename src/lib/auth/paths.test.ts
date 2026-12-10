@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { TAX_CREDIT_PATH } from "@/content/site";
 import { config as proxyConfig } from "@/proxy";
 import { firstParam, isLogoutPath, isPublicPath, loginPath, mfaPath, sanitizeNextPath } from "./paths";
 
@@ -8,6 +9,8 @@ describe("isPublicPath (liste blanche du proxy)", () => {
     "/lavage-de-vitres",
     "/lavage-de-vitres/fontainebleau",
     "/mentions-legales",
+    "/tarifs",
+    TAX_CREDIT_PATH,
     "/opengraph-image-12o0cb",
     "/llms.txt",
     "/demande",
