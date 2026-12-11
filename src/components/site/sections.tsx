@@ -5,9 +5,9 @@
 import Link from "next/link";
 import type { SiteIdentity } from "@/lib/site/identity";
 
-export function Check() {
+export function Check({ className = "mt-0.5 size-5" }: { className?: string }) {
   return (
-    <svg viewBox="0 0 20 20" aria-hidden="true" className="mt-0.5 size-5 shrink-0">
+    <svg viewBox="0 0 20 20" aria-hidden="true" className={`shrink-0 ${className}`}>
       <circle cx="10" cy="10" r="10" fill="#1C2B3A" />
       <path d="M6 10.4l2.6 2.6L14 7.6" fill="none" stroke="#C9A46B" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
     </svg>

@@ -551,3 +551,7 @@ Documentation : `README.md` (installation), `docs/architecture.md`, `docs/confor
 ## Lignes du journal sorties d'ETAT.md le 10 décembre 2026 (21 h 45)
 
 - **7 déc., 18 h 30** — Analyse de l'architecture : règles de `CLAUDE.md` respectées partout (vérifié par recherche dans le code). Corrigé : montants négatifs des alertes (« -12,-50 € »), mentions légales qui niaient le cookie publicitaire alors que le pixel est actif, `brand.ts` déplacé de `components/` vers `lib/dashboard/`, dépendances indirectes mises à jour (alertes critique et élevées de `pnpm audit` levées), `ETAT.md` raccourci (170 Ko → archive `docs/historique.md`) (`8d0d563`, en ligne).
+
+## Lignes du journal sorties d'ETAT.md le 11 décembre 2026 (6 h 30)
+
+- **8 déc., 0 h 30** — Demandes du dirigeant, en ligne (`73244da`) : email de contact `devis@albatre-nettoyage.fr` et site web = nouveau domaine (réglage Société) ; **le siège est son domicile : la rue ne doit plus apparaître** → retirée du pied de page, des données structurées (commune seule), de la politique de confidentialité, des jeux d'essai et des docs ; nouveau réglage `societe.adressePublique` (« 77000 Melun » en base réelle) pour les mentions légales ; devis et contrats inchangés ; « Un seul interlocuteur » → « Un suivi de bout en bout ».

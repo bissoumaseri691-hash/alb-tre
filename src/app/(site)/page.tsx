@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { LogoMark } from "@/components/site/logo";
 import { QuoteCard } from "@/components/site/quote-card";
@@ -6,11 +7,11 @@ import { FormulasSection } from "@/components/site/formulas-section";
 import { VideoShowcase } from "@/components/site/video-showcase";
 import { CallToAction, Check, FaqSection, WhatsAppIcon } from "@/components/site/sections";
 import { TaxCreditSection } from "@/components/site/tax-credit-section";
-import { TaxCreditTicket } from "@/components/site/tax-credit-ticket";
+import { TaxCreditLine } from "@/components/site/tax-credit-ticket";
 import { CARD_SIZES_HALF, CARD_SIZES_THIRD, HERO_SIZES, PhotoFrame, ZONE_SIZES } from "@/components/site/site-photo";
 import { HOME_PHOTOS, photosForCards } from "@/content/photos";
 import { SITE_VIDEOS } from "@/content/videos";
-import { FORMULAS_COPY, TAX_CREDIT_PATH, THEME_COPY, heroCommitments, howItWorks, faqFor, siteTheme, visibleGroups, type SiteTheme } from "@/content/site";
+import { TAX_CREDIT_PATH, THEME_COPY, heroCommitments, howItWorks, faqFor, siteTheme, visibleGroups, type SiteTheme } from "@/content/site";
 import { servicePageFor } from "@/content/services";
 import { isWindowPlace, isServiceKey, windowPlacesForService, type WindowPlace } from "@/lib/domain";
 import { ZONE_PATH, communePath, sectorsWithPages } from "@/lib/site/communes";
@@ -18,6 +19,7 @@ import { faqJsonLd, localBusinessJsonLd, mainCitiesLabel, serializeJsonLd, type 
 import { prepareDemandeForm, preselectedService } from "@/lib/site/form";
 import { formulaDiscountScope, preselectedFrequency } from "@/lib/site/formulas";
 import { NO_SITE_OFFERS, loadSiteContext, loadSiteOffers, loadSitePrices } from "@/lib/site/load";
+import type { SiteWelcomeOffer } from "@/lib/site/offers";
 import { euros } from "@/lib/site/prices";
 import { metaDescription } from "@/lib/site/seo";
 
@@ -60,6 +62,16 @@ function preselectedPlace(params: Record<string, string | string[] | undefined>)
   if (!isServiceKey(service)) return undefined;
   const places = windowPlacesForService(service);
   return places.length === 1 ? places[0] : undefined;
+}
+
+/** Offre de bienvenue en quelques mots : « −20 % sur la 1re intervention (maison) ». */
+function welcomeLabel(offer: SiteWelcomeOffer): string {
+  const what = offer.detail
+    ? /^(1re|première)\s/i.test(offer.detail)
+      ? `sur la ${offer.detail}`
+      : `· ${offer.detail}`
+    : "pour les nouveaux clients";
+  return `${offer.discountLabel} ${what}${offer.places.length > 0 ? ` (${offer.places.join(", ")})` : ""}`;
 }
 
 export default async function HomePage({ searchParams }: Props) {
@@ -107,77 +119,52 @@ export default async function HomePage({ searchParams }: Props) {
   // Délai d'envoi du devis promis (Réglages > Site) : « sous 24 h », sinon rien.
   const quoteDelay = offers.quoteWithinHours ? ` sous ${offers.quoteWithinHours}\u00a0h` : "";
   // Crédit d'impôt activé (Réglages > Devis) et prix publiés : un cas chiffré par le moteur, prix
-  // facturé en grand, reste à charge à côté en plus petit (arrêté du 17 mars 2015, art. 5).
+  // facturé en plus gros, reste à charge à part et plus petit (arrêté du 17 mars 2015, art. 5).
   const taxFigures = offers.taxCredit ? (prices?.taxCredit ?? null) : null;
-  const underline = "font-semibold whitespace-nowrap text-[#1C2B3A] underline decoration-[#C9A46B] decoration-2 underline-offset-4";
-  // Prix d'appel (grille) sous le titre du haut de page ; avec le crédit d'impôt, le cas chiffré passe devant.
-  const priceRow =
-    taxFigures && offers.taxCredit ? (
-      <div className="space-y-3">
-        <TaxCreditTicket example={taxFigures.featured} />
-        <p className="max-w-xl leading-relaxed text-[#3C4956]">
-          {offers.taxCredit.advance
-            ? "Avec l'avance immédiate de l'Urssaf, vous ne réglez que cette part."
-            : "Vous réglez la facture, puis les impôts vous rendent la moitié."}{" "}
-          <Link href={TAX_CREDIT_PATH} className={underline}>
-            Comment ça marche
-          </Link>
-        </p>
-        {windowFromCents !== null ? (
-          <p className="text-[0.95rem] text-[#5B6670]">
-            Dès <span className="whitespace-nowrap">{euros(windowFromCents)}</span> la fenêtre
-            {minimumCents !== null ? (
-              <>
-                , minimum <span className="whitespace-nowrap">{euros(minimumCents)}</span> par passage
-              </>
-            ) : null}
-            . Prix TTC. Devis gratuit{quoteDelay}.
-          </p>
-        ) : null}
-      </div>
-    ) : windowFromCents !== null ? (
-      <p className="flex flex-wrap items-center gap-x-3 gap-y-2 text-[#3C4956]">
-        <span className="site-price-tag">
-          Dès <strong className="font-display text-[1.2rem] font-semibold whitespace-nowrap">{euros(windowFromCents)}</strong> la fenêtre
-        </span>
-        {minimumCents !== null ? (
-          <span>
-            Minimum <span className="whitespace-nowrap">{euros(minimumCents)}</span> par passage · devis gratuit{quoteDelay}
-          </span>
-        ) : (
-          <span>{quoteDelay ? `Devis gratuit${quoteDelay}` : "Devis gratuit, réponse rapide"}</span>
-        )}
-      </p>
-    ) : null;
-  // Offre de bienvenue en cours (réglage) : la promesse des publicités se retrouve sur le site.
-  const welcomeNote = offers.welcome ? (
-    <p className="site-offer">
-      <span className="site-offer-rate">{offers.welcome.discountLabel}</span>
-      <span className="site-offer-body">
-        <strong className="site-offer-title">{offers.welcome.title}</strong>
-        <span className="site-offer-detail">
-          {offers.welcome.detail ? `${offers.welcome.detail} · ` : ""}nouveaux clients ({offers.welcome.places.join(", ")})
-        </span>
+  // Haut de l'accueil (demande du dirigeant du 11 décembre : la photo, et l'offre en une ligne
+  // discrète) : le cas chiffré avec le crédit d'impôt, sinon le prix d'appel et son minimum.
+  const offerLine = taxFigures ? (
+    <TaxCreditLine example={taxFigures.featured} href={TAX_CREDIT_PATH} />
+  ) : windowFromCents !== null ? (
+    <p className="flex flex-wrap items-center gap-x-3 gap-y-2 text-[0.95rem] text-[#3C4956]">
+      <span className="site-price-tag">
+        Dès <strong className="font-display text-[1.2rem] font-semibold whitespace-nowrap">{euros(windowFromCents)}</strong> la fenêtre
       </span>
+      {minimumCents !== null ? (
+        <span>
+          Minimum <span className="whitespace-nowrap">{euros(minimumCents)}</span> par passage
+        </span>
+      ) : null}
     </p>
   ) : null;
-  // Crédit d'impôt activé mais prix non publiés : une phrase, sans chiffre.
-  const taxNote =
-    offers.taxCredit && !taxFigures ? (
-      <p className="text-[0.95rem] text-[#5B6670]">
-        {FORMULAS_COPY.taxCredit}{" "}
-        <Link href={TAX_CREDIT_PATH} className={underline}>
-          Comment ça marche
-        </Link>
-      </p>
-    ) : null;
-  // Date des premières interventions, tant qu'elle est à venir (Réglages > Site) : dite au-dessus du formulaire.
-  const startNote = offers.start ? (
-    <p className="leading-relaxed text-[#3C4956]">
-      <strong className="font-semibold text-[#1C2B3A]">Premières interventions à partir du {offers.start.label}.</strong> Demandez votre devis dès maintenant pour réserver
-      votre créneau.
-    </p>
-  ) : null;
+  // Petites validations sous l'offre : seulement ce qui est réglé, quelques mots chacune.
+  const proofs: Array<{ key: string; content: ReactNode }> = [
+    offers.taxCredit && !taxFigures
+      ? {
+          key: "credit",
+          content: (
+            <Link href={TAX_CREDIT_PATH} className="underline decoration-[#C9A46B] decoration-2 underline-offset-4">
+              Crédit d&apos;impôt de 50&nbsp;%
+            </Link>
+          ),
+        }
+      : null,
+    { key: "devis", content: `Devis gratuit${quoteDelay}` },
+    offers.guarantee ? { key: "garantie", content: "Zéro trace garanti" } : null,
+    offers.welcome ? { key: "bienvenue", content: welcomeLabel(offers.welcome) } : null,
+    offers.insured ? { key: "assurance", content: "Assuré en RC pro" } : null,
+    offers.start ? { key: "debut", content: `Interventions dès le ${offers.start.label}` } : null,
+  ].filter((p) => p !== null);
+  const proofList = (
+    <ul className="flex flex-wrap gap-x-5 gap-y-2 text-[0.92rem] text-[#3C4956]">
+      {proofs.map((p) => (
+        <li key={p.key} className="flex items-center gap-2">
+          <Check className="size-4" />
+          <span>{p.content}</span>
+        </li>
+      ))}
+    </ul>
+  );
   const quoteCard = (
     <QuoteCard form={form} identity={identity} offered={offered} defaultPlace={preselectedPlace(params)} defaultFrequency={preselectedFrequency(params.frequence)} defaultService={service} />
   );
@@ -209,13 +196,6 @@ export default async function HomePage({ searchParams }: Props) {
       </div>
     ) : null;
   const faq = faqFor(theme, { guarantee: offers.guarantee, weekend: offers.weekend, taxCredit: offers.taxCredit !== null });
-  // Sous les engagements : ce qui n'est annoncé que si c'est réglé (assurance, week-end).
-  const trustLine = [
-    offers.insured ? "Entreprise assurée en responsabilité civile professionnelle." : null,
-    offers.weekend ? "Interventions possibles le week-end, sur demande." : null,
-  ]
-    .filter(Boolean)
-    .join(" ");
 
   return (
     <>
@@ -226,28 +206,22 @@ export default async function HomePage({ searchParams }: Props) {
 
       {/*
         Accueil : promesse à gauche, formulaire à droite (au-dessus de la ligne de flottaison).
-        Société de vitres : la photo de l'équipe sous le titre, les engagements en bandeau dessous.
+        Société de vitres : la photo, le titre, l'offre en une ligne, puis de petites validations.
       */}
       <section className="site-hero">
         {heroPhoto ? (
-          <div className="site-container grid items-start gap-8 py-8 sm:py-10 lg:grid-cols-[1.05fr_0.95fr] lg:gap-x-14 lg:gap-y-12 lg:py-14">
-            <div className="space-y-6">
-              <p className="site-eyebrow">{eyebrow}</p>
+          <div className="site-container grid items-start gap-8 py-8 sm:py-10 lg:grid-cols-[1.05fr_0.95fr] lg:gap-14 lg:py-14">
+            {/* La photo de l'équipe en premier (demande du dirigeant du 11 décembre), puis le titre et l'offre. */}
+            <div className="flex flex-col gap-5">
+              <PhotoFrame photo={heroPhoto} sizes={HERO_SIZES} eager className="site-photo-feature aspect-[4/3] sm:aspect-[16/9]" />
+              <p className="site-eyebrow pt-1">{eyebrow}</p>
               <h1 className="site-h1">{homeTitle(identity, theme, "heroHeadline")}</h1>
-              {priceRow}
-              {welcomeNote}
-              <PhotoFrame photo={heroPhoto} sizes={HERO_SIZES} eager className="site-photo-feature aspect-[4/3] sm:aspect-[16/10]" />
-              <p className="max-w-xl text-lg leading-relaxed text-[#3C4956]">{copy.lead}</p>
-              {taxNote}
+              {offerLine}
+              {proofList}
             </div>
             <div className="space-y-5">
-              {startNote}
               {quoteCard}
               {phoneLine}
-            </div>
-            <div className="border-t border-[#E4DDD0] pt-8 lg:col-span-2">
-              <ul className="grid gap-4 text-[1.02rem] md:grid-cols-3 md:gap-8">{commitments}</ul>
-              {trustLine ? <p className="mt-5 text-[0.95rem] text-[#5B6670]">{trustLine}</p> : null}
             </div>
           </div>
         ) : (

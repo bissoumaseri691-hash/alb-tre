@@ -6,6 +6,7 @@
  * est détaché du prix et écrit plus petit que lui. Le prix facturé reste donc le plus gros chiffre,
  * il n'est jamais barré, et le reste à charge est dans un panneau à part.
  */
+import Link from "next/link";
 import { euros, type TaxCreditExample } from "@/lib/site/prices";
 
 export function TaxCreditTicket({ example, className = "" }: { example: TaxCreditExample; className?: string }) {
@@ -27,6 +28,23 @@ export function TaxCreditTicket({ example, className = "" }: { example: TaxCredi
         </span>
       </p>
     </div>
+  );
+}
+
+/**
+ * Version discrète, pour le haut de l'accueil : une ligne qui mène à la page d'explication. Même
+ * règle : le prix facturé en plus gros, la part du crédit d'impôt à part et plus petite.
+ */
+export function TaxCreditLine({ example, href }: { example: TaxCreditExample; href: string }) {
+  return (
+    <Link href={href} className="site-taxline">
+      <span className="site-taxline-price">
+        {example.title} <strong>{euros(example.priceCents)}</strong> TTC
+      </span>
+      <span className="site-taxline-credit">
+        <strong>{euros(example.afterCents)}</strong> après crédit d&apos;impôt
+      </span>
+    </Link>
   );
 }
 
