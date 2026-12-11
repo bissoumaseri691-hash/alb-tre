@@ -79,7 +79,7 @@ beforeAll(async () => {
   t = await createTestDb();
   await seedDefaultSettings(t.db);
   await seedDefaultServiceArea(t.db);
-  await setSetting(t.db, "site", { nomZone: "", secteurs: [{ nom: "Melun", ville: "Melun", communes: ["77288", "77285"] }], afficherTarifs: false, whatsapp: "", devisSousHeures: 0, interventionWeekend: false, debutInterventions: null }, null);
+  await setSetting(t.db, "site", { nomZone: "", secteurs: [{ nom: "Melun", ville: "Melun", communes: ["77288", "77285"] }], afficherTarifs: false, whatsapp: "", devisSousHeures: 0, interventionWeekend: false, debutInterventions: null, afficherVideos: true }, null);
   const agents = await getSetting(t.db, "agents");
   await setSetting(t.db, "agents", { ...agents, agents: { ...agents.agents, veille: { actif: true, simulation: true, critique: false } } }, null);
 });

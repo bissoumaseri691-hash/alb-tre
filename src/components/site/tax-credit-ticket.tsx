@@ -44,6 +44,7 @@ export function TaxCreditLine({ example, href }: { example: TaxCreditExample; hr
       <span className="site-taxline-credit">
         <strong>{euros(example.afterCents)}</strong> après crédit d&apos;impôt
       </span>
+      <span className="site-taxline-detail">{example.detail}</span>
     </Link>
   );
 }

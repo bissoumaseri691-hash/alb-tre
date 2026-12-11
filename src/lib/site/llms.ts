@@ -8,7 +8,7 @@ import { mainCitiesLabel, type SiteIdentity } from "./identity";
 import { offeredServicePages } from "@/content/services";
 import { TAX_CREDIT_PATH, THEME_COPY, faqFor, siteTheme } from "@/content/site";
 import type { SettingValue } from "@/lib/settings";
-import { PRICES_PATH, euros, type PublicPrices } from "./prices";
+import { PRICES_PATH, euros, taxCreditExampleSentence, type PublicPrices } from "./prices";
 
 export function buildLlmsTxt(p: {
   identity: SiteIdentity;
@@ -60,9 +60,8 @@ export function buildLlmsTxt(p: {
     }
     if (prices.formulas.length > 0) out.push(`- Passage régulier : ${prices.formulas.map((f) => f.discountLabel).join(", ")} selon le rythme.`);
     if (prices.taxCredit) {
-      const ex = prices.taxCredit.featured;
       out.push(
-        `- Particuliers : crédit d'impôt de 50 % (services à la personne), dans la limite des plafonds en vigueur. Exemple : ${ex.title.toLowerCase()}, ${euros(ex.priceCents)} TTC, dont ${euros(ex.creditCents)} de crédit d'impôt.`,
+        `- Particuliers : crédit d'impôt de 50 % (services à la personne), dans la limite des plafonds en vigueur. ${taxCreditExampleSentence(prices.taxCredit.featured)}`,
         `- [Le crédit d'impôt expliqué](${siteUrl}${TAX_CREDIT_PATH})`,
       );
     }

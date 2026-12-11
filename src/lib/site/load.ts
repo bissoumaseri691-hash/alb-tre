@@ -130,10 +130,12 @@ export type SiteOffers = {
   weekend: boolean;
   /** Date des premières interventions, tant qu'elle est à venir (réglage `site.debutInterventions`). */
   start: { date: string; label: string } | null;
+  /** Bloc « En vidéo » de l'accueil (réglage `site.afficherVideos`). */
+  videos: boolean;
 };
 
 /** Aucune offre : société sans vitres, grille absente ou base indisponible. */
-export const NO_SITE_OFFERS: SiteOffers = { formulas: [], taxCredit: null, guarantee: false, welcome: null, insured: false, quoteWithinHours: null, weekend: false, start: null };
+export const NO_SITE_OFFERS: SiteOffers = { formulas: [], taxCredit: null, guarantee: false, welcome: null, insured: false, quoteWithinHours: null, weekend: false, start: null, videos: false };
 
 /**
  * Offres affichées sur le site : formules (grille tarifaire des vitres) et crédit d'impôt
@@ -162,6 +164,7 @@ export const loadSiteOffers = cache(async (): Promise<SiteOffers> => {
       quoteWithinHours: site.devisSousHeures > 0 ? site.devisSousHeures : null,
       weekend: site.interventionWeekend,
       start: upcomingStart(site.debutInterventions, today),
+      videos: site.afficherVideos,
     };
   } catch (err) {
     captureError(err, { source: "site", etape: "lecture-offres" });

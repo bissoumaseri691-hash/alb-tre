@@ -71,6 +71,7 @@ describe("zone présentée sur le site", () => {
       devisSousHeures: 0,
       interventionWeekend: false,
       debutInterventions: null,
+      afficherVideos: true,
     });
     expect(await saveSiteSettings(t.db, owner, form([["secteur_0_nom", "Secteur sans ville"]]))).toMatchObject({ ok: false });
     expect(await saveSiteSettings(t.db, owner, form([["secteur_0_nom", "S"], ["secteur_0_ville", "V"], ["secteur_0_communes", "Melun"]]))).toMatchObject({ ok: false });
@@ -94,7 +95,8 @@ describe("page Tarifs du site", () => {
 
 describe("promesses du site", () => {
   it("rien n'est annoncé par défaut ; WhatsApp, délai du devis et week-end enregistrés ; refusé à un employé", async () => {
-    expect(await getSetting(t.db, "site")).toMatchObject({ whatsapp: "", devisSousHeures: 0, interventionWeekend: false, debutInterventions: null });
+    // Les vidéos de l'accueil sont affichées tant que le dirigeant ne les a pas masquées.
+    expect(await getSetting(t.db, "site")).toMatchObject({ whatsapp: "", devisSousHeures: 0, interventionWeekend: false, debutInterventions: null, afficherVideos: true });
     const ok = await saveSitePromisesSettings(t.db, owner, form([["whatsapp", "07 12 34 56 78"], ["devisSousHeures", "24"], ["interventionWeekend", "on"]]));
     expect(ok.ok).toBe(true);
     expect(await getSetting(t.db, "site")).toMatchObject({ whatsapp: "07 12 34 56 78", devisSousHeures: 24, interventionWeekend: true });
@@ -109,9 +111,12 @@ describe("promesses du site", () => {
     expect(await saveSitePromisesSettings(t.db, owner, form([["debutInterventions", "2027-02-31"]]))).toMatchObject({ ok: false });
     expect(await saveSitePromisesSettings(t.db, owner, form([["debutInterventions", "janvier"]]))).toMatchObject({ ok: false });
     expect((await getSetting(t.db, "site")).debutInterventions).toBe("2027-01-01");
-    // Tout vide : les mentions disparaissent.
+    // Case des vidéos cochée : affichées.
+    expect((await saveSitePromisesSettings(t.db, owner, form([["afficherVideos", "on"]]))).ok).toBe(true);
+    expect((await getSetting(t.db, "site")).afficherVideos).toBe(true);
+    // Tout vide : les mentions disparaissent, les vidéos sont masquées.
     expect((await saveSitePromisesSettings(t.db, owner, form([]))).ok).toBe(true);
-    expect(await getSetting(t.db, "site")).toMatchObject({ whatsapp: "", devisSousHeures: 0, interventionWeekend: false, debutInterventions: null });
+    expect(await getSetting(t.db, "site")).toMatchObject({ whatsapp: "", devisSousHeures: 0, interventionWeekend: false, debutInterventions: null, afficherVideos: false });
     expect(await saveSitePromisesSettings(t.db, employee, form([["devisSousHeures", "24"]]))).toMatchObject({ ok: false });
   });
 });

@@ -239,8 +239,8 @@ export default async function HomePage({ searchParams }: Props) {
         )}
       </section>
 
-      {/* Vidéos de lavage de vitres : seulement pour une société de vitres. */}
-      {theme === "vitres" ? <VideoShowcase videos={SITE_VIDEOS} /> : null}
+      {/* Vidéos de lavage de vitres : société de vitres, sauf si le dirigeant les a masquées (Réglages > Site). */}
+      {theme === "vitres" && offers.videos ? <VideoShowcase videos={SITE_VIDEOS} /> : null}
 
       <section id="prestations" className="site-section scroll-mt-20" aria-labelledby="titre-prestations">
         <div className="site-container">

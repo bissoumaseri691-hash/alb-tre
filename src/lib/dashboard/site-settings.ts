@@ -88,6 +88,7 @@ export async function saveSitePricesSettings(db: Db, actor: Actor, form: FormDat
 /**
  * Promesses annoncées sur le site : numéro WhatsApp public, délai d'envoi du devis, week-end,
  * date des premières interventions. Rien n'est affiché tant que le champ est vide, à 0 ou décoché.
+ * Avec elles, le bloc « En vidéo » de l'accueil (affiché ou masqué).
  */
 export async function saveSitePromisesSettings(db: Db, actor: Actor, form: FormData): Promise<ActionResult> {
   if (!can(actor, "settings:edit")) return actionError(FORBIDDEN);
@@ -106,7 +107,8 @@ export async function saveSitePromisesSettings(db: Db, actor: Actor, form: FormD
     return actionError("Date des premières interventions illisible.", { debutInterventions: "Date attendue (jour, mois, année), ou vide." });
   }
   const debutInterventions = rawStart === "" ? null : rawStart;
-  await updateSetting(db, "site", actor.id, (current) => ({ ...current, whatsapp, devisSousHeures, interventionWeekend, debutInterventions }));
+  const afficherVideos = form.get("afficherVideos") === "on";
+  await updateSetting(db, "site", actor.id, (current) => ({ ...current, whatsapp, devisSousHeures, interventionWeekend, debutInterventions, afficherVideos }));
   return actionOk("Promesses du site enregistrées : le site est à jour.");
 }
 

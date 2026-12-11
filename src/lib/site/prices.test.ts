@@ -147,21 +147,31 @@ describe("publicPrices", () => {
     expect(p?.pros).toMatchObject({ taxLabel: "TVA non applicable, art. 293 B du CGI", vatRateBp: null, minimumCents: 5000 });
     expect(p?.pros?.rows[0]).toMatchObject({ cents: 1000, htCents: 1000 });
     expect(p?.vatFranchise).toBe(false);
-    // Crédit d'impôt : la véranda d'abord (cas mis en avant), puis la maison et l'appartement.
-    expect(p?.taxCredit?.featured).toEqual({ title: "Véranda", detail: "Le forfait, intérieur et extérieur", priceCents: 19_800, htCents: 18_000, creditCents: 9900, afterCents: 9900 });
+    // Crédit d'impôt : la maison de plain-pied d'abord (cas mis en avant, celui des publicités),
+    // puis la véranda et l'appartement. Maison : 135 € HT → 148,50 € TTC → 74,25 € ; véranda :
+    // 180 € HT → 198 € TTC → 99 € ; appartement : minimum de 90 € HT → 99 € TTC → 49,50 €.
+    expect(p?.taxCredit?.featured).toEqual({
+      title: "Maison de plain-pied",
+      detail: "8 fenêtres, 2 portes-fenêtres et 1 baie vitrée",
+      priceCents: 14_850,
+      htCents: 13_500,
+      creditCents: 7425,
+      afterCents: 7425,
+    });
     expect(p?.taxCredit?.examples.map((e) => [e.title, e.priceCents, e.afterCents])).toEqual([
+      ["Maison de plain-pied", 14_850, 7425],
       ["Véranda", 19_800, 9900],
-      // Maison : 135 € HT → 148,50 € TTC → 74,25 € ; appartement : minimum de 90 € HT → 99 € TTC → 49,50 €.
-      ["Maison", 14_850, 7425],
       ["Appartement", 9900, 4950],
     ]);
     expect(p?.examples[0]).toMatchObject({ title: "Maison", oneOffCents: 14_850, taxLabel: "TTC", afterTaxCreditCents: 7425 });
     // Commerce : jamais de crédit d'impôt, prix sans TVA.
     expect(p?.examples[2]).toMatchObject({ audience: "pros", oneOffCents: 5000, afterTaxCreditCents: null, taxLabel: "TVA non applicable, art. 293 B du CGI" });
-    expect(pricesFaq(p!, null).find((q) => q.question.includes("crédit d'impôt"))?.answer).toContain("Exemple : véranda, 198 € TTC, dont 99 € de crédit d'impôt.");
+    expect(pricesFaq(p!, null).find((q) => q.question.includes("crédit d'impôt"))?.answer).toContain(
+      "Exemple : maison de plain-pied (8 fenêtres, 2 portes-fenêtres et 1 baie vitrée), 148,50 € TTC, dont 74,25 € de crédit d'impôt.",
+    );
   });
 
-  it("crédit d'impôt : aucun chiffre s'il n'est pas activé ; sans forfait véranda, le premier exemple est mis en avant", () => {
+  it("crédit d'impôt : aucun chiffre s'il n'est pas activé ; sans forfait véranda, la maison reste mise en avant", () => {
     const off = publicPrices({ particuliers: PARTICULIERS, pros: null, config: config() });
     expect(off?.taxCredit).toBeNull();
     expect(off?.examples[0].afterTaxCreditCents).toBeNull();
@@ -171,7 +181,8 @@ describe("publicPrices", () => {
     const sansVeranda: StoredWindowGrid = { grid: grid({ veranda: null }), minimumCents: 9000 };
     const p = publicPrices({ particuliers: sansVeranda, pros: null, config: own });
     expect(p?.particuliers).toMatchObject({ taxLabel: "TVA non applicable, art. 293 B du CGI", vatRateBp: null });
-    expect(p?.taxCredit?.featured).toMatchObject({ title: "Maison", priceCents: 13_500, creditCents: 6750, afterCents: 6750 });
+    expect(p?.taxCredit?.featured).toMatchObject({ title: "Maison de plain-pied", priceCents: 13_500, creditCents: 6750, afterCents: 6750 });
+    expect(p?.taxCredit?.examples.map((e) => e.title)).toEqual(["Maison de plain-pied", "Appartement"]);
     expect(p?.vatFranchise).toBe(true);
   });
 

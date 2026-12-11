@@ -6,7 +6,7 @@
 import Link from "next/link";
 import type { CommuneContent } from "@/content/communes";
 import type { ServicePage } from "@/content/services";
-import { SITE_TAGLINE, TAX_CREDIT_PATH, THEME_COPY, siteTheme, visibleGroups } from "@/content/site";
+import { TAX_CREDIT_PATH, THEME_COPY, siteTheme, visibleGroups } from "@/content/site";
 import type { SiteTaxCredit } from "@/lib/site/offers";
 import { ZONE_PATH, communePath } from "@/lib/site/communes";
 import type { SiteIdentity } from "@/lib/site/identity";
@@ -110,7 +110,7 @@ export function SiteFooter({
         className={`site-container grid gap-10 py-14 sm:grid-cols-2 ${communes.length > 0 ? "lg:grid-cols-[1.3fr_1fr_1fr_1fr]" : "md:grid-cols-[1.4fr_1fr_1fr]"}`}
       >
         <div className="space-y-4">
-          <Logo name={identity.name} tagline={SITE_TAGLINE} tone="paper" />
+          <Logo name={identity.name} tagline={THEME_COPY[siteTheme(offered)].tagline} tone="paper" />
           <p className="max-w-sm text-sm leading-relaxed text-[#D9D3C7]">
             {THEME_COPY[siteTheme(offered)].footerIntro}
             {identity.mainCities.length > 0 ? ` autour de ${identity.mainCities.join(" et ")}` : identity.city ? ` à ${identity.city} et alentours` : ""}.

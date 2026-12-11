@@ -6,7 +6,7 @@ import { buildLlmsTxt } from "./llms";
 const SITE = {
   nomZone: "Sud Seine-et-Marne",
   secteurs: [{ nom: "Secteur Fontainebleau", ville: "Fontainebleau", communes: ["77441"] }],
-  afficherTarifs: false, whatsapp: "", devisSousHeures: 0, interventionWeekend: false, debutInterventions: null,
+  afficherTarifs: false, whatsapp: "", devisSousHeures: 0, interventionWeekend: false, debutInterventions: null, afficherVideos: true,
 };
 const zone = { depotLabel: "Centre", depotLat: 48.47, depotLng: 2.68, radiusKm: 18 };
 
@@ -82,7 +82,7 @@ describe("llms.txt", () => {
     expect(withCredit).toContain("## Tarifs\n");
     expect(withCredit).toContain("- Particuliers (TTC) : fenêtres 11 € (par vitre, intérieur et extérieur) ; minimum 99 € par passage.");
     expect(withCredit).toContain("- Commerces et bureaux (TVA non applicable) : fenêtres 10 €");
-    expect(withCredit).toContain("- Particuliers : crédit d'impôt de 50 % (services à la personne), dans la limite des plafonds en vigueur. Exemple : véranda, 198 € TTC, dont 99 € de crédit d'impôt.");
+    expect(withCredit).toContain("- Particuliers : crédit d'impôt de 50 % (services à la personne), dans la limite des plafonds en vigueur. Exemple : véranda (le forfait, intérieur et extérieur), 198 € TTC, dont 99 € de crédit d'impôt.");
     expect(withCredit).toContain("- [Le crédit d'impôt expliqué](https://albatre.fr/credit-impot)");
   });
 });

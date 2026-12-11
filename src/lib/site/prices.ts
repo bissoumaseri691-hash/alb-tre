@@ -70,7 +70,7 @@ export type TaxCreditExample = {
 
 /** Crédit d'impôt « services à la personne » en chiffres ; null s'il n'est pas activé. */
 export type PublicTaxCredit = {
-  /** Cas mis en avant en haut de l'accueil : le forfait véranda s'il existe, sinon le premier exemple. */
+  /** Cas mis en avant en haut de l'accueil : la maison de plain-pied, sinon le premier exemple chiffré. */
   featured: TaxCreditExample;
   /** Tous les cas (page « Crédit d'impôt ») : véranda, maison, appartement. */
   examples: TaxCreditExample[];
@@ -273,8 +273,29 @@ function examples(input: PricesInput, formulas: SiteFormula[]): PriceExample[] {
   });
 }
 
-/** Véranda seule, au forfait : le cas mis en avant pour le crédit d'impôt (choix du dirigeant, 10 décembre 2026). */
-const VERANDA_CASE = { title: "Véranda", detail: "Le forfait, intérieur et extérieur" } as const;
+type TaxCreditCase = { title: string; detail: string; details: Omit<WindowDetails, "frequence">; floor: number | null; hasElevator: boolean | null };
+
+/**
+ * Cas mis en avant en haut de l'accueil : la maison de plain-pied des publicités (retour d'un
+ * relecteur, 11 décembre 2026 : la plupart des visiteurs viennent pour leur maison, et le prix du
+ * site doit être celui de la publicité). La véranda, mise en avant le 10 décembre, reste dans les exemples.
+ */
+const HOUSE_CASE: TaxCreditCase = {
+  title: "Maison de plain-pied",
+  detail: "8 fenêtres, 2 portes-fenêtres et 1 baie vitrée",
+  details: { lieu: "maison", quantites: { fenetres: 8, portesFenetres: 2, baies: 1 }, cotes: "les_deux", hauteur: "plain_pied", options: [] },
+  floor: null,
+  hasElevator: null,
+};
+
+/** Véranda seule, au forfait. */
+const VERANDA_CASE: TaxCreditCase = {
+  title: "Véranda",
+  detail: "Le forfait, intérieur et extérieur",
+  details: { lieu: "maison", quantites: {}, cotes: "les_deux", hauteur: "plain_pied", options: ["veranda"] },
+  floor: null,
+  hasElevator: null,
+};
 
 /**
  * Crédit d'impôt en chiffres : chaque cas est chiffré par le moteur (prix TTC d'un passage
@@ -284,10 +305,8 @@ const VERANDA_CASE = { title: "Véranda", detail: "Le forfait, intérieur et ext
 function taxCreditFigures(input: PricesInput): PublicTaxCredit | null {
   const stored = input.particuliers;
   if (!stored) return null;
-  const cases: Array<{ title: string; detail: string; details: Omit<WindowDetails, "frequence">; floor: number | null; hasElevator: boolean | null }> = [
-    { ...VERANDA_CASE, details: { lieu: "maison", quantites: {}, cotes: "les_deux", hauteur: "plain_pied", options: ["veranda"] }, floor: null, hasElevator: null },
-    ...EXAMPLES.filter((e) => e.audience === "particuliers"),
-  ];
+  // Maison de plain-pied, véranda, appartement (la maison avec un étage reste sur la page Tarifs).
+  const cases: TaxCreditCase[] = [HOUSE_CASE, VERANDA_CASE, ...EXAMPLES.filter((e) => e.audience === "particuliers" && e.details.lieu !== "maison")];
   const examples = cases.flatMap((c): TaxCreditExample[] => {
     const result = priceWindows(
       { service: "vitres", clientType: "particulier", details: { ...c.details, frequence: "une_fois" }, soilingLevel: "standard", floor: c.floor, hasElevator: c.hasElevator, distanceKm: null },
@@ -334,6 +353,15 @@ export function publicPrices(input: PricesInput): PublicPrices | null {
   };
 }
 
+/**
+ * Le cas mis en avant, en une phrase (FAQ des tarifs, llms.txt) : ce que comprend le prix est
+ * toujours dit, un prix de maison sans le nombre de vitres ne voudrait rien dire.
+ */
+export function taxCreditExampleSentence(ex: TaxCreditExample): string {
+  const detail = ex.detail.charAt(0).toLowerCase() + ex.detail.slice(1);
+  return `Exemple : ${ex.title.toLowerCase()} (${detail}), ${euros(ex.priceCents)} TTC, dont ${euros(ex.creditCents)} de crédit d'impôt.`;
+}
+
 /** Questions fréquentes de la page Tarifs : réponses construites à partir des mêmes chiffres. */
 export function pricesFaq(prices: PublicPrices, where: string | null): Array<{ question: string; answer: string }> {
   const p = prices.particuliers;
@@ -362,7 +390,7 @@ export function pricesFaq(prices: PublicPrices, where: string | null): Array<{ q
       question: "Ai-je droit au crédit d'impôt ?",
       answer:
         "Oui si vous êtes un particulier et que nous lavons les vitres du logement où vous vivez : 50 % de crédit d'impôt, dans la limite des plafonds en vigueur. " +
-        `Exemple : ${ex.title.toLowerCase()}, ${euros(ex.priceCents)} TTC, dont ${euros(ex.creditCents)} de crédit d'impôt.`,
+        taxCreditExampleSentence(ex),
     });
   }
   if (p) {

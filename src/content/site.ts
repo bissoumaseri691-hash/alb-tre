@@ -133,6 +133,8 @@ export type ThemeCopy = {
   /** Fin de la description pour les moteurs de recherche (après « … à {ville} »). */
   metaServices: string;
   footerIntro: string;
+  /** Sous le nom, dans le logo du pied de page : le métier, pour ne pas être appelé pour autre chose. */
+  tagline: string;
 };
 
 export const THEME_COPY: Record<SiteTheme, ThemeCopy> = {
@@ -147,6 +149,9 @@ export const THEME_COPY: Record<SiteTheme, ThemeCopy> = {
     servicesIntro: "Intervention ponctuelle ou passage régulier. Choisissez votre cas : le formulaire est prérempli.",
     metaServices: "fenêtres, baies vitrées, vérandas, vitrines, bureaux et copropriétés",
     footerIntro: "Lavage de vitres pour les particuliers, les commerces, les bureaux et les copropriétés",
+    // Retour d'un relecteur du 11 décembre 2026 : « Propreté & remise en état » faisait attendre
+    // d'autres métiers (débarras, après sinistre) que ceux de l'assurance et de la coopérative.
+    tagline: "Nettoyage de vitres",
   },
   nettoyage: {
     headline: "Nettoyage et remise en état",
@@ -158,6 +163,7 @@ export const THEME_COPY: Record<SiteTheme, ThemeCopy> = {
     servicesIntro: "Chaque intervention est préparée selon le lieu, son état et vos délais. Choisissez une prestation : le formulaire est prérempli.",
     metaServices: "après travaux, fin de bail, canapés, matelas, bureaux et copropriétés",
     footerIntro: "Nettoyage et remise en état pour les particuliers, les professionnels et les copropriétés",
+    tagline: SITE_TAGLINE,
   },
 };
 

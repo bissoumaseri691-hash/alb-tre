@@ -92,7 +92,7 @@ export function SiteTab({
 
       <Card
         title="Promesses du site"
-        description="Ce que le site annonce en haut de page. Vide, à 0 ou décoché : la mention n'apparaît pas. N'annonce que ce que tu tiens vraiment."
+        description="Ce que le site annonce en haut de page, et les vidéos de l'accueil. Vide, à 0 ou décoché : la mention n'apparaît pas. N'annonce que ce que tu tiens vraiment."
       >
         <ActionForm action={saveSitePromisesAction} submitLabel="Enregistrer">
           <div className="grid gap-4 sm:grid-cols-2">
@@ -129,6 +129,10 @@ export function SiteTab({
           <label className="mt-4 flex items-center gap-3 text-sm">
             <input type="checkbox" name="interventionWeekend" defaultChecked={site.interventionWeekend} className="size-4" />
             Interventions possibles le week-end, sur demande
+          </label>
+          <label className="mt-3 flex items-center gap-3 text-sm">
+            <input type="checkbox" name="afficherVideos" defaultChecked={site.afficherVideos} className="size-4" />
+            Afficher le bloc « En vidéo » de l&apos;accueil
           </label>
         </ActionForm>
       </Card>

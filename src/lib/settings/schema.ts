@@ -95,6 +95,8 @@ export const SiteSettingsSchema = z.object({
     .regex(/^\d{4}-\d{2}-\d{2}$/, "Date attendue (AAAA-MM-JJ)")
     .nullable()
     .default(null),
+  /** Bloc « En vidéo » de l'accueil (société de vitres). Décoché : masqué, le temps de tourner de nouvelles vidéos. */
+  afficherVideos: z.boolean().default(true),
 });
 
 const AgentSwitchSchema = z.object({
@@ -507,6 +509,7 @@ export const SETTINGS_DEFAULTS: { [K in SettingKey]: SettingValue<K> } = {
     devisSousHeures: 0,
     interventionWeekend: false,
     debutInterventions: null,
+    afficherVideos: true,
   },
   // Points de départ (SPEC : plancher 26 €/h) ; TVA, équipe et crédit d'impôt à régler.
   devis: {
