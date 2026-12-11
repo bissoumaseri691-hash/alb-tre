@@ -116,9 +116,9 @@ Gestionnaire n'est pas visible par l'API : la campagne a été créée à côté
 | --- | --- | --- |
 | Campagne « Albâtre – Vitres – Sud 77 – Formulaire » | `120251414522860507` | objectif Prospects (`OUTCOME_LEADS`), 15 € par jour au niveau de la campagne, `LOWEST_COST_WITHOUT_CAP` |
 | Ensemble | `120251414523930507` | formulaires instantanés (`ON_AD`), « maximiser le nombre de prospects » (`LEAD_GENERATION`), point 48.4746 / 2.6793 (centre de la zone du CRM) + 18 km, 25 ans et plus, audience Advantage+, emplacements automatiques, bénéficiaire et payeur « Albâtre » |
-| Pub « Corvée » | `120251414540070507` | vidéo `3295563970639527` (`albatre_pub_CORVEE_finale.mp4`, voix et musique), création `2709518596165976` |
-| Pub « Résultat » | `120251414540250507` | vidéo `4614472905482245` (`albatre_pub_RESULTAT_finale.mp4`, voix et musique), création `1472084821773279` |
-| Formulaire v4 | `1790894645313941` | « intention plus élevée », bouton « Voir le site » (voir `docs/meta-lead-ads.md`) |
+| Pub « Corvée » | `120251414540070507` | vidéo `4589691668008340` (`albatre_pub_CORVEE_credit-impot.mp4`), création `2235420374027117` |
+| Pub « Résultat » | `120251414540250507` | vidéo `2603287003787155` (`albatre_pub_RESULTAT_credit-impot.mp4`), création `2170324380235107` |
+| Formulaire v5 | `1751878422945785` | « intention plus élevée », bouton « Voir le site » (voir `docs/meta-lead-ads.md`) |
 
 Titre, description (« Devis gratuit sous 24 h »), bouton (`GET_QUOTE`) et texte se lisent sur la création
 (`/{création}?fields=title,body,object_story_spec`). Les prix du texte sortent du moteur de prix (grille du
@@ -147,3 +147,10 @@ son ancienne campagne WhatsApp, jamais publiée, et des « modifications non pub
 brouillons ne se lisent ni ne se suppriment par l'API. Les publier lancerait l'ancienne campagne et pourrait écraser
 les créations. Consigne : « Abandonner les brouillons », recharger, puis contrôler par l'API
 (`act_…/campaigns` et `act_…/ads` : 1 campagne, 2 pubs, créations `2709518596165976` et `1472084821773279`).
+
+**Pub refaite aux prix du crédit d'impôt (11 décembre, 21 h)**, à la demande du dirigeant, tout restant en pause :
+
+- **Vidéos** : seule la carte de fin change (à partir de 13,7 s pour « Corvée », 13,5 s pour « Résultat »). Fond = image de la scène sans sous-titre, floutée et assombrie ; textes rendus en HTML (Inter, Sora, logo du site) puis posés par AVFoundation (`AVVideoCompositionCoreAnimationTool`) ; son d'origine gardé. Maison de plain-pied 170,50 € TTC en grand ; « 85,25 € après crédit d'impôt » à part et plus petit ; étage 204,60 € TTC ; véranda 198 € TTC ; mention « art. 199 sexdecies du CGI ». Plus de −20 %, de prix barré ni de « TVA non applicable ». Fichiers : `albatre_pub_CORVEE_credit-impot.mp4` et `albatre_pub_RESULTAT_credit-impot.mp4` (Téléchargements). **La voix n'a pas été vérifiée** : elle parle jusqu'à 19 s et peut encore annoncer l'ancienne offre.
+- **Textes** : plus de −20 % ; les trois prix TTC du moteur, puis le crédit d'impôt dans une phrase à part (« la maison de plain-pied vous revient à 85,25 € », avance immédiate de l'Urssaf), premières interventions en janvier 2027. Titre « Corvée » : « Vos vitres lavées, 50 % en crédit d'impôt » ; « Résultat » inchangé. Mêmes vignettes, aucune amélioration automatique.
+- **Formulaire v5** : mêmes questions, clés et case de consentement que le v4 ; intro aux nouveaux prix ; ajouté à `collecte.formulairesMetaConsentementObligatoire` (base réelle). v4, v2 et v1 archivés.
+- Les anciennes créations (`2709518596165976`, `1472084821773279`, textes à −20 %) ne sont plus attachées et n'ont pas été supprimées.
