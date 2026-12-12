@@ -15,7 +15,7 @@ import { prepareDemandeForm } from "@/lib/site/form";
 import { loadSiteContext } from "@/lib/site/load";
 
 /**
- * Page « Lavage de vitres à {commune} ». Publiée seulement pour une commune du réglage
+ * Page « Nettoyage de vitres à {commune} ». Publiée seulement pour une commune du réglage
  * `site.secteurs` qui a un texte propre (src/content/communes.ts), et tant qu'une prestation de
  * vitres est proposée.
  */
@@ -29,15 +29,17 @@ async function loadPage(slug: string) {
 }
 
 function pageTitle(commune: CommuneContent): string {
-  return `Lavage de vitres ${commune.inName}`;
+  return `Nettoyage de vitres ${commune.inName}`;
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const page = await loadPage((await params).commune);
   if (!page) return { title: "Page introuvable", robots: { index: false, follow: false } };
   const { commune, identity, indexable } = page;
-  // Titre de l'onglet : « Laveur de vitres à Melun (77) » (formulation la plus recherchée) ; le
-  // h1 garde « Lavage de vitres à Melun ».
+  // Titre de l'onglet : « Laveur de vitres à Melun (77) » ; le h1 et la description disent
+  // « Nettoyage de vitres à Melun » : deux formulations très recherchées (« nettoyage de vitres »
+  // l'est six fois plus que « lavage de vitres », audit OpenSEO du 12 décembre 2026), l'adresse
+  // garde « lavage ».
   const title = `Laveur de vitres ${commune.inName} (${commune.postcode.slice(0, 2)}) | ${identity.name}`;
   return {
     title: { absolute: title },

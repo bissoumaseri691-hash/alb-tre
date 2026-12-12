@@ -30,7 +30,8 @@ export async function generateMetadata(): Promise<Metadata> {
   if (!page) return { title: "Page introuvable", robots: { index: false, follow: false } };
   const { identity, indexable } = page;
   const where = mainCitiesLabel(identity);
-  const title = `Lavage de vitres et crédit d'impôt de 50 %${where ? ` à ${where}` : ""} | ${identity.name}`;
+  // Titre court (60 caractères au plus) : Google coupe au-delà ; les villes sont dans la description.
+  const title = `Crédit d'impôt de 50 % pour le nettoyage de vitres | ${identity.name}`;
   const description = metaDescription([
     [
       `Lavage de vitres à domicile${where ? ` à ${where}` : ""} : 50 % de crédit d'impôt pour les particuliers, imposables ou non.`,

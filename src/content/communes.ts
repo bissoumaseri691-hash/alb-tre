@@ -46,7 +46,7 @@ export const COMMUNES: readonly CommuneContent[] = [
     lat: 48.541332,
     lng: 2.655743,
     metaDescription:
-      "Lavage de vitres à Melun : appartements, vitrines du centre-ville, bureaux et halls de copropriété. Passage ponctuel ou régulier, devis gratuit en ligne.",
+      "Nettoyage de vitres à Melun : appartements, vitrines du centre-ville, bureaux et halls de copropriété. Passage ponctuel ou régulier, devis gratuit en ligne.",
     intro:
       "Préfecture de la Seine-et-Marne, Melun réunit immeubles du centre et de l'île Saint-Étienne, résidences des Hauts de Melun, maisons individuelles, commerces et bureaux. Nous y lavons les vitres des particuliers, des commerçants et des copropriétés, une fois ou à intervalle régulier.",
     highlights: [
@@ -87,7 +87,7 @@ export const COMMUNES: readonly CommuneContent[] = [
     lat: 48.539936,
     lng: 2.634149,
     metaDescription:
-      "Lavage de vitres au Mée-sur-Seine : baies vitrées de pavillons, vérandas, fenêtres de résidences et halls de copropriété. Devis gratuit avec photos.",
+      "Nettoyage de vitres au Mée-sur-Seine : baies vitrées de pavillons, vérandas, fenêtres de résidences et halls de copropriété. Devis gratuit avec photos.",
     intro:
       "Voisine immédiate de Melun, en bord de Seine, Le Mée-sur-Seine compte de nombreux pavillons avec jardin et des résidences collectives. Nous y lavons les vitres des maisons, des appartements et des parties communes.",
     highlights: [
@@ -128,7 +128,7 @@ export const COMMUNES: readonly CommuneContent[] = [
     lat: 48.515139,
     lng: 2.62042,
     metaDescription:
-      "Lavage de vitres à Dammarie-les-Lys : vitrines et show-rooms des zones commerciales, bureaux, maisons et résidences. Passage ponctuel ou contrat régulier.",
+      "Nettoyage de vitres à Dammarie-les-Lys : vitrines et show-rooms des zones commerciales, bureaux, maisons et résidences. Passage ponctuel ou contrat régulier.",
     intro:
       "Collée à Melun, Dammarie-les-Lys réunit quartiers pavillonnaires, résidences, zones commerciales et entreprises. Nous y intervenons pour les particuliers comme pour les professionnels.",
     highlights: [
@@ -169,7 +169,7 @@ export const COMMUNES: readonly CommuneContent[] = [
     lat: 48.528366,
     lng: 2.684421,
     metaDescription:
-      "Lavage de vitres à Vaux-le-Pénil : maisons avec jardin, fenêtres de toit, bureaux et locaux des zones d'activités. Devis gratuit, passage ponctuel ou régulier.",
+      "Nettoyage de vitres à Vaux-le-Pénil : maisons avec jardin, fenêtres de toit, bureaux des zones d'activités. Devis gratuit, passage ponctuel ou régulier.",
     intro:
       "Au sud-est de Melun, Vaux-le-Pénil associe quartiers résidentiels, maisons avec jardin et zones d'activités. Nous y lavons les vitres des logements comme celles des entreprises.",
     highlights: [
@@ -210,7 +210,7 @@ export const COMMUNES: readonly CommuneContent[] = [
     lat: 48.40781,
     lng: 2.70278,
     metaDescription:
-      "Lavage de vitres à Fontainebleau : fenêtres anciennes à petits carreaux, vitrines de la rue Grande, maisons en lisière de forêt. Devis gratuit en ligne.",
+      "Nettoyage de vitres à Fontainebleau : fenêtres anciennes à petits carreaux, vitrines de la rue Grande, maisons en lisière de forêt. Devis gratuit en ligne.",
     intro:
       "Entre le château et la forêt, Fontainebleau compte de nombreux immeubles anciens, des maisons de caractère et des commerces très fréquentés. Nous y lavons les vitres des particuliers, des commerces et des copropriétés.",
     highlights: [
@@ -251,7 +251,7 @@ export const COMMUNES: readonly CommuneContent[] = [
     lat: 48.412996,
     lng: 2.728925,
     metaDescription:
-      "Lavage de vitres à Avon : appartements et résidences près de la gare, pavillons, logements à louer ou à vendre. Devis gratuit, une estimation suffit.",
+      "Nettoyage de vitres à Avon : appartements et résidences près de la gare, pavillons, logements à louer ou à vendre. Devis gratuit, une estimation suffit.",
     intro:
       "Voisine de Fontainebleau, Avon accueille la gare de Fontainebleau-Avon, des résidences, des quartiers pavillonnaires et des maisons en bordure de forêt. Nous y lavons les vitres des appartements, des maisons et des petites copropriétés.",
     highlights: [
@@ -292,7 +292,7 @@ export const COMMUNES: readonly CommuneContent[] = [
     lat: 48.445751,
     lng: 2.607752,
     metaDescription:
-      "Lavage de vitres à Barbizon : maisons anciennes, vérandas et verrières, vitrines des galeries, hôtels et restaurants de la Grande Rue. Devis gratuit.",
+      "Nettoyage de vitres à Barbizon : maisons anciennes, vérandas et verrières, vitrines des galeries, hôtels et restaurants de la Grande Rue. Devis gratuit.",
     intro:
       "Village des peintres à l'orée de la forêt, Barbizon est fait de maisons anciennes, de propriétés avec jardin, de galeries, d'hôtels et de restaurants le long de sa Grande Rue.",
     highlights: [
@@ -333,7 +333,7 @@ export const COMMUNES: readonly CommuneContent[] = [
     lat: 48.472944,
     lng: 2.692431,
     metaDescription:
-      "Lavage de vitres à Bois-le-Roi : grandes baies, vérandas, maisons à étage et fenêtres de toit, entre Seine et forêt. Extérieur seul possible. Devis gratuit.",
+      "Nettoyage de vitres à Bois-le-Roi : grandes baies, vérandas, maisons à étage et fenêtres de toit, entre Seine et forêt. Extérieur seul possible. Devis gratuit.",
     intro:
       "Entre la Seine et la forêt de Fontainebleau, Bois-le-Roi est surtout fait de maisons individuelles avec jardin, souvent grandes et très vitrées.",
     highlights: [
@@ -373,7 +373,7 @@ export const COMMUNES: readonly CommuneContent[] = [
     lat: 48.456111,
     lng: 2.753458,
     metaDescription:
-      "Lavage de vitres à Samois-sur-Seine : baies tournées vers la Seine, maisons anciennes, résidences secondaires en votre absence. Devis gratuit en ligne.",
+      "Nettoyage de vitres à Samois-sur-Seine : baies tournées vers la Seine, maisons anciennes, résidences secondaires en votre absence. Devis gratuit en ligne.",
     intro:
       "Village des bords de Seine où vécut Django Reinhardt, Samois-sur-Seine aligne maisons anciennes et propriétés tournées vers le fleuve.",
     highlights: [
@@ -414,7 +414,7 @@ export const COMMUNES: readonly CommuneContent[] = [
     lat: 48.356613,
     lng: 2.821065,
     metaDescription:
-      "Lavage de vitres à Moret-Loing-et-Orvanne : centre médiéval de Moret-sur-Loing, maisons des bords du Loing, Écuelles, commerces. Devis gratuit en ligne.",
+      "Nettoyage de vitres à Moret-Loing-et-Orvanne : centre médiéval de Moret-sur-Loing, maisons des bords du Loing, Écuelles, commerces. Devis gratuit en ligne.",
     intro:
       "Autour de la cité médiévale de Moret-sur-Loing, chère au peintre Alfred Sisley, la commune de Moret-Loing-et-Orvanne réunit aussi Écuelles et d'autres villages : centre ancien, bords du Loing, quartiers pavillonnaires.",
     highlights: [

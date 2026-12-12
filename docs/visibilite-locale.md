@@ -2,7 +2,17 @@
 
 Personne ne peut garantir la première place : Google et les assistants classent les entreprises locales surtout selon **la pertinence** (ce que tu fais), **la proximité** (ta zone) et **la notoriété** (avis, fiches, liens). Le site fait sa part (voir la fin) ; le reste se joue sur tes fiches, que toi seul peux gérer.
 
+## Audit du 12 décembre 2026 (OpenSEO, projet « Albâtre »)
+
+- **Site** : 26 pages lues, aucune erreur (pages indexables, une description et un h1 chacune, textes alternatifs, réponses en 0,15 à 0,3 s). Google en connaît déjà au moins 10 (recherche `site:albatre-nettoyage.fr`). Les adresses `/?frequence=…` et `/?service=…` renvoient vers l'accueil par leur lien canonique : normal.
+- **Classement** (Google vu depuis Melun et Fontainebleau, 20 premiers résultats) : le site n'apparaît sur aucune de ces recherches : « laveur de vitres », « laveur de vitres melun », « nettoyage vitres melun », « laveur de vitres fontainebleau », « nettoyage vitres fontainebleau », « albatre nettoyage » (noyé dans les pages sur la pierre d'albâtre), « laveur de vitres crédit d'impôt ». Normal pour un domaine en ligne depuis le 7 décembre. Sur ces recherches, la carte Google (3 à 6 fiches) passe avant les sites ; « laveur de vitres » seul ne donne en dessous que des robots lave-vitres à acheter.
+- **Corrigé dans le site** : h1 et descriptions des pages de commune en « Nettoyage de vitres à … » (« nettoyage de vitres » : 3 600 recherches par mois en France, « lavage de vitres » : 590 ; les trois premiers sur « nettoyage vitres melun » titrent ainsi). Titre de `/credit-impot` raccourci (77 caractères, coupé par Google).
+- **Fiche Google lue le 12 décembre** : site web renseigné (fait), mais toujours « Albâtre - Service de nettoyage », catégorie « Services de nettoyage », description sur les canapés, matelas, fins de chantier et le Val-de-Marne, point placé vers Guignes, 0 avis, 5 photos. Ce sont les corrections du point 3 ci-dessous, toujours à faire.
+- **Sur la carte** : à Melun, Net And Go 77, Net Propreté, FVN Services, J M Soares, K-Vitres, Brillance-Net ; à Fontainebleau, BleauNet Services, MJ vitres, Express'eau, ECO CERF 77, VitroSoleil, Puralis.
+
 ## 0. Audit du 7 décembre 2026 (OpenSEO, Google vu depuis Melun) : à faire dans cet ordre
+
+Le constat principal ci-dessous (adresse vercel.app non indexable) est réglé depuis le branchement du domaine, le 7 décembre.
 
 **Constat principal : Google n'a le droit d'indexer aucune page du site.** Vercel ajoute l'en-tête `X-Robots-Tag: noindex` à toutes les réponses de l'adresse automatique `alb-tre-nniinn.vercel.app` (vérifié avec curl, y compris sur `robots.txt` et les fichiers statiques). Ce n'est pas le code : l'adresse du CRM, `albatre-crm.vercel.app`, ajoutée à la main dans Vercel, n'a pas cet en-tête. Résultat : le site n'apparaît dans les 20 premiers résultats d'aucune recherche testée, même « albâtre lavage de vitres ».
 
