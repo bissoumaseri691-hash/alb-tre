@@ -31,7 +31,7 @@ export function hostConfigFrom(appUrl: string, crmUrl: string | undefined | null
 }
 
 /** Pages du site vitrine : jamais servies sur l'adresse du CRM. */
-const SITE_PREFIXES = ["/prestations", "/lavage-de-vitres", "/mentions-legales", "/tarifs", "/credit-impot", "/demande"];
+const SITE_PREFIXES = ["/prestations", "/lavage-de-vitres", "/mentions-legales", "/tarifs", "/credit-impot", "/nettoyage-veranda", "/demande"];
 const SITE_EXACT = new Set(["/", "/sitemap.xml", "/llms.txt"]);
 /** Parcours de connexion : publics pour le proxy, mais propres au CRM. */
 const AUTH_PREFIXES = [LOGIN_PATH, LOGOUT_PATH, "/mfa", "/mot-de-passe", FORGOT_PASSWORD_PATH, "/auth"];

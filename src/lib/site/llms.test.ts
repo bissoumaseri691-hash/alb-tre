@@ -23,6 +23,7 @@ describe("llms.txt", () => {
     expect(text).toContain("- Téléphone : 01 99 00 00 00");
     expect(text).toContain("- [PagesJaunes](https://www.pagesjaunes.fr/pros/1)");
     expect(text).toContain("- [Lavage de vitres pour les particuliers](https://albatre.fr/prestations/lavage-vitres-particuliers)");
+    expect(text).toContain("- [Nettoyage de véranda](https://albatre.fr/nettoyage-veranda) : Vitres lavées");
     expect(text).not.toContain("copropriete");
     expect(text).toContain("(https://albatre.fr/lavage-de-vitres/samois-sur-seine) : vitres face à la Seine");
     expect(text).toContain("**Le devis est-il payant ?**");

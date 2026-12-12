@@ -297,6 +297,11 @@ const VERANDA_CASE: TaxCreditCase = {
   hasElevator: null,
 };
 
+/** Le cas « Véranda » chiffré par le moteur (page « Nettoyage de véranda ») ; null s'il n'est pas chiffré. */
+export function verandaTaxCreditExample(taxCredit: PublicTaxCredit | null): TaxCreditExample | null {
+  return taxCredit?.examples.find((e) => e.title === VERANDA_CASE.title) ?? null;
+}
+
 /**
  * Crédit d'impôt en chiffres : chaque cas est chiffré par le moteur (prix TTC d'un passage
  * unique, sans déplacement), qui dit lui-même s'il ouvre droit au crédit d'impôt. Aucun cas

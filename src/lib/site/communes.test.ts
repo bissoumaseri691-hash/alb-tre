@@ -65,6 +65,11 @@ describe("plan du site", () => {
     expect(sitemapEntries({ offered: ["vitres"], site: SITE, pricesPage: true, taxCreditPage: true }).map((e) => e.path).slice(0, 4)).toEqual(["/", "/demande", "/tarifs", "/credit-impot"]);
   });
 
+  it("page Nettoyage de véranda seulement quand elle est publiée", () => {
+    expect(sitemapEntries({ offered: ["vitres"], site: SITE }).map((e) => e.path)).not.toContain("/nettoyage-veranda");
+    expect(sitemapEntries({ offered: ["vitres"], site: SITE, taxCreditPage: true, verandaPage: true }).map((e) => e.path).slice(0, 4)).toEqual(["/", "/demande", "/credit-impot", "/nettoyage-veranda"]);
+  });
+
   it("sans prestation de vitres, ni zone ni communes", () => {
     const paths = sitemapEntries({ offered: ["canape"], site: SITE }).map((e) => e.path);
     expect(paths).toEqual(["/", "/demande", "/confidentialite"]);

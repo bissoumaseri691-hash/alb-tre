@@ -7,6 +7,7 @@ import Link from "next/link";
 import type { CommuneContent } from "@/content/communes";
 import type { ServicePage } from "@/content/services";
 import { TAX_CREDIT_PATH, THEME_COPY, siteTheme, visibleGroups } from "@/content/site";
+import { VERANDA_PAGE, VERANDA_PATH, verandaPagePublished } from "@/content/veranda";
 import type { SiteTaxCredit } from "@/lib/site/offers";
 import { ZONE_PATH, communePath } from "@/lib/site/communes";
 import type { SiteIdentity } from "@/lib/site/identity";
@@ -134,6 +135,13 @@ export function SiteFooter({
                     </Link>
                   </li>
                 ))}
+            {verandaPagePublished(offered) ? (
+              <li>
+                <Link href={VERANDA_PATH} className="site-footer-link">
+                  {VERANDA_PAGE.shortName}
+                </Link>
+              </li>
+            ) : null}
             {hasPricesPage ? (
               <li>
                 <Link href="/tarifs" className="site-footer-link">

@@ -6,6 +6,7 @@
 import { communePath, sectorsWithPages } from "./communes";
 import { mainCitiesLabel, type SiteIdentity } from "./identity";
 import { offeredServicePages } from "@/content/services";
+import { VERANDA_PAGE, VERANDA_PATH, verandaPagePublished } from "@/content/veranda";
 import { TAX_CREDIT_PATH, THEME_COPY, faqFor, siteTheme } from "@/content/site";
 import type { SettingValue } from "@/lib/settings";
 import { PRICES_PATH, euros, taxCreditExampleSentence, type PublicPrices } from "./prices";
@@ -44,6 +45,7 @@ export function buildLlmsTxt(p: {
   if (services.length > 0) {
     out.push("## Prestations", "");
     for (const s of services) out.push(`- [${s.h1}](${siteUrl}/prestations/${s.slug}) : ${s.intro}`);
+    if (verandaPagePublished(p.offered)) out.push(`- [Nettoyage de véranda](${siteUrl}${VERANDA_PATH}) : ${VERANDA_PAGE.lead}`);
     out.push("");
   }
 

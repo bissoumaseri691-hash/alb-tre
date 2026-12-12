@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PricingConfig, StoredWindowGrid, WindowGrid } from "@/lib/pricing";
-import { euros, pricesFaq, publicPrices } from "./prices";
+import { euros, pricesFaq, publicPrices, verandaTaxCreditExample } from "./prices";
 
 /** Grille de test (forme de la grille réelle des vitres). */
 function grid(overrides: Partial<WindowGrid> = {}): WindowGrid {
@@ -163,6 +163,8 @@ describe("publicPrices", () => {
       ["Véranda", 19_800, 9900],
       ["Appartement", 9900, 4950],
     ]);
+    // Page « Nettoyage de véranda » : le même cas, chiffré par le moteur.
+    expect(verandaTaxCreditExample(p!.taxCredit)).toMatchObject({ priceCents: 19_800, htCents: 18_000, creditCents: 9900, afterCents: 9900 });
     expect(p?.examples[0]).toMatchObject({ title: "Maison", oneOffCents: 14_850, taxLabel: "TTC", afterTaxCreditCents: 7425 });
     // Commerce : jamais de crédit d'impôt, prix sans TVA.
     expect(p?.examples[2]).toMatchObject({ audience: "pros", oneOffCents: 5000, afterTaxCreditCents: null, taxLabel: "TVA non applicable, art. 293 B du CGI" });
@@ -183,6 +185,8 @@ describe("publicPrices", () => {
     expect(p?.particuliers).toMatchObject({ taxLabel: "TVA non applicable, art. 293 B du CGI", vatRateBp: null });
     expect(p?.taxCredit?.featured).toMatchObject({ title: "Maison de plain-pied", priceCents: 13_500, creditCents: 6750, afterCents: 6750 });
     expect(p?.taxCredit?.examples.map((e) => e.title)).toEqual(["Maison de plain-pied", "Appartement"]);
+    expect(verandaTaxCreditExample(p!.taxCredit)).toBeNull();
+    expect(verandaTaxCreditExample(null)).toBeNull();
     expect(p?.vatFranchise).toBe(true);
   });
 

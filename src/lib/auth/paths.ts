@@ -36,6 +36,7 @@ const PUBLIC_PREFIXES: readonly string[] = [
   "/mentions-legales",
   "/tarifs",
   "/credit-impot",
+  "/nettoyage-veranda",
   "/demande",
   "/completer",
   "/desinscription",
