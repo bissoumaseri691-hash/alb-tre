@@ -367,6 +367,24 @@ export function taxCreditExampleSentence(ex: TaxCreditExample): string {
   return `Exemple : ${ex.title.toLowerCase()} (${detail}), ${euros(ex.priceCents)} TTC, dont ${euros(ex.creditCents)} de crédit d'impôt.`;
 }
 
+/**
+ * Question « prix » d'une page de commune (`inName` : « à Avon », « au Mée-sur-Seine ») : les
+ * prix de la grille, les mêmes dans toute la zone, et le cas mis en avant du crédit d'impôt.
+ * Null sans grille des particuliers.
+ */
+export function communePriceFaq(prices: PublicPrices, inName: string): { question: string; answer: string } | null {
+  const p = prices.particuliers;
+  if (!p || p.rows.length === 0) return null;
+  const tax = p.vatRateBp !== null ? " TTC" : "";
+  const unitList = p.rows.map((r) => `${r.label.toLowerCase()} ${euros(r.cents)}`).join(", ");
+  const travel = prices.travel.length === 0 ? ", sans frais de déplacement" : "";
+  const credit = prices.taxCredit ? ` ${taxCreditExampleSentence(prices.taxCredit.featured)}` : "";
+  return {
+    question: `Combien coûte un laveur de vitres ${inName} ?`,
+    answer: `Les mêmes prix que dans toute notre zone${travel}. Par vitre, intérieur et extérieur : ${unitList}${tax}, avec un minimum de ${euros(p.minimumCents)}${tax} par passage.${credit} Votre devis donne le prix exact.`,
+  };
+}
+
 /** Questions fréquentes de la page Tarifs : réponses construites à partir des mêmes chiffres. */
 export function pricesFaq(prices: PublicPrices, where: string | null): Array<{ question: string; answer: string }> {
   const p = prices.particuliers;

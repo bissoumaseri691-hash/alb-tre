@@ -161,7 +161,7 @@ export function SiteFooter({
         {communes.length > 0 ? (
           <div>
             <h2 className="site-footer-title">Zone d&apos;intervention</h2>
-            {/* Téléphone : deux colonnes (dix communes), une seule à partir de 640 px. */}
+            {/* Téléphone : deux colonnes, une seule à partir de 640 px. */}
             <ul className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm sm:block sm:space-y-1">
               {communes.map((c) => (
                 <li key={c.citycode}>

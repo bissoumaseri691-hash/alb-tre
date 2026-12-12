@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PricingConfig, StoredWindowGrid, WindowGrid } from "@/lib/pricing";
-import { euros, pricesFaq, publicPrices, verandaTaxCreditExample } from "./prices";
+import { communePriceFaq, euros, pricesFaq, publicPrices, verandaTaxCreditExample } from "./prices";
 
 /** Grille de test (forme de la grille réelle des vitres). */
 function grid(overrides: Partial<WindowGrid> = {}): WindowGrid {
@@ -163,6 +163,11 @@ describe("publicPrices", () => {
       ["Véranda", 19_800, 9900],
       ["Appartement", 9900, 4950],
     ]);
+    // Pages de communes : la grille TTC, le minimum et le cas mis en avant, avec la bonne préposition.
+    const commune = communePriceFaq(p!, "au Mée-sur-Seine");
+    expect(commune?.question).toBe("Combien coûte un laveur de vitres au Mée-sur-Seine ?");
+    expect(commune?.answer).toContain("sans frais de déplacement. Par vitre, intérieur et extérieur : fenêtres 11 €, portes-fenêtres 16,50 €");
+    expect(commune?.answer).toContain("TTC, avec un minimum de 99 € TTC par passage. Exemple : maison de plain-pied");
     // Page « Nettoyage de véranda » : le même cas, chiffré par le moteur.
     expect(verandaTaxCreditExample(p!.taxCredit)).toMatchObject({ priceCents: 19_800, htCents: 18_000, creditCents: 9900, afterCents: 9900 });
     expect(p?.examples[0]).toMatchObject({ title: "Maison", oneOffCents: 14_850, taxLabel: "TTC", afterTaxCreditCents: 7425 });
@@ -201,6 +206,11 @@ describe("publicPrices", () => {
       { label: "Jusqu'à 10 km", cents: 0 },
       { label: "De 10 à 20 km", cents: 1500 },
     ]);
+    // Avec des frais de déplacement, les pages de communes ne promettent pas leur absence.
+    const commune = communePriceFaq(p!, "à Avon");
+    expect(commune?.answer.startsWith("Les mêmes prix que dans toute notre zone. Par vitre")).toBe(true);
+    expect(commune?.answer).not.toContain("déplacement");
+    expect(commune?.answer).not.toContain("crédit d'impôt");
   });
 });
 
