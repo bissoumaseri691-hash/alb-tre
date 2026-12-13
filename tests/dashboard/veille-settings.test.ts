@@ -62,6 +62,7 @@ describe("enregistrement", () => {
       relanceProspectionJours: 4,
       derniereProspectionJours: 7,
       commercesParJour: 10,
+      copieProspection: "",
       // Case décochée ou absente : non. Liste des commerces vide : aucune activité lue.
       rechercheEmailAuto: false,
       commercesNaf: [],
@@ -101,6 +102,16 @@ describe("enregistrement", () => {
     expect((await getSetting(t.db, "veille")).commercesParJour).toBe(3);
     expect(await save("10.71C Boulangeries", "0")).toMatchObject({ ok: true });
     expect((await getSetting(t.db, "veille")).commercesParJour).toBe(0);
+  });
+
+  it("copie des emails de prospection : adresse valide ou vide", async () => {
+    const save = (copy: string) => saveVeilleSettings(t.db, owner, form([["nafCibles", "47 Commerce"], ["copieProspection", copy]]));
+    expect(await save(" Dirigeant@Exemple.fr ")).toMatchObject({ ok: true });
+    expect((await getSetting(t.db, "veille")).copieProspection).toBe("dirigeant@exemple.fr");
+    expect(await save("pas-une-adresse")).toMatchObject({ ok: false, fieldErrors: { copieProspection: expect.any(String) } });
+    expect((await getSetting(t.db, "veille")).copieProspection).toBe("dirigeant@exemple.fr");
+    expect(await save("")).toMatchObject({ ok: true });
+    expect((await getSetting(t.db, "veille")).copieProspection).toBe("");
   });
 
   it("délais des relances : entiers de 0 à 30 jours, 0 coupe", async () => {

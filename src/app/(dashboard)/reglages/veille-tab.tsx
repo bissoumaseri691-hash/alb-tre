@@ -47,6 +47,13 @@ export function VeilleTab({ veille }: { veille: SettingValue<"veille"> }) {
               <textarea name="commercesNaf" className="control font-mono" rows={8} defaultValue={lines(veille.commercesNaf)} placeholder="10.71C Boulangeries" />
             </label>
           </div>
+          <label className="mt-4 flex flex-col gap-1 text-sm md:max-w-md">
+            <span>Recevoir une copie de chaque email de prospection envoyé</span>
+            <input type="email" name="copieProspection" className="control" defaultValue={veille.copieProspection} placeholder="votre adresse email" autoComplete="email" />
+            <span className="field-hint">
+              Copie cachée, identique à l&apos;email reçu (premier email et relances). Ne cliquez pas sur le lien de désinscription d&apos;une copie : il désinscrirait le destinataire. Vide : pas de copie.
+            </span>
+          </label>
           <label className="mt-4 flex flex-col gap-1 text-sm sm:max-w-xs">
             <span>Emails de prospection par jour (au plus)</span>
             <input type="number" name="emailsProspectionParJour" className="control" min={0} max={100} step={1} defaultValue={veille.emailsProspectionParJour} />

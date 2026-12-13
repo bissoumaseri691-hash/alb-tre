@@ -447,6 +447,11 @@ export const VeilleSettingsSchema = z.object({
    * nouvelles. 16 au plus (recherches web payantes) ; 0 : coupé. 10 par défaut.
    */
   commercesParJour: z.number().int().min(0).max(16).default(10),
+  /**
+   * Adresse qui reçoit une copie cachée de chaque email de prospection parti (premier email et
+   * relances), telle que le destinataire l'a reçue. Vide : pas de copie.
+   */
+  copieProspection: z.union([z.literal(""), z.email().max(254)]).default(""),
   /** Activités lues pour ces commerces (codes NAF complets). */
   commercesNaf: z.array(ExactNafEntrySchema).max(40).default(() => DEFAULT_COMMERCES_NAF.map((e) => ({ ...e }))),
 });
@@ -670,6 +675,7 @@ export const SETTINGS_DEFAULTS: { [K in SettingKey]: SettingValue<K> } = {
     derniereProspectionJours: 7,
     rechercheEmailAuto: true,
     commercesParJour: 10,
+    copieProspection: "",
     commercesNaf: DEFAULT_COMMERCES_NAF,
   },
 };

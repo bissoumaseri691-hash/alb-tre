@@ -23,7 +23,8 @@
     "eval:pub": "tsx --conditions=react-server scripts/eval-pub.ts",
     "demo": "tsx --conditions=react-server scripts/demo.ts",
     "smoke": "tsx --conditions=react-server scripts/smoke.ts",
-    "smtp:essai": "tsx --conditions=react-server scripts/smtp-essai.ts"
+    "smtp:essai": "tsx --conditions=react-server scripts/smtp-essai.ts",
+    "prospection:essai": "tsx --conditions=react-server scripts/prospection-essai.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.6.0",

@@ -37,6 +37,7 @@ export type SmtpMail = {
   text: string;
   html?: string;
   replyTo?: string;
+  bcc?: string;
   headers?: Record<string, string>;
   messageId: string;
   inReplyTo?: string;
@@ -166,6 +167,8 @@ export function createSmtpEmailProvider(opts: SmtpProviderOptions = {}): EmailPr
           text: m.text,
           ...(m.html ? { html: m.html } : {}),
           ...(m.replyTo ? { replyTo: m.replyTo } : {}),
+          // Copie cachée : en production seulement (ailleurs, tout part vers EMAIL_REDIRECT_TO).
+          ...(m.bcc && appEnv === "production" ? { bcc: m.bcc } : {}),
           ...(m.headers ? { headers: m.headers } : {}),
           messageId,
           // Relance : même conversation que les emails précédents chez le destinataire.

@@ -262,6 +262,13 @@ describe("après la décision dans « À valider »", () => {
     expect(smtp.sent).toHaveLength(1);
   });
 
+  it("copie cachée au dirigeant (Réglages > Veille B2B)", async () => {
+    await setSetting(t.db, "veille", { ...SETTINGS_DEFAULTS.veille, copieProspection: "dirigeant@exemple.fr" }, null);
+    const out = await prepare(await prospect());
+    expect((await decideAndProcess(out.approvalId, "valide")).outcome).toBe("envoye");
+    expect(smtp.sent[0]).toMatchObject({ to: "contact@cabinet-exemple.fr", bcc: "dirigeant@exemple.fr" });
+  });
+
   it("modifié : le texte corrigé part tel quel, information RGPD et désinscription réimposées", async () => {
     const out = await prepare(await prospect());
     await decideAndProcess(out.approvalId, "modifie", { editedContent: "Bonjour, je passe à Melun la semaine prochaine." });

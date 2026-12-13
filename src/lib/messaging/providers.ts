@@ -33,6 +33,8 @@ export type EmailMessage = {
    * plus récent. La boîte SMTP les pose en In-Reply-To et References.
    */
   thread?: { inReplyTo: string; references: string[] };
+  /** Copie cachée (prospection) : le dirigeant reçoit chaque email tel qu'il est parti. */
+  bcc?: string;
 };
 export type SmsMessage = { to: string; text: string; idempotencyKey: string };
 
@@ -256,7 +258,7 @@ export function createBrevoSmsProvider(opts: BrevoProviderOptions = {}): SmsProv
 // ---------------------------------------------------------------------------
 
 export type FakeEmailProvider = EmailProvider & {
-  sent: Array<{ to: string; subject: string; text: string; html?: string; idempotencyKey: string; replyTo?: string; headers?: Record<string, string>; attachments?: EmailAttachment[]; thread?: EmailMessage["thread"] }>;
+  sent: Array<{ to: string; subject: string; text: string; html?: string; idempotencyKey: string; replyTo?: string; headers?: Record<string, string>; attachments?: EmailAttachment[]; thread?: EmailMessage["thread"]; bcc?: string }>;
   /** Nombre d'appels à send(), réussis ou non. */
   calls: number;
   /** Fait échouer les `count` prochains appels. */
@@ -305,6 +307,7 @@ export function createFakeEmailProvider(): FakeEmailProvider {
         ...(m.replyTo ? { replyTo: m.replyTo } : {}),
         ...(m.attachments ? { attachments: m.attachments } : {}),
         ...(m.thread ? { thread: m.thread } : {}),
+        ...(m.bcc ? { bcc: m.bcc } : {}),
       });
       return { providerId: `fake-email-${provider.sent.length}` };
     },

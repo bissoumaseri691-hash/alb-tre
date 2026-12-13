@@ -518,6 +518,8 @@ async function callProvider(deps: MessagingDeps, row: Message, company: Company)
       }
       const attachments = deps.attachmentsFor ? await deps.attachmentsFor(row) : [];
       const thread = prospection ? await prospectionThread(db, row) : undefined;
+      // Copie au dirigeant de chaque email de prospection (Réglages > Veille B2B).
+      const copy = prospection ? normalizeEmail((await getSetting(db, "veille")).copieProspection) : null;
       const subject = row.subject ?? `Message de ${company.nom}`;
       const res = await provider.send({
         to: recipient,
@@ -530,6 +532,7 @@ async function callProvider(deps: MessagingDeps, row: Message, company: Company)
         headers: emailHeaders(row, env().APP_URL),
         ...(attachments.length > 0 ? { attachments } : {}),
         ...(thread ? { thread } : {}),
+        ...(copy && copy !== normalizeEmail(recipient) ? { bcc: copy } : {}),
       });
       providerId = res.providerId;
     } else if (row.channel === "sms") {

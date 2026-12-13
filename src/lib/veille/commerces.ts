@@ -275,7 +275,10 @@ async function storeLocalBusiness(db: Db, p: LocalBusinessProspect, enrichment: 
  * dans la zone (ou la limite de pages du jour). Une panne de l'annuaire arrête la lecture : les
  * commerces déjà enregistrés sont gardés.
  */
-export async function collectLocalBusinesses(deps: LocalBusinessDeps, wanted: number): Promise<LocalBusinessCollect> {
+/**
+ * `only` (essai) : limite la lecture à ces codes NAF de la liste du réglage.
+ */
+export async function collectLocalBusinesses(deps: LocalBusinessDeps, wanted: number, only?: readonly string[]): Promise<LocalBusinessCollect> {
   const result: LocalBusinessCollect = {
     status: "ok",
     newLeadIds: [],
@@ -285,7 +288,8 @@ export async function collectLocalBusinesses(deps: LocalBusinessDeps, wanted: nu
   };
   const veille = await getSetting(deps.db, "veille");
   const want = Math.min(wanted, veille.commercesParJour);
-  if (want <= 0 || veille.commercesNaf.length === 0) return { ...result, status: "coupe" };
+  const list = only ? veille.commercesNaf.filter((e) => only.includes(e.code)) : veille.commercesNaf;
+  if (want <= 0 || list.length === 0) return { ...result, status: "coupe" };
   let area;
   try {
     area = await getActiveServiceArea(deps.db);
@@ -295,11 +299,11 @@ export async function collectLocalBusinesses(deps: LocalBusinessDeps, wanted: nu
   }
   const now = deps.now();
   const sleep = deps.sleep ?? realSleep;
-  const activities = new Map(veille.commercesNaf.map((e) => [e.code, e.libelle]));
+  const activities = new Map(list.map((e) => [e.code, e.libelle]));
   const radius = Math.max(1, Math.min(Math.round(area.radiusKm), MAX_NEAR_POINT_RADIUS_KM));
   const seen = new Set<string>();
 
-  outer: for (const entry of rotateActivities(veille.commercesNaf, now)) {
+  outer: for (const entry of rotateActivities(list, now)) {
     for (let page = 1; ; page += 1) {
       if (result.pages >= MAX_DIRECTORY_PAGES_PER_RUN) break outer;
       const params = new URLSearchParams({

@@ -120,6 +120,15 @@ describe("envoi", () => {
     expect(transport.sent[1]).not.toHaveProperty("references");
   });
 
+  it("copie cachée au dirigeant : en production seulement", async () => {
+    const transport = fakeTransport();
+    await createSmtpEmailProvider({ transport, appEnv: "production" }).send({ ...MESSAGE, bcc: "dirigeant@exemple.fr" });
+    expect(transport.sent[0]).toMatchObject({ to: MESSAGE.to, bcc: "dirigeant@exemple.fr" });
+    stubSmtpEnv({ EMAIL_REDIRECT_TO: "essais@albatre-exemple.fr" });
+    await createSmtpEmailProvider({ transport, appEnv: "staging" }).send({ ...MESSAGE, bcc: "dirigeant@exemple.fr" });
+    expect(transport.sent[1]).not.toHaveProperty("bcc");
+  });
+
   it("hors production : tout part vers EMAIL_REDIRECT_TO, objet marqué", async () => {
     stubSmtpEnv({ EMAIL_REDIRECT_TO: "essais@albatre-exemple.fr" });
     const transport = fakeTransport();

@@ -3,6 +3,7 @@ import "server-only";
  * Réglages > « Veille B2B » (agent 5) : activités recherchées et exclues (codes NAF), sociétés
  * sans salarié écartées ou non. Propriétaire uniquement (`settings:edit`), revérifié ici.
  */
+import { z } from "zod";
 import type { Db } from "@/db/types";
 import { can } from "@/lib/auth/roles";
 import { updateSetting, type SettingValue } from "@/lib/settings";
@@ -98,6 +99,10 @@ export async function saveVeilleSettings(db: Db, actor: Actor, form: FormData): 
   if (local !== null && (!Number.isInteger(local) || local < 0 || local > MAX_LOCAL_BUSINESSES_PER_DAY)) {
     return actionError(`Commerces du secteur par jour : un nombre entier de 0 à ${MAX_LOCAL_BUSINESSES_PER_DAY}.`, { commercesParJour: `De 0 à ${MAX_LOCAL_BUSINESSES_PER_DAY}.` });
   }
+  const copyRaw = String(values.copieProspection ?? "").trim().toLowerCase();
+  if (copyRaw !== "" && !z.email().max(254).safeParse(copyRaw).success) {
+    return actionError("Copie des emails de prospection : adresse email invalide (laissez vide pour ne pas recevoir de copie).", { copieProspection: "Adresse email invalide." });
+  }
   await updateSetting(db, "veille", actor.id, (current) => ({
     nafCibles: cibles.entries,
     nafExclus: exclus.entries,
@@ -107,6 +112,7 @@ export async function saveVeilleSettings(db: Db, actor: Actor, form: FormData): 
     derniereProspectionJours: derniere ?? current.derniereProspectionJours,
     rechercheEmailAuto: values.rechercheEmailAuto === "on",
     commercesParJour: local ?? current.commercesParJour,
+    copieProspection: copyRaw,
     commercesNaf: commerces.entries,
   }));
   return actionOk("Réglages de la veille enregistrés : ils s'appliquent dès la prochaine collecte.");
