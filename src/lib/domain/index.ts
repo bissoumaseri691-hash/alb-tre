@@ -21,6 +21,8 @@ export const LEAD_SOURCES = [
   "direct",
   /** Veille B2B : syndics professionnels du registre national des copropriétés (Anah). */
   "veille_rnic",
+  /** Veille B2B : commerces et cabinets déjà installés dans la zone (répertoire Sirene, annuaire des entreprises). */
+  "veille_sirene",
 ] as const;
 export type LeadSource = (typeof LEAD_SOURCES)[number];
 
@@ -42,7 +44,7 @@ export const COLLECTE_SOURCES: readonly LeadSource[] = ["meta_lead_ads", "site"]
  * Prospects de la veille B2B (agent 5) : tant qu'ils sont « nouveaux », ils vivent dans l'écran
  * Veille, pas dans le pipeline ni dans le récapitulatif des demandes de clients.
  */
-export const VEILLE_SOURCES: readonly LeadSource[] = ["veille_bodacc", "veille_boamp", "veille_rnic"];
+export const VEILLE_SOURCES: readonly LeadSource[] = ["veille_bodacc", "veille_boamp", "veille_rnic", "veille_sirene"];
 
 /** Sources proposées pour une demande saisie à la main dans le tableau de bord. */
 export const MANUAL_LEAD_SOURCES = ["direct", "partenaire", "copro", "autre"] as const satisfies readonly LeadSource[];

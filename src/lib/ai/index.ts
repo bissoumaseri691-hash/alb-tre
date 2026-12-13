@@ -10,15 +10,21 @@ export type {
   StructuredCallParams,
   StructuredCallResult,
   StructuredFailureReason,
+  WebSearchRequest,
+  WebSearchResponse,
 } from "./types";
 export {
   type AnthropicLlmClientOptions,
   buildAnthropicParams,
+  buildWebSearchParams,
   createAnthropicLlmClient,
   isRetryableLlmError,
   mapAnthropicMessage,
+  mapWebSearchMessage,
+  WEB_SEARCH_TOOL_TYPE,
 } from "./anthropic";
-export { createFakeLlmClient, estimateFakeTokens, type FakeLlmClient } from "./fake";
+export { callWebSearch, DEFAULT_WEB_SEARCH_MAX_TOKENS, type WebSearchCallParams, type WebSearchCallResult } from "./web-search";
+export { createFakeLlmClient, estimateFakeTokens, type FakeLlmClient, type FakeSearchAnswer } from "./fake";
 export {
   buildCorrectionNote,
   callStructured,
@@ -30,6 +36,8 @@ export {
 } from "./structured";
 export {
   computeCostMicroEur,
+  computeWebSearchCostMicroEur,
+  WEB_SEARCH_USD_PER_1000,
   type ModelPrice,
   resolveModelPrice,
   type ResolvedModelPrice,

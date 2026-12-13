@@ -461,6 +461,7 @@ export const LEAD_SOURCE_LABELS: Record<LeadSource, string> = {
   veille_bodacc: "Veille BODACC",
   veille_boamp: "Veille BOAMP",
   veille_rnic: "Veille copropriétés",
+  veille_sirene: "Veille commerces du secteur",
   copro: "Copropriétés",
   partenaire: "Partenaire",
   autre: "Autre",

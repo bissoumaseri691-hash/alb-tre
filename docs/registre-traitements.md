@@ -80,11 +80,11 @@ Les sous-traitants cités sont détaillés dans [sous-traitants.md](sous-traitan
 | Finalités | Identifier des prospects professionnels dans la zone à partir de sources publiques officielles ; proposer un email validé par un humain |
 | Base légale | Intérêt légitime (art. 6.1.f) ; message en rapport avec la profession du destinataire |
 | Personnes concernées | Entreprises et leurs représentants (données professionnelles) ; aucune source de particuliers |
-| Sources | BODACC, BOAMP, registre national des copropriétés, permis de construire (Sitadel), API Recherche d'entreprises ; adresse email publiée par l'entreprise (son site de préférence), saisie par une personne de l'équipe |
-| Garde-fous | Aucun envoi sans validation humaine (même modèle approuvé) ; jamais un marché public ni une entreprise opposée à la prospection commerciale ; désinscription en un clic et information RGPD art. 14 (source, finalité, durée, droits) dans chaque email ; contrôle de la liste d'opposition à la préparation et à l'envoi ; un seul email par prospect ; plafond quotidien (Réglages > Veille B2B) |
-| Destinataire | IONOS (boîte email de la société : envoi SMTP et réponses) ; jamais Resend, dont la politique interdit la prospection |
+| Sources | BODACC, BOAMP, registre national des copropriétés, permis de construire (Sitadel), API Recherche d'entreprises (dont les commerces et cabinets déjà installés autour du dépôt, répertoire Sirene) ; adresse email publiée par l'entreprise sur son propre site : trouvée par l'agent 5 (recherche web, puis lecture des pages contact et mentions légales, après vérification du SIREN ou du nom et du code postal) ou saisie par une personne de l'équipe |
+| Garde-fous | Aucun envoi sans validation humaine (même modèle approuvé) ; jamais un marché public, une entreprise opposée à la prospection commerciale ou non diffusible, ni un entrepreneur individuel (personne physique) ; désinscription en un clic et information RGPD art. 14 (source, finalité, durée, droits) dans chaque email ; contrôle de la liste d'opposition à la préparation et à l'envoi ; un premier email et deux relances au plus par prospect, chacun validé ; plafond quotidien (Réglages > Veille B2B) |
+| Destinataire | IONOS (boîte email de la société : envoi SMTP et réponses) ; jamais Resend, dont la politique interdit la prospection. Anthropic (recherche web du site officiel : nom, commune, code postal, activité et SIREN de l'entreprise ; jamais d'email ni de personne) |
 | Durée | 3 ans après le dernier contact |
-| État | Phase 5 : emails en place depuis le 13 décembre 2026 (5b-2) |
+| État | Phase 5 : emails en place depuis le 13 décembre 2026 (5b-2) ; relances, recherche automatique des emails et commerces du secteur codés le 13 décembre 2026 |
 
 ## 6. Mesure de l'efficacité publicitaire
 

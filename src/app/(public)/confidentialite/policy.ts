@@ -83,7 +83,7 @@ export const PURPOSES: readonly Purpose[] = [
   },
   {
     purpose:
-      "Prospection des professionnels par email (entreprises, syndics), repérés dans des sources publiques officielles (registre national des copropriétés, BODACC, annuaire des entreprises). L'adresse est celle que l'entreprise publie elle-même, sur son site de préférence ; chaque email est relu et envoyé par une personne de l'équipe.",
+      "Prospection des professionnels par email (entreprises, commerces, syndics), repérés dans des sources publiques officielles (registre national des copropriétés, BODACC, annuaire des entreprises). L'adresse est celle que l'entreprise publie elle-même sur son site, relevée par notre outil ou par une personne de l'équipe ; chaque email est relu et validé par une personne de l'équipe avant de partir.",
     legalBasis:
       "Intérêt légitime (art. 6.1.f) : message en rapport avec la profession du destinataire, désinscription en un clic, jamais d'envoi aux entreprises opposées à la prospection commerciale."
   },

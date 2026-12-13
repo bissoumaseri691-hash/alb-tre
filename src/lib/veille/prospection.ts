@@ -46,7 +46,10 @@ export type ProspectionDeps = {
 export type PrepareProspectEmailInput = {
   leadId: string;
   email: string;
+  /** Personne qui signe l'email (et le valide). */
   user: { id: string; fullName: string | null };
+  /** Préparé par l'agent 5 (adresse trouvée sur le site de l'entreprise) plutôt que d'un clic. */
+  auto?: boolean;
 };
 
 export type PrepareProspectEmailResult = { messageId: string; approvalId: string; simulation: boolean };
@@ -93,6 +96,7 @@ function softCase(text: string): string {
  * Modèle et phrase d'accroche, tirés de la source publique du prospect (jamais d'une personne).
  * Syndic : copropriétés gérées dans la zone (registre national) et un immeuble, sans chiffre.
  * Société : nom et commune de l'installation (BODACC).
+ * Commerce déjà installé (Sirene) : il est près de chez nous, rien de plus.
  */
 export function prospectionDraftFor(lead: Pick<Lead, "source" | "city" | "rawPayload">, companyName: string | null): {
   templateKey: ProspectionTemplateKey;
@@ -114,6 +118,11 @@ export function prospectionDraftFor(lead: Pick<Lead, "source" | "city" | "rawPay
   }
   const name = oneLine(companyName) ?? oneLine(p.name);
   const city = oneLine(lead.city, 60) ?? oneLine(p.city, 60);
+  if (lead.source === "veille_sirene") {
+    // Commerce déjà installé : seulement ce qui est vrai (il est dans la zone). Pas de commune :
+    // le répertoire l'écrit en capitales sans accents (« LE MEE-SUR-SEINE »).
+    return { templateKey: "prospection_entreprise", accroche: "Votre établissement est près de chez nous, alors je me permets de vous écrire." };
+  }
   return {
     templateKey: "prospection_entreprise",
     accroche: name
@@ -218,16 +227,16 @@ export async function prepareProspectEmail(deps: ProspectionDeps, input: Prepare
     );
   }
 
+  const actor = input.auto ? { actorType: "agent" as const, actorId: "veille" } : { actorType: "humain" as const, actorId: input.user.id };
   await db.transaction(async (tx) => {
-    await changeLeadStatus(tx, { leadId: lead.id, to: "qualifie", actorType: "humain", actorId: input.user.id });
+    await changeLeadStatus(tx, { leadId: lead.id, to: "qualifie", ...actor });
     await tx.update(leads).set({ assignedTo: input.user.id }).where(eq(leads.id, lead.id));
     await recordLeadEvent(tx, {
       leadId: lead.id,
       type: PROSPECTION_EVENT_TYPE,
       // Identifiants seulement : ni l'adresse ni le texte de l'email.
-      data: { messageId: outcome.messageId, approvalId: outcome.approvalId, templateKey: draft.templateKey },
-      actorType: "humain",
-      actorId: input.user.id,
+      data: { messageId: outcome.messageId, approvalId: outcome.approvalId, templateKey: draft.templateKey, ...(input.auto ? { auto: true } : {}) },
+      ...actor,
     });
   });
   return { messageId: outcome.messageId, approvalId: outcome.approvalId, simulation: agents.simulationGlobale };

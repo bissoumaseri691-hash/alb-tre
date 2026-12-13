@@ -4,9 +4,11 @@ import { z } from "zod";
 import { __resetEnvForTests } from "@/lib/env";
 import {
   buildAnthropicParams,
+  buildWebSearchParams,
   createAnthropicLlmClient,
   isRetryableLlmError,
   mapAnthropicMessage,
+  mapWebSearchMessage,
 } from "./anthropic";
 import { zodToJsonSchema } from "./json-schema";
 import type { LlmRequest } from "./types";
@@ -204,5 +206,70 @@ describe("createAnthropicLlmClient — requête Messages avec sortie structurée
     vi.stubEnv("ANTHROPIC_API_KEY", "");
     __resetEnvForTests();
     expect(() => createAnthropicLlmClient()).toThrow(/ANTHROPIC_API_KEY/);
+  });
+});
+
+describe("recherche sur internet (outil web_search)", () => {
+  const searchRequest = {
+    model: "claude-haiku-5-5",
+    system: "Trouve le site officiel.",
+    userContent: "Boulangerie Exemple, Melun",
+    maxTokens: 2048,
+    maxSearches: 2,
+    country: "FR",
+  };
+  const searchResult = (url: string) => ({ type: "web_search_result", url, title: "Titre", encrypted_content: "x", page_age: null });
+  const message = (stop: string, content: unknown[], searches: number) => ({
+    id: "msg_s",
+    type: "message",
+    role: "assistant",
+    model: "claude-haiku-5-5",
+    content,
+    stop_reason: stop,
+    stop_sequence: null,
+    usage: { input_tokens: 1000, output_tokens: 20, server_tool_use: { web_search_requests: searches } },
+  });
+
+  it("outil de base, nombre de recherches borné, pays ; aucune sortie JSON imposée", () => {
+    const params = buildWebSearchParams(searchRequest);
+    expect(params.tools).toEqual([{ type: "web_search_20250305", name: "web_search", max_uses: 2, user_location: { type: "approximate", country: "FR" } }]);
+    expect(params).not.toHaveProperty("output_config");
+    expect(params.messages).toEqual([{ role: "user", content: "Boulangerie Exemple, Melun" }]);
+  });
+
+  it("texte final, adresses des résultats et recherches comptées", () => {
+    const mapped = mapWebSearchMessage(
+      message(
+        "end_turn",
+        [
+          { type: "server_tool_use", id: "srvtoolu_1", name: "web_search", input: { query: "boulangerie exemple melun" } },
+          { type: "web_search_tool_result", tool_use_id: "srvtoolu_1", content: [searchResult("https://www.boulangerie-exemple.fr/"), searchResult("https://www.pagesjaunes.fr/x")] },
+          { type: "text", text: "https://www.boulangerie-exemple.fr", citations: [] },
+        ],
+        1,
+      ),
+    );
+    expect(mapped).toMatchObject({ text: "https://www.boulangerie-exemple.fr", webSearchRequests: 1, inputTokens: 1000, outputTokens: 20 });
+    expect(mapped.resultUrls).toEqual(["https://www.boulangerie-exemple.fr/", "https://www.pagesjaunes.fr/x"]);
+  });
+
+  it("pause de l'API : le message de l'assistant est renvoyé et la recherche reprend ; jetons et recherches additionnés", async () => {
+    const paused = [
+      { type: "server_tool_use", id: "srvtoolu_1", name: "web_search", input: { query: "a" } },
+      { type: "web_search_tool_result", tool_use_id: "srvtoolu_1", content: [searchResult("https://a.fr/")] },
+    ];
+    const { fn, calls } = stubFetch(() =>
+      calls.length === 1
+        ? jsonResponse(200, message("pause_turn", paused, 1))
+        : jsonResponse(200, message("end_turn", [{ type: "text", text: "https://a.fr" }], 1)),
+    );
+    const client = createAnthropicLlmClient({ apiKey: "sk-test", fetch: fn });
+    const res = await client.searchWeb!(searchRequest);
+    expect(calls).toHaveLength(2);
+    expect(calls[1].body.messages).toEqual([
+      { role: "user", content: "Boulangerie Exemple, Melun" },
+      { role: "assistant", content: paused },
+    ]);
+    expect(res).toMatchObject({ text: "https://a.fr", webSearchRequests: 2, inputTokens: 2000, outputTokens: 40, stopReason: "end_turn" });
   });
 });

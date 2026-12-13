@@ -6,7 +6,7 @@ import "server-only";
  * « Vérifier dans l'annuaire » lit la fiche de l'entreprise (activité, effectif) ; une entreprise
  * opposée à la prospection, cessée ou exclue par les réglages est écartée d'office.
  */
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray, ne } from "drizzle-orm";
 import { contacts, leads } from "@/db/schema";
 import type { Db, DbOrTx } from "@/db/types";
 import { changeLeadStatus } from "@/lib/crm";
@@ -46,7 +46,8 @@ export async function listProspects(db: DbOrTx, limit = 50): Promise<ProspectVie
     .select({ lead: leads, company: contacts.companyName, siret: contacts.siret })
     .from(leads)
     .innerJoin(contacts, eq(contacts.id, leads.contactId))
-    .where(and(inArray(leads.source, [...VEILLE_SOURCES]), eq(leads.status, "nouveau")))
+    // Commerces du secteur : réserve de l'agent (recherche d'email du matin), pas affichée ici.
+    .where(and(inArray(leads.source, [...VEILLE_SOURCES]), ne(leads.source, "veille_sirene"), eq(leads.status, "nouveau")))
     .orderBy(desc(leads.score), desc(leads.receivedAt))
     .limit(limit);
   return rows.map(({ lead, company, siret }) => {

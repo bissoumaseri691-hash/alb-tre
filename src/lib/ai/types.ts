@@ -30,11 +30,37 @@ export type LlmResponse = {
 };
 
 /**
+ * Recherche sur internet par le modèle (outil serveur « web_search » de l'API Claude). La
+ * réponse est un texte libre (pas de sortie JSON imposée : la documentation ne garantit pas
+ * leur compatibilité, les citations de la recherche étant toujours actives) ; l'appelant le
+ * valide par Zod.
+ */
+export type WebSearchRequest = {
+  model: string;
+  system: string;
+  userContent: string;
+  maxTokens: number;
+  /** Nombre maximal de recherches dans la requête (coût : voir `WEB_SEARCH_USD_PER_1000`). */
+  maxSearches: number;
+  /** Pays des résultats (code ISO à deux lettres), ex. « FR ». */
+  country?: string;
+};
+
+export type WebSearchResponse = LlmResponse & {
+  /** Recherches effectivement faites (facturées). */
+  webSearchRequests: number;
+  /** Adresses des résultats de recherche renvoyés au modèle, dans l'ordre. */
+  resultUrls: string[];
+};
+
+/**
  * Client de modèle de langage. Les erreurs transitoires (429, 5xx, réseau) sont LEVÉES,
  * jamais avalées : Inngest rejoue l'étape avec un délai croissant.
  */
 export interface LlmClient {
   complete(req: LlmRequest): Promise<LlmResponse>;
+  /** Recherche sur internet ; absente d'un client qui ne la propose pas. */
+  searchWeb?(req: WebSearchRequest): Promise<WebSearchResponse>;
 }
 
 export type StructuredCallParams<T> = {

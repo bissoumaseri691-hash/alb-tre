@@ -4,7 +4,7 @@ import type { MessageCreateParamsNonStreaming } from "@anthropic-ai/sdk/resource
 import { z } from "zod";
 import { requireEnv } from "@/lib/env";
 import { checkStructuredOutputSchema, toStrictOutputSchema } from "./json-schema";
-import type { LlmClient, LlmRequest, LlmResponse } from "./types";
+import type { LlmClient, LlmRequest, LlmResponse, WebSearchRequest, WebSearchResponse } from "./types";
 
 /**
  * Client Claude (SDK officiel @anthropic-ai/sdk).
@@ -96,6 +96,83 @@ export function mapAnthropicMessage(raw: unknown): LlmResponse {
 }
 
 /**
+ * Recherche sur internet (outil serveur `web_search_20250305`, version de base : sans filtrage
+ * dynamique ni exécution de code). Pas de `output_config.format` : réponse en texte libre.
+ */
+export const WEB_SEARCH_TOOL_TYPE = "web_search_20250305";
+/** Reprises au plus après une pause de l'API (`stop_reason: "pause_turn"`). */
+export const MAX_PAUSE_CONTINUATIONS = 3;
+
+export function buildWebSearchParams(req: WebSearchRequest, previous: unknown[] = []): MessageCreateParamsNonStreaming {
+  return {
+    model: req.model,
+    max_tokens: req.maxTokens,
+    system: req.system,
+    messages: [
+      { role: "user", content: req.userContent },
+      // Pause : le message de l'assistant est renvoyé tel quel pour que la recherche continue.
+      ...(previous.length > 0 ? [{ role: "assistant" as const, content: previous as never }] : []),
+    ],
+    tools: [
+      {
+        type: WEB_SEARCH_TOOL_TYPE,
+        name: "web_search",
+        max_uses: req.maxSearches,
+        ...(req.country ? { user_location: { type: "approximate" as const, country: req.country } } : {}),
+      },
+    ],
+  };
+}
+
+const WebSearchMessageSchema = MessageResponseSchema.extend({
+  content: z.array(z.looseObject({ type: z.string(), text: z.string().optional(), content: z.unknown().optional() })),
+  usage: MessageResponseSchema.shape.usage.extend({
+    server_tool_use: z.looseObject({ web_search_requests: z.number().int().nonnegative().optional() }).nullable().optional(),
+  }),
+});
+
+/** Réponse d'une recherche : texte final, adresses des résultats, recherches et jetons (exporté pour les tests). */
+export function mapWebSearchMessage(raw: unknown): WebSearchResponse & { content: unknown[] } {
+  const parsed = WebSearchMessageSchema.safeParse(raw);
+  if (!parsed.success) {
+    throw new Error(`Réponse de l'API Claude inattendue (recherche) : ${parsed.error.issues.slice(0, 5).map((i) => `${i.path.join(".")} ${i.message}`).join("; ")}`);
+  }
+  const message = parsed.data;
+  const urls: string[] = [];
+  for (const block of message.content) {
+    if (block.type !== "web_search_tool_result" || !Array.isArray(block.content)) continue;
+    for (const result of block.content as unknown[]) {
+      const url = (result as { type?: unknown; url?: unknown } | null)?.url;
+      if ((result as { type?: unknown }).type === "web_search_result" && typeof url === "string") urls.push(url);
+    }
+  }
+  const usage = message.usage;
+  return {
+    text: message.content.filter((b) => b.type === "text" && typeof b.text === "string").map((b) => b.text as string).join(""),
+    model: message.model,
+    inputTokens: usage.input_tokens + (usage.cache_creation_input_tokens ?? 0) + (usage.cache_read_input_tokens ?? 0),
+    outputTokens: usage.output_tokens,
+    stopReason: message.stop_reason ?? null,
+    webSearchRequests: usage.server_tool_use?.web_search_requests ?? 0,
+    resultUrls: urls,
+    content: message.content,
+  };
+}
+
+/** Additionne une réponse à une pause précédente (jetons, recherches, adresses). */
+function mergeSearch(a: WebSearchResponse, b: WebSearchResponse): WebSearchResponse {
+  return {
+    text: b.text,
+    model: b.model,
+    inputTokens: a.inputTokens + b.inputTokens,
+    outputTokens: a.outputTokens + b.outputTokens,
+    stopReason: b.stopReason,
+    webSearchRequests: a.webSearchRequests + b.webSearchRequests,
+    resultUrls: [...a.resultUrls, ...b.resultUrls],
+  };
+}
+
+/**
  * Indique si une erreur du client IA est transitoire (à rejouer) : réseau, délai dépassé,
  * 408, 409, 429, 5xx (dont 529 « surchargé »). Les fonctions Inngest peuvent convertir les
  * autres erreurs (400 schéma invalide, 401 clé révoquée…) en `NonRetriableError`.
@@ -123,6 +200,16 @@ export function createAnthropicLlmClient(opts: AnthropicLlmClientOptions = {}): 
     async complete(req: LlmRequest): Promise<LlmResponse> {
       const message = await client.messages.create(buildAnthropicParams(req));
       return mapAnthropicMessage(message);
+    },
+    async searchWeb(req: WebSearchRequest): Promise<WebSearchResponse> {
+      let { content, ...total } = mapWebSearchMessage(await client.messages.create(buildWebSearchParams(req)));
+      for (let i = 0; i < MAX_PAUSE_CONTINUATIONS && total.stopReason === "pause_turn"; i += 1) {
+        const next = mapWebSearchMessage(await client.messages.create(buildWebSearchParams(req, content)));
+        // La reprise prolonge le message de l'assistant : on renvoie tous ses blocs à la suite.
+        content = [...content, ...next.content];
+        total = mergeSearch(total, next);
+      }
+      return total;
     },
   };
 }

@@ -48,18 +48,26 @@ export async function emitCollecteEvent(event: CollecteEmittedEvent): Promise<vo
 /** Client Claude créé au premier appel : la clé n'est exigée que par l'étape d'extraction. */
 export function createLazyLlmClient(create: () => LlmClient = createAnthropicLlmClient): LlmClient {
   let client: LlmClient | undefined;
+  const get = (): LlmClient => {
+    if (!client) {
+      if (!env().ANTHROPIC_API_KEY) {
+        // Rejouer n'y changerait rien : la demande passe à un humain (onFailure).
+        throw new NonRetriableError(
+          "Clé ANTHROPIC_API_KEY absente : extraction IA impossible. Ajoutez-la puis relancez la demande depuis sa fiche.",
+        );
+      }
+      client = create();
+    }
+    return client;
+  };
   return {
     async complete(request) {
-      if (!client) {
-        if (!env().ANTHROPIC_API_KEY) {
-          // Rejouer n'y changerait rien : la demande passe à un humain (onFailure).
-          throw new NonRetriableError(
-            "Clé ANTHROPIC_API_KEY absente : extraction IA impossible. Ajoutez-la puis relancez la demande depuis sa fiche.",
-          );
-        }
-        client = create();
-      }
-      return client.complete(request);
+      return get().complete(request);
+    },
+    async searchWeb(request) {
+      const c = get();
+      if (!c.searchWeb) throw new NonRetriableError("Ce client IA ne fait pas de recherche sur internet.");
+      return c.searchWeb(request);
     },
   };
 }

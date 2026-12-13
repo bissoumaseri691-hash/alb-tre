@@ -52,27 +52,27 @@ export const EFFECTIF_LABELS: Record<string, string> = {
   "53": "10 000 salariés et plus",
 };
 
-const text = z.string().nullish().transform((v) => (v && v.trim() ? v.trim() : null));
+export const trimmedText = z.string().nullish().transform((v) => (v && v.trim() ? v.trim() : null));
 
 const SiegeSchema = z.object({
-  siret: text,
-  adresse: text,
-  code_postal: text,
-  commune: text,
-  libelle_commune: text,
+  siret: trimmedText,
+  adresse: trimmedText,
+  code_postal: trimmedText,
+  commune: trimmedText,
+  libelle_commune: trimmedText,
   latitude: z.union([z.string(), z.number()]).nullish(),
   longitude: z.union([z.string(), z.number()]).nullish(),
 });
 
 const ResultSchema = z.object({
   siren: z.string(),
-  nom_complet: text,
-  nom_raison_sociale: text,
-  activite_principale: text,
-  tranche_effectif_salarie: text,
-  categorie_entreprise: text,
-  etat_administratif: text,
-  nature_juridique: text,
+  nom_complet: trimmedText,
+  nom_raison_sociale: trimmedText,
+  activite_principale: trimmedText,
+  tranche_effectif_salarie: trimmedText,
+  categorie_entreprise: trimmedText,
+  etat_administratif: trimmedText,
+  nature_juridique: trimmedText,
   nombre_etablissements_ouverts: z.number().int().nullish(),
   siege: SiegeSchema.nullish(),
   opposition_diffusion_commerciale: z.boolean().nullish(),
@@ -101,7 +101,7 @@ export type CompanyFacts = {
   luLe: string;
 };
 
-function coordinate(v: string | number | null | undefined, max: number): number | null {
+export function coordinate(v: string | number | null | undefined, max: number): number | null {
   if (v == null || v === "") return null;
   const n = typeof v === "number" ? v : Number(v);
   return Number.isFinite(n) && Math.abs(n) <= max ? n : null;
@@ -128,13 +128,10 @@ async function request(fetchImpl: FetchLike, url: string) {
 }
 
 /**
- * Fiche d'une entreprise par son SIREN, ou null (inconnue de l'annuaire, ou non diffusible).
- * Un refus pour excès de requêtes est rejoué une fois après le délai demandé (10 s au plus).
+ * Lecture d'une adresse de l'API (JSON). Un refus pour excès de requêtes est rejoué une fois
+ * après le délai demandé (10 s au plus) ; tout autre échec lève une `VeilleSourceError`.
  */
-export async function fetchCompanyBySiren(deps: CompanyLookupDeps, siren: string): Promise<CompanyFacts | null> {
-  if (!/^\d{9}$/.test(siren)) return null;
-  const params = new URLSearchParams({ q: siren, minimal: "true", include: "siege", per_page: "5" });
-  const url = `${RECHERCHE_ENTREPRISES_URL}?${params}`;
+export async function annuaireGet(deps: CompanyLookupDeps, url: string): Promise<unknown> {
   let res = await request(deps.fetch, url);
   if (res.status === 429) {
     const seconds = Number(res.retryAfter);
@@ -144,7 +141,15 @@ export async function fetchCompanyBySiren(deps: CompanyLookupDeps, siren: string
   }
   if (res.status === 429) throw new VeilleSourceError(ANNUAIRE_SOURCE, "trop de requêtes, réessayer plus tard");
   if (!res.ok) throw new VeilleSourceError(ANNUAIRE_SOURCE, `réponse HTTP ${res.status}`);
-  const parsed = PayloadSchema.safeParse(res.json);
+  return res.json;
+}
+
+/** Fiche d'une entreprise par son SIREN, ou null (inconnue de l'annuaire, ou non diffusible). */
+export async function fetchCompanyBySiren(deps: CompanyLookupDeps, siren: string): Promise<CompanyFacts | null> {
+  if (!/^\d{9}$/.test(siren)) return null;
+  const params = new URLSearchParams({ q: siren, minimal: "true", include: "siege", per_page: "5" });
+  const json = await annuaireGet(deps, `${RECHERCHE_ENTREPRISES_URL}?${params}`);
+  const parsed = PayloadSchema.safeParse(json);
   if (!parsed.success) throw new VeilleSourceError(ANNUAIRE_SOURCE, "réponse inattendue");
   // Recherche textuelle : on ne garde que la fiche dont le SIREN est exactement celui demandé.
   const r = parsed.data.results.find((x) => x.siren === siren);

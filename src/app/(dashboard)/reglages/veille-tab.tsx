@@ -28,6 +28,25 @@ export function VeilleTab({ veille }: { veille: SettingValue<"veille"> }) {
             <input type="checkbox" name="ecarterSansSalarie" defaultChecked={veille.ecarterSansSalarie} className="mt-1" />
             <span>Écarter les sociétés sans salarié (une boutique tenue seule a pourtant une vitrine : laissez décoché en cas de doute).</span>
           </label>
+          <label className="mt-4 flex items-start gap-2 text-sm">
+            <input type="checkbox" name="rechercheEmailAuto" defaultChecked={veille.rechercheEmailAuto} className="mt-1" />
+            <span>
+              Chercher chaque matin (du lundi au vendredi) l&apos;email des prospects les mieux notés sur le site de l&apos;entreprise, et préparer le brouillon à votre nom. Seule l&apos;adresse publiée par l&apos;entreprise elle-même est retenue, après vérification de son numéro SIREN ou de son nom et de son code postal. Chaque email attend votre accord dans « À valider ».
+            </span>
+          </label>
+          <div className="mt-4 grid gap-4 md:grid-cols-2">
+            <label className="flex flex-col gap-1 text-sm">
+              <span>Commerces du secteur cherchés par jour (au plus)</span>
+              <input type="number" name="commercesParJour" className="control" min={0} max={16} step={1} defaultValue={veille.commercesParJour} />
+              <span className="field-hint">
+                En plus des syndics et des sociétés nouvelles, l&apos;agent prend des commerces déjà installés autour du dépôt (annuaire officiel des entreprises) et cherche leur email. Chaque recherche coûte quelques centimes. 0 : pas de commerces.
+              </span>
+            </label>
+            <label className="flex flex-col gap-1 text-sm">
+              <span>Activités des commerces (code NAF complet puis libellé)</span>
+              <textarea name="commercesNaf" className="control font-mono" rows={8} defaultValue={lines(veille.commercesNaf)} placeholder="10.71C Boulangeries" />
+            </label>
+          </div>
           <label className="mt-4 flex flex-col gap-1 text-sm sm:max-w-xs">
             <span>Emails de prospection par jour (au plus)</span>
             <input type="number" name="emailsProspectionParJour" className="control" min={0} max={100} step={1} defaultValue={veille.emailsProspectionParJour} />

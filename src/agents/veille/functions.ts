@@ -2,12 +2,16 @@
  * Câblage Inngest de l'agent 5 : chaque matin (5 h 30 UTC), collecte, une étape de
  * notation par nouveau prospect, puis digest. Sorties d'étapes : identifiants et compteurs.
  */
+import { resolveMx } from "node:dns/promises";
 import { createRuntimeDeps, type RuntimeDeps } from "@/inngest/deps";
 import { inngest } from "@/inngest/client";
 import { toStepTools, type StepTools } from "@/inngest/steps";
 import { isSmtpConfigured } from "@/lib/messaging";
 import { notifyOwners, type NotifyDeps } from "@/lib/notify";
 import { captureError } from "@/lib/observability";
+import { collectLocalBusinesses } from "@/lib/veille/commerces";
+import { planAutoProspection, searchAndPrepareProspectEmail, type EmailFinderDeps } from "@/lib/veille/email-finder";
+import type { FetchLike } from "@/lib/veille/sources";
 import { prepareDueProspectFollowUps, type ProspectFollowUpDeps } from "@/lib/veille/prospection-followup";
 import { collectProspects, collectSyndics, scoreProspect, sendDigest, type CollectResult, type VeilleDeps } from "./run";
 
@@ -80,26 +84,62 @@ export function createVeilleFunction(getDeps: () => RuntimeDeps = createRuntimeD
 }
 
 /**
- * Relances de la prospection par email : du lundi au vendredi à 7 h UTC (8 h l'hiver, 9 h l'été
- * à Paris), brouillons dans « À valider », puis un message Telegram (nombre et lien seulement).
+ * Prospection par email, du lundi au vendredi à 7 h UTC (8 h l'hiver, 9 h l'été à Paris) :
+ * 1. relances dues (prioritaires dans le plafond du jour) ;
+ * 2. prospects à chercher (syndics, sociétés nouvelles), puis, s'il reste de la place, commerces
+ *    déjà installés autour du dépôt lus dans l'annuaire des entreprises ;
+ * 3. recherche de l'email sur le site de l'entreprise, une étape par entreprise (durée bornée),
+ *    brouillons dans « À valider » jusqu'au plafond du jour ;
+ * 4. un message Telegram (nombre et lien seulement).
  */
-export const PROSPECT_FOLLOW_UP_FUNCTION_ID = "prospection-relances";
+export const PROSPECT_FOLLOW_UP_FUNCTION_ID = "prospection-quotidienne";
 export const PROSPECT_FOLLOW_UP_CRON = "0 7 * * 1-5";
 
-export async function handleProspectFollowUps(p: { step: StepTools; deps: ProspectFollowUpDeps & { notify: NotifyDeps } }) {
+export type DailyProspectionDeps = EmailFinderDeps &
+  ProspectFollowUpDeps & {
+    notify: NotifyDeps;
+    /** Lecture de l'annuaire des entreprises (commerces du secteur). */
+    fetchDirectory: FetchLike;
+    /** Attente injectée (tests) ; par défaut un vrai délai. */
+    sleep?: (ms: number) => Promise<void>;
+  };
+
+export async function handleProspectFollowUps(p: { step: StepTools; deps: DailyProspectionDeps }) {
   const result = await p.step.run("relances", () => prepareDueProspectFollowUps(p.deps));
-  const prepared = result.relances + result.dernieres;
+  const plan = await p.step.run("candidats", () => planAutoProspection(p.deps));
+  let leadIds = plan.leadIds as string[];
+  let commerces = 0;
+  if (plan.status === "ok" && plan.commerces > 0) {
+    const local = await p.step.run("commerces", () =>
+      collectLocalBusinesses(
+        { db: p.deps.messaging.db, fetch: p.deps.fetchDirectory, now: p.deps.messaging.now, sleep: p.deps.sleep, reportError: p.deps.reportError },
+        plan.commerces,
+      ),
+    );
+    commerces = local.newLeadIds.length;
+    leadIds = [...leadIds, ...local.newLeadIds];
+  }
+  let nouveaux = 0;
+  let cherches = 0;
+  for (const leadId of leadIds) {
+    if (nouveaux >= plan.remaining) break;
+    const outcome = await p.step.run(`email-${leadId}`, () => searchAndPrepareProspectEmail(p.deps, leadId));
+    if (outcome.status === "agent_arrete" || outcome.status === "plafond_ia_atteint") break;
+    cherches += 1;
+    if (outcome.status === "prepare") nouveaux += 1;
+  }
+  const prepared = result.relances + result.dernieres + nouveaux;
   if (prepared > 0) {
     await p.step.run("notifier", () => notifyOwners(p.deps.notify, { kind: "validation_requise", count: prepared, path: "/a-valider" }));
   }
-  return result;
+  return { ...result, recherche: plan.status, commerces, cherches, nouveaux };
 }
 
 export function createProspectFollowUpFunction(getDeps: () => RuntimeDeps = createRuntimeDeps) {
   return inngest.createFunction(
     {
       id: PROSPECT_FOLLOW_UP_FUNCTION_ID,
-      name: "Agent 5 — relances de la prospection par email",
+      name: "Agent 5 — prospection par email (relances et nouveaux emails)",
       triggers: [{ cron: PROSPECT_FOLLOW_UP_CRON }],
       concurrency: { limit: 1 },
       retries: 2,
@@ -116,6 +156,10 @@ export function createProspectFollowUpFunction(getDeps: () => RuntimeDeps = crea
           appUrl: d.appUrl,
           mailboxReady: isSmtpConfigured(),
           reportError: d.reportError,
+          llm: d.llm,
+          fetchPage: (url, init) => fetch(url, init),
+          resolveMx: (domain) => resolveMx(domain),
+          fetchDirectory: (url, init) => fetch(url, init),
           notify: { db: d.db, telegram: d.telegram, appUrl: d.appUrl, reportError: d.reportError },
         },
       });

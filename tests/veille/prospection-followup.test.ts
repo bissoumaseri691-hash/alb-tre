@@ -10,6 +10,7 @@ import { createTestDb, type TestDb } from "@/db/testing";
 import type { StepTools } from "@/inngest/steps";
 import { decideApproval, processApprovalDecision } from "@/lib/approvals";
 import { insertUser } from "@/lib/crm/test-fixtures";
+import { createFakeLlmClient } from "@/lib/ai";
 import { createFakeEmailProvider, createFakeSmsProvider, type EmailMessage, type EmailProvider, type MessagingDeps } from "@/lib/messaging";
 import { resetEnvCache, testEnvValues } from "@/lib/messaging/test-fixtures";
 import { createFakeTelegramClient } from "@/lib/notify";
@@ -297,15 +298,25 @@ describe("relances préparées chaque jour ouvré", () => {
     const telegram = createFakeTelegramClient();
     const step: StepTools = { run: async (_id, fn) => fn(), sleepUntil: async () => {}, sendEvent: async () => {} };
     const notify = { db: t.db, telegram, appUrl: APP_URL };
+    // Aucun prospect « Nouveau » : la recherche d'emails n'appelle ni l'IA ni aucun site.
+    const finder = {
+      llm: createFakeLlmClient([]),
+      fetchPage: async () => {
+        throw new Error("aucune page ne doit être lue");
+      },
+      resolveMx: async () => [],
+      fetchDirectory: async () => ({ ok: true, status: 200, json: async () => ({ results: [], total_pages: 0 }) }),
+      sleep: async () => {},
+    };
     const lead = await prospect();
     await firstEmailSent(lead);
 
     clock = THURSDAY;
-    expect(await handleProspectFollowUps({ step, deps: { ...deps(), notify } })).toMatchObject({ relances: 0 });
+    expect(await handleProspectFollowUps({ step, deps: { ...deps(), ...finder, notify } })).toMatchObject({ relances: 0 });
     expect(telegram.sent).toHaveLength(0);
 
     clock = FRIDAY;
-    expect(await handleProspectFollowUps({ step, deps: { ...deps(), notify } })).toMatchObject({ relances: 1 });
+    expect(await handleProspectFollowUps({ step, deps: { ...deps(), ...finder, notify } })).toMatchObject({ relances: 1 });
     expect(telegram.sent).toHaveLength(1);
     expect(telegram.sent[0].text).toContain(`${APP_URL}/a-valider`);
     expect(telegram.sent[0].text).not.toContain("CABINET");

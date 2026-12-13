@@ -105,3 +105,17 @@ export function resolveModelPrice(
     matchedModel: null,
   };
 }
+
+/**
+ * Prix de la recherche sur internet de l'API Claude : 10 dollars pour 1 000 recherches, en plus
+ * des jetons (documentation officielle « Web search tool », lue le 13 décembre 2026). Une
+ * recherche en erreur n'est pas facturée.
+ */
+export const WEB_SEARCH_USD_PER_1000 = 10;
+
+/** Coût des recherches, en micro-euros (arrondi au supérieur). */
+export function computeWebSearchCostMicroEur(searches: number, usdEur: number): number {
+  if (!Number.isInteger(searches) || searches < 0) throw new Error(`Nombre de recherches invalide : ${searches}`);
+  // 1 recherche = 10 / 1 000 $ = 10 000 micro-dollars.
+  return Math.ceil(searches * ((WEB_SEARCH_USD_PER_1000 * 1_000_000) / 1000) * usdEur);
+}

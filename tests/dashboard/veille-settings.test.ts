@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { settings } from "@/db/schema";
 import { createTestDb, type TestDb } from "@/db/testing";
 import { insertUser } from "@/lib/crm/test-fixtures";
-import { parseNafLines, saveVeilleSettings } from "@/lib/dashboard/veille-settings";
+import { parseExactNafLines, parseNafLines, saveVeilleSettings } from "@/lib/dashboard/veille-settings";
 import { SETTINGS_DEFAULTS, getSetting, seedDefaultSettings } from "@/lib/settings";
 
 let t: TestDb;
@@ -61,6 +61,10 @@ describe("enregistrement", () => {
       emailsProspectionParJour: 20,
       relanceProspectionJours: 4,
       derniereProspectionJours: 7,
+      commercesParJour: 10,
+      // Case décochée ou absente : non. Liste des commerces vide : aucune activité lue.
+      rechercheEmailAuto: false,
+      commercesNaf: [],
     });
     const bad = await saveVeilleSettings(t.db, owner, form([["nafCibles", "Commerce"], ["nafExclus", ""]]));
     expect(bad).toMatchObject({ ok: false });
@@ -79,6 +83,24 @@ describe("enregistrement", () => {
     expect((await getSetting(t.db, "veille")).emailsProspectionParJour).toBe(5);
     await saveVeilleSettings(t.db, owner, form([["nafCibles", "47 Commerce"], ["emailsProspectionParJour", "0"]]));
     expect((await getSetting(t.db, "veille")).emailsProspectionParJour).toBe(0);
+  });
+
+  it("commerces du secteur : codes NAF complets (l'annuaire ne cherche que le code exact), de 0 à 16 par jour", async () => {
+    expect(parseExactNafLines("1071c Boulangeries\n47.73Z Pharmacies\n47 Commerce")).toEqual({
+      entries: [
+        { code: "10.71C", libelle: "Boulangeries" },
+        { code: "47.73Z", libelle: "Pharmacies" },
+      ],
+      invalid: ["47 Commerce"],
+    });
+    const save = (lines: string, perDay: string) => saveVeilleSettings(t.db, owner, form([["nafCibles", "47 Commerce"], ["commercesNaf", lines], ["commercesParJour", perDay]]));
+    expect(await save("10.71C Boulangeries", "3")).toMatchObject({ ok: true });
+    expect(await getSetting(t.db, "veille")).toMatchObject({ commercesParJour: 3, commercesNaf: [{ code: "10.71C", libelle: "Boulangeries" }] });
+    expect(await save("10.71 Boulangeries", "3")).toMatchObject({ ok: false, fieldErrors: { commercesNaf: expect.any(String) } });
+    for (const bad of ["17", "-1", "1.5", "abc"]) expect(await save("10.71C Boulangeries", bad)).toMatchObject({ ok: false });
+    expect((await getSetting(t.db, "veille")).commercesParJour).toBe(3);
+    expect(await save("10.71C Boulangeries", "0")).toMatchObject({ ok: true });
+    expect((await getSetting(t.db, "veille")).commercesParJour).toBe(0);
   });
 
   it("délais des relances : entiers de 0 à 30 jours, 0 coupe", async () => {

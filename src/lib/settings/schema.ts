@@ -372,6 +372,49 @@ const NafEntrySchema = z.object({
   libelle: z.string().trim().min(1).max(80),
 });
 
+/** Activité lue telle quelle dans l'annuaire : code NAF complet (« 10.71C »), l'API ne cherche que sur le code exact. */
+const ExactNafEntrySchema = z.object({
+  code: z
+    .string()
+    .trim()
+    .regex(/^\d{2}\.\d{2}[A-Z]$/, "Code NAF complet, ex. 10.71C"),
+  libelle: z.string().trim().min(1).max(80),
+});
+
+/**
+ * Commerces et cabinets lus autour du dépôt (réglage `veille.commercesNaf`, modifiable dans
+ * Réglages > Veille B2B) : des vitrines ou des locaux qui reçoivent du public.
+ */
+export const DEFAULT_COMMERCES_NAF: Array<z.infer<typeof ExactNafEntrySchema>> = [
+  { code: "10.71C", libelle: "Boulangeries" },
+  { code: "10.71D", libelle: "Pâtisseries" },
+  { code: "47.22Z", libelle: "Boucheries" },
+  { code: "47.26Z", libelle: "Tabacs" },
+  { code: "47.71Z", libelle: "Boutiques de vêtements" },
+  { code: "47.72A", libelle: "Magasins de chaussures" },
+  { code: "47.73Z", libelle: "Pharmacies" },
+  { code: "47.76Z", libelle: "Fleuristes" },
+  { code: "47.77Z", libelle: "Bijouteries" },
+  { code: "47.78A", libelle: "Opticiens" },
+  { code: "56.10A", libelle: "Restaurants" },
+  { code: "56.10C", libelle: "Restauration rapide" },
+  { code: "56.30Z", libelle: "Bars et cafés" },
+  { code: "96.02A", libelle: "Salons de coiffure" },
+  { code: "96.02B", libelle: "Instituts de beauté" },
+  { code: "68.31Z", libelle: "Agences immobilières" },
+  { code: "66.22Z", libelle: "Agences d'assurances" },
+  { code: "79.11Z", libelle: "Agences de voyages" },
+  { code: "85.53Z", libelle: "Auto-écoles" },
+  { code: "45.11Z", libelle: "Concessions automobiles" },
+  { code: "55.10Z", libelle: "Hôtels" },
+  { code: "75.00Z", libelle: "Vétérinaires" },
+  { code: "86.23Z", libelle: "Cabinets dentaires" },
+  { code: "69.10Z", libelle: "Notaires et avocats" },
+  { code: "69.20Z", libelle: "Experts-comptables" },
+  { code: "88.91A", libelle: "Crèches" },
+  { code: "93.13Z", libelle: "Salles de sport" },
+];
+
 /** Agent 5 (veille B2B) : filtres par le code après lecture de l'annuaire des entreprises. */
 export const VeilleSettingsSchema = z.object({
   /** Activités recherchées (préfixes NAF) : la note du code monte. */
@@ -393,6 +436,19 @@ export const VeilleSettingsSchema = z.object({
   relanceProspectionJours: z.number().int().min(0).max(30).default(4),
   /** Dernier email, ce nombre de jours après la relance. 0 : pas de dernier email. 7 par défaut. */
   derniereProspectionJours: z.number().int().min(0).max(30).default(7),
+  /**
+   * Chaque jour ouvré, chercher l'email des prospects les mieux notés sur le site de l'entreprise
+   * et préparer le brouillon (toujours validé dans « À valider »). Oui par défaut.
+   */
+  rechercheEmailAuto: z.boolean().default(true),
+  /**
+   * Commerces et cabinets déjà installés autour du dépôt (répertoire Sirene) ajoutés chaque jour
+   * ouvré à la recherche d'email, quand il reste de la place après les syndics et les sociétés
+   * nouvelles. 16 au plus (recherches web payantes) ; 0 : coupé. 10 par défaut.
+   */
+  commercesParJour: z.number().int().min(0).max(16).default(10),
+  /** Activités lues pour ces commerces (codes NAF complets). */
+  commercesNaf: z.array(ExactNafEntrySchema).max(40).default(() => DEFAULT_COMMERCES_NAF.map((e) => ({ ...e }))),
 });
 
 export const SETTINGS_SCHEMAS = {
@@ -612,5 +668,8 @@ export const SETTINGS_DEFAULTS: { [K in SettingKey]: SettingValue<K> } = {
     emailsProspectionParJour: 20,
     relanceProspectionJours: 4,
     derniereProspectionJours: 7,
+    rechercheEmailAuto: true,
+    commercesParJour: 10,
+    commercesNaf: DEFAULT_COMMERCES_NAF,
   },
 };

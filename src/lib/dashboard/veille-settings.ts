@@ -46,6 +46,21 @@ function daysField(raw: unknown): number | null | false {
   return Number.isInteger(n) && n >= 0 && n <= MAX_FOLLOW_UP_DAYS ? n : false;
 }
 
+/** Une ligne d'activité des commerces : code NAF complet, « 10.71C Boulangeries » ou « 1071C Boulangeries ». */
+export function parseExactNafLines(text: string): { entries: NafEntry[]; invalid: string[] } {
+  const { entries, invalid } = parseNafLines(text);
+  const exact: NafEntry[] = [];
+  for (const e of entries) {
+    const m = /^(\d{2})\.?(\d{2})([A-Z])$/.exec(e.code);
+    if (m) exact.push({ code: `${m[1]}.${m[2]}${m[3]}`, libelle: e.libelle });
+    else invalid.push(`${e.code} ${e.libelle}`.slice(0, 40));
+  }
+  return { entries: exact, invalid };
+}
+
+export const MAX_LOCAL_BUSINESS_LINES = 40;
+export const MAX_LOCAL_BUSINESSES_PER_DAY = 16;
+
 export async function saveVeilleSettings(db: Db, actor: Actor, form: FormData): Promise<ActionResult> {
   if (!can(actor, "settings:edit")) return actionError(FORBIDDEN);
   const values = formObject(form);
@@ -71,6 +86,18 @@ export async function saveVeilleSettings(db: Db, actor: Actor, form: FormData): 
   if (derniere === false) {
     return actionError(`Dernier email : un nombre entier de jours, de 0 à ${MAX_FOLLOW_UP_DAYS}.`, { derniereProspectionJours: `De 0 à ${MAX_FOLLOW_UP_DAYS}.` });
   }
+  const commerces = parseExactNafLines(String(values.commercesNaf ?? ""));
+  if (commerces.invalid.length > 0) {
+    return actionError(`Ligne illisible dans les commerces du secteur : « ${commerces.invalid[0]} ». Écrivez le code NAF complet puis le libellé, ex. « 10.71C Boulangeries ».`, {
+      commercesNaf: "Code NAF complet puis libellé.",
+    });
+  }
+  if (commerces.entries.length > MAX_LOCAL_BUSINESS_LINES) return actionError(`${MAX_LOCAL_BUSINESS_LINES} activités au plus pour les commerces du secteur.`);
+  const localRaw = String(values.commercesParJour ?? "").trim();
+  const local = localRaw === "" ? null : Number(localRaw);
+  if (local !== null && (!Number.isInteger(local) || local < 0 || local > MAX_LOCAL_BUSINESSES_PER_DAY)) {
+    return actionError(`Commerces du secteur par jour : un nombre entier de 0 à ${MAX_LOCAL_BUSINESSES_PER_DAY}.`, { commercesParJour: `De 0 à ${MAX_LOCAL_BUSINESSES_PER_DAY}.` });
+  }
   await updateSetting(db, "veille", actor.id, (current) => ({
     nafCibles: cibles.entries,
     nafExclus: exclus.entries,
@@ -78,6 +105,9 @@ export async function saveVeilleSettings(db: Db, actor: Actor, form: FormData): 
     emailsProspectionParJour: perDay ?? current.emailsProspectionParJour,
     relanceProspectionJours: relance ?? current.relanceProspectionJours,
     derniereProspectionJours: derniere ?? current.derniereProspectionJours,
+    rechercheEmailAuto: values.rechercheEmailAuto === "on",
+    commercesParJour: local ?? current.commercesParJour,
+    commercesNaf: commerces.entries,
   }));
   return actionOk("Réglages de la veille enregistrés : ils s'appliquent dès la prochaine collecte.");
 }
