@@ -43,7 +43,8 @@ describe("howItWorks", () => {
     expect(text).toMatch(/rappelle/);
   });
 
-  it("avec envoi automatique : l'assistant est annoncé", () => {
-    expect(howItWorks(true)[1].text).toMatch(/assistant automatique/);
+  it("avec envoi automatique : la confirmation est annoncée, sans parler d'assistant", () => {
+    expect(howItWorks(true)[1].text).toMatch(/Nous confirmons la réception/);
+    expect(howItWorks(true)[1].text).not.toMatch(/assistant/i);
   });
 });

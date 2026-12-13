@@ -83,8 +83,8 @@ function cleanBlock(value: string | null | undefined): string | null {
 
 /**
  * Écrit le texte corrigé dans le message en attente (et l'objet, pour un email).
- * La mention « Assistant automatique de … » et le pied de page de désinscription sont
- * réimposés à l'envoi par `sendApprovedMessage`, même si la personne les a retirés.
+ * Le pied de page de désinscription est réimposé à l'envoi par `sendApprovedMessage`, même si
+ * la personne l'a retiré.
  */
 async function applyMessageEdit(
   tx: DbOrTx,

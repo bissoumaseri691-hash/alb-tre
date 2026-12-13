@@ -183,7 +183,7 @@ export function howItWorks(autoReply: boolean): HowItWorksStep[] {
     autoReply
       ? {
           title: "Nous revenons vers vous",
-          text: "Notre assistant automatique confirme la réception et vous demande, si besoin, les quelques informations manquantes. Un membre de l'équipe prend ensuite le relais.",
+          text: "Nous confirmons la réception de votre demande et vous demandons, si besoin, les quelques informations manquantes. Un membre de l'équipe prend ensuite le relais.",
         }
       : {
           title: "Nous vous rappelons",

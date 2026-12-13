@@ -12,8 +12,8 @@ type Mode = "modifier" | "refuser" | null;
 
 /**
  * Boutons Valider / Modifier / Refuser d'un élément de la file « À valider ».
- * Modifier : le texte est corrigé dans une fenêtre (la mention « Assistant automatique » et le
- * pied de message sont remis par l'envoi). Refuser : un commentaire est obligatoire.
+ * Modifier : le texte est corrigé dans une fenêtre (le pied de message est remis par l'envoi).
+ * Refuser : un commentaire est obligatoire.
  */
 export function ApprovalActions({
   approvalId,
@@ -81,7 +81,7 @@ export function ApprovalActions({
                 Texte du message
               </label>
               <textarea id={ids.content} name="editedContent" className="control" rows={10} required defaultValue={message?.content ?? ""} />
-              <p className="field-hint">La mention « Assistant automatique de … » et le lien de désinscription sont remis automatiquement.</p>
+              <p className="field-hint">Le lien de désinscription est remis automatiquement.</p>
             </div>
           </div>
           <div className="modal-footer">

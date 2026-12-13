@@ -234,7 +234,7 @@ function CompanyTab({ company }: { company: SettingValue<"societe"> }) {
       ) : null}
       <ActionForm action={saveCompanyAction} submitLabel="Enregistrer">
         <div className="grid gap-4 sm:grid-cols-2">
-          <TextField name="nom" label="Nom commercial" value={company.nom} required hint="Affiché aux clients : « Assistant automatique de … »." />
+          <TextField name="nom" label="Nom commercial" value={company.nom} required hint="Affiché aux clients : signature des messages, logo des emails, pied de page." />
           <TextField name="raisonSociale" label="Raison sociale" value={company.raisonSociale} />
           <TextField name="siret" label="SIRET" value={company.siret} inputMode="numeric" hint="14 chiffres ; la clé de contrôle est vérifiée." />
           <TextField name="adresse" label="Adresse du siège" value={company.adresse} hint="Imprimée sur les devis et les contrats (mention obligatoire)." />

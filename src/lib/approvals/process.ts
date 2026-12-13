@@ -16,8 +16,7 @@ import { ApprovalNotFoundError, ApprovalValidationError } from "./errors";
  *
  * Aucun envoi n'est fait ici directement : tout passe par `sendApprovedMessage`, qui revérifie
  * l'opposition (la personne a pu se désinscrire entre la proposition et la décision), respecte le
- * mode simulation, réimpose la mention « Assistant automatique de … » et garantit qu'un message
- * ne part jamais deux fois.
+ * mode simulation, réimpose le pied de page et garantit qu'un message ne part jamais deux fois.
  */
 
 export type ApprovalProcessingOutcome = "envoye" | "simule" | "bloque" | "refuse" | "ignore";

@@ -90,7 +90,8 @@ describe("demandes d'avis", () => {
     expect(await runReviewRequest(deps(), jobId)).toEqual({ status: "rien_a_faire" });
     expect(email.sent).toHaveLength(1);
     expect(email.sent[0].text).toContain(REVIEW_LINK);
-    expect(email.sent[0].text.startsWith("Assistant automatique de Albâtre")).toBe(true);
+    expect(email.sent[0].text.startsWith("Bonjour")).toBe(true);
+    expect(email.sent[0].text).not.toContain("Assistant automatique");
     // Règles Google : ni tri selon la satisfaction, ni contrepartie.
     expect(email.sent[0].text).not.toMatch(/satisfait|réduction|remise|cadeau|offert/i);
     clock = at(completedAt, 5);

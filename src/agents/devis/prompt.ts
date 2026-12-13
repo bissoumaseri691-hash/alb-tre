@@ -5,13 +5,13 @@
  *
  * Données envoyées : uniquement le pré-devis (prestation, lieu, lignes, totaux). Ni nom, ni
  * coordonnées, ni adresse, ni texte libre du client : aucune surface d'injection de consignes.
- * La formule d'appel, la signature et la mention « Assistant automatique de … » sont ajoutées
- * par le code à l'envoi (phase 2d, lib/messaging), jamais par l'IA.
+ * La formule d'appel et la signature sont ajoutées par le code à l'envoi (phase 2d,
+ * lib/messaging), jamais par l'IA. Le message est relu et validé par une personne avant de partir.
  */
 import { z } from "zod";
 import { countForeignAmounts } from "./amounts";
 
-export const REDACTION_PROMPT_VERSION = "devis-redaction-v1";
+export const REDACTION_PROMPT_VERSION = "devis-redaction-v2";
 
 export const REDACTION_SYSTEM_PROMPT = [
   "Tu rédiges en français, pour une entreprise de lavage de vitres, deux textes à partir d'un pré-devis calculé par un logiciel.",
@@ -23,7 +23,7 @@ export const REDACTION_SYSTEM_PROMPT = [
   "- Si le pré-devis est de type « visite » : n'écris AUCUN montant. Explique simplement qu'une visite sur place permettra d'établir un devis précis, et propose de convenir d'un moment ensemble.",
   "- Ne promets ni date, ni délai, ni disponibilité, ni créneau, ni résultat garanti.",
   "- Pas de formule d'appel ni de signature, pas de nom de client ni d'entreprise : elles sont ajoutées automatiquement.",
-  "- Ne dis pas que tu es une IA (la mention d'assistant automatique est ajoutée automatiquement).",
+  "- Ne parle ni d'IA ni d'assistant : le message est relu puis envoyé par l'équipe, en son nom.",
   "- Pour la TVA, reprends seulement la mention fournie, s'il y en a une.",
   "- Tu réponds uniquement par l'objet JSON demandé.",
 ].join("\n");

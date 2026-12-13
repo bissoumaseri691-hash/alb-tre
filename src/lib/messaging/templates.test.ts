@@ -2,9 +2,9 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createTestDb, type TestDb } from "@/db/testing";
 import { templates } from "@/db/schema";
 import { SERVICES } from "@/lib/domain";
-import { ensureAiDisclosure } from "./disclosure";
+import { stripAiDisclosure } from "./disclosure";
 import { extractTemplateVariables, renderTemplate } from "./render";
-import { DEFAULT_TEMPLATES, EMAIL_ONLY_TEMPLATE_KEYS, seedDefaultTemplates, TEMPLATE_KEYS, TEMPLATE_VARIABLES } from "./templates";
+import { DEFAULT_TEMPLATES, EMAIL_ONLY_TEMPLATE_KEYS, isProspectionTemplate, legacyBodies, seedDefaultTemplates, TEMPLATE_KEYS, TEMPLATE_VARIABLES } from "./templates";
 
 let t: TestDb;
 
@@ -47,12 +47,29 @@ describe("modèles par défaut", () => {
     expect(DEFAULT_TEMPLATES).toHaveLength(TEMPLATE_KEYS.length * 2 - EMAIL_ONLY_TEMPLATE_KEYS.length);
   });
 
-  it("commencent par « Assistant automatique de {{nom_societe}} »", () => {
+  it("aucun ne porte la mention « Assistant automatique » ; chaque message nomme la société (décision du 13 décembre 2026)", () => {
     for (const tpl of DEFAULT_TEMPLATES) {
-      expect(tpl.body.startsWith("Assistant automatique de {{nom_societe}}"), `${tpl.key}/${tpl.channel}`).toBe(true);
-      const rendered = renderTemplate(tpl.body, WORST_CASE, tpl.variables);
-      // Déjà conforme : le garde-fou n'ajoute rien.
-      expect(ensureAiDisclosure(rendered, WORST_CASE.nom_societe)).toBe(rendered);
+      expect(tpl.body, `${tpl.key}/${tpl.channel}`).not.toMatch(/assistant automatique/i);
+      expect(stripAiDisclosure(tpl.body)).toBe(tpl.body);
+      // SMS : la société en tête (« Albâtre : bonjour Marie, … ») ; email : signé par la société.
+      if (tpl.channel === "sms") expect(tpl.body.startsWith("{{nom_societe}} : "), tpl.key).toBe(true);
+      else expect(tpl.body, tpl.key).toMatch(/\{\{nom_societe\}\}|\{\{signature\}\}/);
+    }
+  });
+
+  it("prospection : un email de personne à personne, sans mention IA, signé par une personne", () => {
+    const prospection = DEFAULT_TEMPLATES.filter((x) => isProspectionTemplate(x.key));
+    expect(prospection).toHaveLength(2);
+    for (const tpl of prospection) {
+      expect(tpl.body.startsWith("Bonjour,"), tpl.key).toBe(true);
+      expect(tpl.body).not.toContain("Assistant automatique");
+      expect(tpl.body).toContain("Bien cordialement,\n\n{{signature}}\n{{nom_societe}}");
+      // Objet court, comme entre collègues : ni nom de la société, ni tiret.
+      expect(tpl.subject?.split(" ").length).toBeLessThanOrEqual(4);
+      expect(tpl.subject).not.toMatch(/[–—-]|\{\{/);
+      // Court : une centaine de mots au plus hors signature.
+      const words = tpl.body.split("Bien cordialement,")[0].split(/\s+/).filter(Boolean);
+      expect(words.length, tpl.key).toBeLessThanOrEqual(70);
     }
   });
 
@@ -121,5 +138,36 @@ describe("seedDefaultTemplates", () => {
     const after = rows.find((r) => r.id === target.id);
     expect(after?.body).toBe("Texte du propriétaire");
     expect(after?.approvedAt).toBeInstanceOf(Date);
+  });
+
+  it("remplace un ancien texte par défaut jamais retouché, jamais un texte modifié", async () => {
+    const { and, eq } = await import("drizzle-orm");
+    const syndic = DEFAULT_TEMPLATES.find((x) => x.key === "prospection_syndic")!;
+    const entreprise = DEFAULT_TEMPLATES.find((x) => x.key === "prospection_entreprise")!;
+    const old = syndic.replaces![0];
+    const where = (key: string) => and(eq(templates.key, key as never), eq(templates.channel, "email"));
+    await t.db.update(templates).set({ subject: old.subject, body: old.body }).where(where("prospection_syndic"));
+    await t.db.update(templates).set({ body: `${entreprise.replaces![0].body}\nP.-S. : texte du dirigeant` }).where(where("prospection_entreprise"));
+
+    await seedDefaultTemplates(t.db, ["prospection_syndic", "prospection_entreprise"]);
+    const [s] = await t.db.select().from(templates).where(where("prospection_syndic"));
+    expect(s).toMatchObject({ subject: syndic.subject, body: syndic.body });
+    const [e] = await t.db.select().from(templates).where(where("prospection_entreprise"));
+    expect(e.body).toContain("P.-S. : texte du dirigeant");
+  });
+
+  it("retire l'ancienne mention d'un modèle resté intact, même approuvé, en gardant l'approbation", async () => {
+    const { and, eq } = await import("drizzle-orm");
+    const accuse = DEFAULT_TEMPLATES.find((x) => x.key === "accuse_reception" && x.channel === "sms")!;
+    const where = and(eq(templates.key, "accuse_reception"), eq(templates.channel, "sms"));
+    const approvedAt = new Date("2026-12-01T10:00:00Z");
+    const [legacy] = legacyBodies(accuse).slice(-1);
+    expect(legacy.startsWith("Assistant automatique de {{nom_societe}} : bonjour")).toBe(true);
+    await t.db.update(templates).set({ body: legacy, approvedAt }).where(where);
+
+    await seedDefaultTemplates(t.db);
+    const [row] = await t.db.select().from(templates).where(where);
+    expect(row.body).toBe(accuse.body);
+    expect(row.approvedAt).toEqual(approvedAt);
   });
 });

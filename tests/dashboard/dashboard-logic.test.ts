@@ -355,7 +355,8 @@ describe("file « À valider »", () => {
 
     const page = await loadApprovalsPage(h.db);
     expect(page.pending).toHaveLength(1);
-    expect(page.pending[0].message?.content).toContain("Assistant automatique de");
+    expect(page.pending[0].message?.content).toMatch(/^Nettoyage Test : bonjour Léa/);
+    expect(page.pending[0].message?.content).not.toContain("Assistant automatique");
     expect(page.pending[0].lead?.name).toBe("Léa");
 
     const dispatched: string[] = [];

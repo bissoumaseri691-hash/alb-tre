@@ -1,3 +1,4 @@
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { templates } from "@/db/schema";
 import type { DbOrTx } from "@/db/types";
 
@@ -6,9 +7,11 @@ import type { DbOrTx } from "@/db/types";
  *
  * Règles de rédaction : français, poli, court ; SMS < 300 caractères une fois rendus (avec un lien
  * de mini-formulaire d'environ 150 caractères : les SMS contenant un lien ne citent pas le service).
- * Jamais de prix, de délai ferme ni de disponibilité. Chaque texte commence par
- * « Assistant automatique de {{nom_societe}} » (AI Act art. 50 ; `ensureAiDisclosure`
- * le garantit de toute façon à l'envoi).
+ * Jamais de prix, de délai ferme ni de disponibilité. Aucun texte ne porte la mention
+ * « Assistant automatique » (décision du dirigeant du 13 décembre 2026, voir disclosure.ts) :
+ * l'email est signé par l'équipe, le SMS commence par « {{nom_societe}} : » pour que le client
+ * sache qui lui écrit. Les anciens textes par défaut encore intacts en base sont remplacés au
+ * prochain `seedDefaultTemplates` (`pnpm db:seed`).
  *
  * Ils sont insérés avec `approved_at` NULL : tant que le propriétaire ne les a pas approuvés
  * dans « Réglages », chaque envoi passe par la file de validation.
@@ -94,6 +97,11 @@ export type DefaultTemplate = {
   body: string;
   variables: TemplateVariable[];
   description: string;
+  /**
+   * Anciens textes par défaut de ce modèle : un modèle encore identique à l'un d'eux en base
+   * (jamais retouché, jamais approuvé) est remplacé par le nouveau texte au prochain semis.
+   */
+  replaces?: ReadonlyArray<{ subject: string | null; body: string }>;
 };
 
 const ALL: TemplateVariable[] = [...TEMPLATE_VARIABLES];
@@ -105,7 +113,7 @@ export const DEFAULT_TEMPLATES: readonly DefaultTemplate[] = [
     channel: "email",
     subject: "Votre demande a bien été reçue – {{nom_societe}}",
     body: [
-      "Assistant automatique de {{nom_societe}} : bonjour {{prenom}},",
+      "Bonjour {{prenom}},",
       "",
       "Nous avons bien reçu votre demande ({{service}}). Un membre de notre équipe l'étudie et reviendra vers vous.",
       "",
@@ -122,7 +130,7 @@ export const DEFAULT_TEMPLATES: readonly DefaultTemplate[] = [
     channel: "sms",
     subject: null,
     body:
-      "Assistant automatique de {{nom_societe}} : bonjour {{prenom}}, nous avons bien reçu votre demande ({{service}}). " +
+      "{{nom_societe}} : bonjour {{prenom}}, nous avons bien reçu votre demande ({{service}}). " +
       "Un membre de l'équipe l'étudie et reviendra vers vous.",
     variables: ALL,
     description: "Première réponse automatique à une demande entrante (SMS).",
@@ -134,7 +142,7 @@ export const DEFAULT_TEMPLATES: readonly DefaultTemplate[] = [
     channel: "email",
     subject: "Quelques précisions pour votre demande – {{nom_societe}}",
     body: [
-      "Assistant automatique de {{nom_societe}} : bonjour {{prenom}},",
+      "Bonjour {{prenom}},",
       "",
       "Merci pour votre demande ({{service}}). Pour la préparer, il nous manque quelques informations.",
       "Vous pouvez les compléter ici :",
@@ -151,7 +159,7 @@ export const DEFAULT_TEMPLATES: readonly DefaultTemplate[] = [
     channel: "sms",
     subject: null,
     body:
-      "Assistant automatique de {{nom_societe}} : bonjour {{prenom}}, pour préparer votre demande, " +
+      "{{nom_societe}} : bonjour {{prenom}}, pour préparer votre demande, " +
       "merci de compléter ces informations : {{lien_formulaire}}",
     variables: ALL,
     description: "Message unique de complément (SMS), avec le lien vers le mini-formulaire.",
@@ -163,7 +171,7 @@ export const DEFAULT_TEMPLATES: readonly DefaultTemplate[] = [
     channel: "email",
     subject: "Rappel : votre demande – {{nom_societe}}",
     body: [
-      "Assistant automatique de {{nom_societe}} : bonjour {{prenom}},",
+      "Bonjour {{prenom}},",
       "",
       "Petit rappel : pour préparer votre demande ({{service}}), il nous manque encore quelques informations.",
       "Vous pouvez les compléter ici :",
@@ -182,7 +190,7 @@ export const DEFAULT_TEMPLATES: readonly DefaultTemplate[] = [
     channel: "sms",
     subject: null,
     body:
-      "Assistant automatique de {{nom_societe}} : petit rappel, pour préparer votre demande, " +
+      "{{nom_societe}} : petit rappel, pour préparer votre demande, " +
       "merci de compléter ces informations : {{lien_formulaire}}",
     variables: ALL,
     description: "Relance unique du complément (SMS).",
@@ -194,7 +202,7 @@ export const DEFAULT_TEMPLATES: readonly DefaultTemplate[] = [
     channel: "email",
     subject: "Votre demande – {{nom_societe}}",
     body: [
-      "Assistant automatique de {{nom_societe}} : bonjour {{prenom}},",
+      "Bonjour {{prenom}},",
       "",
       "Merci pour votre demande ({{service}}). Malheureusement, l'adresse indiquée se trouve en dehors de notre zone d'intervention : nous ne pouvons pas y donner suite.",
       "",
@@ -211,7 +219,7 @@ export const DEFAULT_TEMPLATES: readonly DefaultTemplate[] = [
     channel: "sms",
     subject: null,
     body:
-      "Assistant automatique de {{nom_societe}} : bonjour {{prenom}}, merci pour votre demande. " +
+      "{{nom_societe}} : bonjour {{prenom}}, merci pour votre demande. " +
       "L'adresse indiquée est en dehors de notre zone d'intervention : nous ne pouvons malheureusement pas y donner suite.",
     variables: ALL,
     description: "Réponse polie à une demande hors zone (SMS).",
@@ -222,7 +230,7 @@ export const DEFAULT_TEMPLATES: readonly DefaultTemplate[] = [
     channel: "email",
     subject: "Votre devis {{numero_devis}} – {{nom_societe}}",
     body: [
-      "Assistant automatique de {{nom_societe}} : bonjour {{prenom}},",
+      "Bonjour {{prenom}},",
       "",
       "{{message_devis}}",
       "",
@@ -241,7 +249,7 @@ export const DEFAULT_TEMPLATES: readonly DefaultTemplate[] = [
     channel: "email",
     subject: "Votre devis {{numero_devis}} – {{nom_societe}}",
     body: [
-      "Assistant automatique de {{nom_societe}} : bonjour {{prenom}},",
+      "Bonjour {{prenom}},",
       "",
       "Nous vous avons envoyé il y a quelques jours notre devis n° {{numero_devis}}. Avez-vous pu le consulter ?",
       "Pour toute question, répondez simplement à cet email ou appelez-nous au {{telephone_societe}}.",
@@ -257,7 +265,7 @@ export const DEFAULT_TEMPLATES: readonly DefaultTemplate[] = [
     channel: "sms",
     subject: null,
     body:
-      "Assistant automatique de {{nom_societe}} : bonjour {{prenom}}, avez-vous pu consulter notre devis n° {{numero_devis}} ? " +
+      "{{nom_societe}} : bonjour {{prenom}}, avez-vous pu consulter notre devis n° {{numero_devis}} ? " +
       "Une question : {{telephone_societe}}.",
     variables: ["prenom", "nom_societe", "telephone_societe", "lien_desinscription", "numero_devis"],
     description: "Première relance, deux jours après l'envoi du devis (SMS).",
@@ -267,7 +275,7 @@ export const DEFAULT_TEMPLATES: readonly DefaultTemplate[] = [
     channel: "email",
     subject: "Notre devis {{numero_devis}} – {{nom_societe}}",
     body: [
-      "Assistant automatique de {{nom_societe}} : bonjour {{prenom}},",
+      "Bonjour {{prenom}},",
       "",
       "Nous revenons vers vous au sujet de notre devis n° {{numero_devis}}.",
       "S'il ne correspond pas tout à fait à votre besoin, dites-le-nous : nous pouvons en parler et l'adapter.",
@@ -284,7 +292,7 @@ export const DEFAULT_TEMPLATES: readonly DefaultTemplate[] = [
     channel: "sms",
     subject: null,
     body:
-      "Assistant automatique de {{nom_societe}} : bonjour {{prenom}}, notre devis n° {{numero_devis}} vous convient-il ? " +
+      "{{nom_societe}} : bonjour {{prenom}}, notre devis n° {{numero_devis}} vous convient-il ? " +
       "Nous pouvons l'adapter : {{telephone_societe}}.",
     variables: ["prenom", "nom_societe", "telephone_societe", "lien_desinscription", "numero_devis"],
     description: "Deuxième relance, une semaine après l'envoi du devis (SMS).",
@@ -294,7 +302,7 @@ export const DEFAULT_TEMPLATES: readonly DefaultTemplate[] = [
     channel: "email",
     subject: "Dernier message au sujet de votre devis {{numero_devis}}",
     body: [
-      "Assistant automatique de {{nom_societe}} : bonjour {{prenom}},",
+      "Bonjour {{prenom}},",
       "",
       "Un dernier message au sujet de notre devis n° {{numero_devis}}. Sans nouvelles de votre part, nous ne vous relancerons plus.",
       "Vous pouvez bien sûr nous recontacter à tout moment au {{telephone_societe}} ou en répondant à cet email.",
@@ -310,7 +318,7 @@ export const DEFAULT_TEMPLATES: readonly DefaultTemplate[] = [
     channel: "sms",
     subject: null,
     body:
-      "Assistant automatique de {{nom_societe}} : bonjour {{prenom}}, dernier message au sujet de notre devis n° {{numero_devis}}. " +
+      "{{nom_societe}} : bonjour {{prenom}}, dernier message au sujet de notre devis n° {{numero_devis}}. " +
       "Nous restons à votre disposition : {{telephone_societe}}.",
     variables: ["prenom", "nom_societe", "telephone_societe", "lien_desinscription", "numero_devis"],
     description: "Dernière relance, deux semaines après l'envoi du devis (SMS).",
@@ -322,7 +330,7 @@ export const DEFAULT_TEMPLATES: readonly DefaultTemplate[] = [
     channel: "email",
     subject: "Votre avis compte pour nous – {{nom_societe}}",
     body: [
-      "Assistant automatique de {{nom_societe}} : bonjour {{prenom}},",
+      "Bonjour {{prenom}},",
       "",
       "Merci de nous avoir fait confiance pour votre intervention.",
       "Si vous avez un instant, votre avis sur Google aide d'autres clients à nous connaître :",
@@ -339,7 +347,7 @@ export const DEFAULT_TEMPLATES: readonly DefaultTemplate[] = [
     channel: "sms",
     subject: null,
     body:
-      "Assistant automatique de {{nom_societe}} : bonjour {{prenom}}, merci pour votre confiance. " +
+      "{{nom_societe}} : bonjour {{prenom}}, merci pour votre confiance. " +
       "Votre avis sur Google nous aide beaucoup : {{lien_avis}}",
     variables: ["prenom", "nom_societe", "telephone_societe", "lien_desinscription", "lien_avis"],
     description: "Demande d'avis Google, le lendemain d'une intervention terminée (SMS).",
@@ -349,7 +357,7 @@ export const DEFAULT_TEMPLATES: readonly DefaultTemplate[] = [
     channel: "email",
     subject: "Un petit avis sur notre intervention ? – {{nom_societe}}",
     body: [
-      "Assistant automatique de {{nom_societe}} : bonjour {{prenom}},",
+      "Bonjour {{prenom}},",
       "",
       "Nous nous permettons un dernier message : si vous avez une minute, votre avis sur Google nous serait précieux.",
       "{{lien_avis}}",
@@ -364,57 +372,114 @@ export const DEFAULT_TEMPLATES: readonly DefaultTemplate[] = [
     key: "avis_relance",
     channel: "sms",
     subject: null,
-    body: "Assistant automatique de {{nom_societe}} : bonjour {{prenom}}, un avis sur Google nous aiderait beaucoup : {{lien_avis}} Merci !",
+    body: "{{nom_societe}} : bonjour {{prenom}}, un avis sur Google nous aiderait beaucoup : {{lien_avis}} Merci !",
     variables: ["prenom", "nom_societe", "telephone_societe", "lien_desinscription", "lien_avis"],
     description: "Unique relance de la demande d'avis, cinq jours après l'intervention (SMS).",
   },
   // --- Prospection B2B (agent 5, phase 5b-2) : email seulement, validé un par un ---------------
-  // Ni prix ni promesse de délai. Le pied de page (identité, source de l'adresse, droits,
-  // désinscription) est ajouté par lib/messaging.
+  // Écrits comme un email de personne à personne (décision du dirigeant du 13 décembre 2026 :
+  // « le client veut un humain ») : courts, partant de
+  // la situation du destinataire, une seule demande facile (répondre). Aucune IA ne les rédige :
+  // modèle fixe, accroche tirée de la source publique par le code, chaque email relu et envoyé
+  // par le dirigeant depuis la boîte de la société. Ni prix ni promesse de délai. Le pied de page
+  // (identité, source de l'adresse, droits, désinscription) est ajouté par lib/messaging.
   {
     key: "prospection_syndic",
     channel: "email",
-    subject: "Vitres des parties communes – {{nom_societe}}",
+    subject: "Vitres des parties communes",
     body: [
-      "Assistant automatique de {{nom_societe}} : bonjour,",
+      "Bonjour,",
       "",
       "{{accroche}}",
       "",
-      "Nous nettoyons les vitres des parties communes : portes d'entrée, halls vitrés, cages d'escalier et verrières. Le passage se fait au rythme choisi pour chaque immeuble, sur devis établi après visite.",
+      "Nous lavons les vitres des parties communes dans le secteur, des portes d'entrée aux verrières, au rythme choisi pour chaque immeuble.",
       "",
-      "Si un de vos immeubles en a besoin, répondez simplement à cet email ou appelez-nous au {{telephone_societe}}.",
+      "Si l'un de vos immeubles en a besoin, je peux passer le voir et vous envoyer un devis. Une simple réponse à cet email suffit.",
       "",
       "Bien cordialement,",
+      "",
       "{{signature}}",
-      "{{nom_societe}} – {{lien_site}}",
+      "{{nom_societe}}",
+      "{{telephone_societe}}",
+      "{{lien_site}}",
     ].join("\n"),
     variables: ["nom_societe", "telephone_societe", "lien_desinscription", "nom_entreprise", "accroche", "signature", "lien_site"],
     description: "Premier email à un syndic professionnel qui gère des copropriétés dans la zone (registre national des copropriétés).",
+    replaces: [
+      {
+        subject: "Vitres des parties communes – {{nom_societe}}",
+        body: [
+          "Assistant automatique de {{nom_societe}} : bonjour,",
+          "",
+          "{{accroche}}",
+          "",
+          "Nous nettoyons les vitres des parties communes : portes d'entrée, halls vitrés, cages d'escalier et verrières. Le passage se fait au rythme choisi pour chaque immeuble, sur devis établi après visite.",
+          "",
+          "Si un de vos immeubles en a besoin, répondez simplement à cet email ou appelez-nous au {{telephone_societe}}.",
+          "",
+          "Bien cordialement,",
+          "{{signature}}",
+          "{{nom_societe}} – {{lien_site}}",
+        ].join("\n"),
+      },
+    ],
   },
   {
     key: "prospection_entreprise",
     channel: "email",
-    subject: "Vos vitres – {{nom_societe}}",
+    subject: "Vitres de vos locaux",
     body: [
-      "Assistant automatique de {{nom_societe}} : bonjour,",
+      "Bonjour,",
       "",
       "{{accroche}}",
       "",
-      "Nous nettoyons les vitres des commerces, bureaux et cabinets : vitrine, porte d'entrée, baies, dedans comme dehors. En passage ponctuel ou régulier, sur devis.",
+      "Nous lavons les vitres des commerces, bureaux et cabinets du secteur, vitrine comprise, dedans comme dehors, en passage ponctuel ou régulier.",
       "",
-      "Si cela peut vous être utile, répondez simplement à cet email ou appelez-nous au {{telephone_societe}}.",
+      "Si c'est utile pour vos locaux, je peux passer les voir et vous envoyer un devis. Une simple réponse à cet email suffit.",
       "",
       "Bien cordialement,",
+      "",
       "{{signature}}",
-      "{{nom_societe}} – {{lien_site}}",
+      "{{nom_societe}}",
+      "{{telephone_societe}}",
+      "{{lien_site}}",
     ].join("\n"),
     variables: ["nom_societe", "telephone_societe", "lien_desinscription", "nom_entreprise", "accroche", "signature", "lien_site"],
     description: "Premier email à une société nouvellement installée dans la zone (BODACC).",
+    replaces: [
+      {
+        subject: "Vos vitres – {{nom_societe}}",
+        body: [
+          "Assistant automatique de {{nom_societe}} : bonjour,",
+          "",
+          "{{accroche}}",
+          "",
+          "Nous nettoyons les vitres des commerces, bureaux et cabinets : vitrine, porte d'entrée, baies, dedans comme dehors. En passage ponctuel ou régulier, sur devis.",
+          "",
+          "Si cela peut vous être utile, répondez simplement à cet email ou appelez-nous au {{telephone_societe}}.",
+          "",
+          "Bien cordialement,",
+          "{{signature}}",
+          "{{nom_societe}} – {{lien_site}}",
+        ].join("\n"),
+      },
+    ],
   },
 ];
 
+const LEGACY_DISCLOSURE = "Assistant automatique de {{nom_societe}} : ";
+
+/** Anciens textes par défaut d'un modèle : ceux listés, et le texte actuel avec l'ancienne mention. */
+export function legacyBodies(t: DefaultTemplate): string[] {
+  const withMention = t.body.startsWith("{{nom_societe}} : ")
+    ? `Assistant automatique de ${t.body}`
+    : `${LEGACY_DISCLOSURE}${t.body.charAt(0).toLowerCase()}${t.body.slice(1)}`;
+  return [...(t.replaces ?? []).map((r) => r.body), withMention];
+}
+
 /**
- * Insère les modèles manquants (n'écrase jamais un modèle existant, ni son approbation).
+ * Insère les modèles manquants et remplace un ancien texte par défaut resté intact (voir
+ * `legacyBodies`) ; n'écrase jamais un texte modifié dans Réglages, ni une approbation.
  * `keys` : seulement ces modèles (ex. ceux de la prospection, à leur première utilisation).
  */
 export async function seedDefaultTemplates(db: DbOrTx, keys?: readonly TemplateKey[]): Promise<void> {
@@ -433,5 +498,12 @@ export async function seedDefaultTemplates(db: DbOrTx, keys?: readonly TemplateK
         approvedBy: null,
       })
       .onConflictDoNothing({ target: [templates.key, templates.channel] });
+    // Texte par défaut d'avant, jamais retouché : remplacé. L'approbation éventuelle est gardée
+    // (même message, sans la mention « Assistant automatique », retirée à la demande du dirigeant) ;
+    // un texte modifié dans Réglages n'est jamais touché.
+    await db
+      .update(templates)
+      .set({ subject: t.subject, body: t.body, variables: t.variables, description: t.description, updatedAt: sql`now()` })
+      .where(and(eq(templates.key, t.key), eq(templates.channel, t.channel), inArray(templates.body, legacyBodies(t))));
   }
 }

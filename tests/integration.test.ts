@@ -237,7 +237,7 @@ describe("parcours d'une demande Meta à travers tous les modules", () => {
     expect(approvedSim.status).toBe("simule");
     expect(email.sent).toHaveLength(0);
 
-    // 8. Modèle pré-approuvé + simulation désactivée : envoi réel (faux fournisseur), mention IA en tête.
+    // 8. Modèle pré-approuvé + simulation désactivée : envoi réel (faux fournisseur), le SMS nomme la société.
     await db.update(templates).set({ approvedAt: NOW }).where(eq(templates.key, "accuse_reception"));
     const agentsSettings = await getSetting(db, "agents");
     await setSetting(db, "agents", { ...agentsSettings, simulationGlobale: false }, null);
@@ -248,7 +248,8 @@ describe("parcours d'une demande Meta à travers tous les modules", () => {
     });
     expect(sent.status).toBe("envoye");
     expect(sms.sent).toHaveLength(1);
-    expect(sms.sent[0].text.startsWith(`Assistant automatique de ${COMPANY}`)).toBe(true);
+    expect(sms.sent[0].text.startsWith(`${COMPANY} : bonjour`)).toBe(true);
+    expect(sms.sent[0].text).not.toContain("Assistant automatique");
     expect(sms.sent[0].to).toBe("+33612345678");
 
     // Rejeu de la même étape : aucun second envoi.

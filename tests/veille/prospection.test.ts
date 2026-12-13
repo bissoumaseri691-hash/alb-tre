@@ -115,11 +115,14 @@ describe("préparer un email depuis l'écran Veille", () => {
 
     const msg = await messageOf(out.messageId);
     expect(msg).toMatchObject({ status: "en_attente_validation", channel: "email", templateKey: "prospection_syndic", recipient: "contact@cabinet-exemple.fr" });
-    expect(msg.subject).toBe("Vitres des parties communes – Albâtre");
-    expect(msg.content.startsWith("Assistant automatique de Albâtre")).toBe(true);
-    expect(msg.content).toContain("votre cabinet gère 12 copropriétés dans notre secteur, dont « Residence les Tilleuls »");
-    expect(msg.content).toContain("Camille Martin");
-    expect(msg.content).toContain(`Albâtre – ${APP_URL}`);
+    expect(msg.subject).toBe("Vitres des parties communes");
+    // Email de personne à personne : pas de mention « Assistant automatique » (décision du dirigeant).
+    expect(msg.content.startsWith("Bonjour,")).toBe(true);
+    expect(msg.content).not.toContain("Assistant automatique");
+    expect(msg.content).toContain("Votre cabinet gère plusieurs copropriétés près de chez nous, dont « Residence les Tilleuls ».");
+    expect(msg.content).not.toContain("12 copropriétés");
+    expect(msg.content).toContain("Bien cordialement,\n\nCamille Martin\nAlbâtre\n");
+    expect(msg.content).toContain(`\n${APP_URL}\n`);
     // Pied de page : information RGPD (source, droits) et désinscription.
     expect(msg.content).toContain("source publique");
     expect(msg.content).toContain(`${APP_URL}/confidentialite`);
@@ -146,7 +149,8 @@ describe("préparer un email depuis l'écran Veille", () => {
     const out = await prepare(lead, "bonjour@boulangerie-centre.fr");
     const msg = await messageOf(out.messageId);
     expect(msg.templateKey).toBe("prospection_entreprise");
-    expect(msg.content).toContain("Nous avons vu l'installation de Boulangerie du Centre à Melun");
+    expect(msg.content).toContain("J'ai vu passer l'installation de Boulangerie du Centre à Melun. Bienvenue, et bon démarrage !");
+    expect(msg.subject).toBe("Vitres de vos locaux");
   });
 
   it("toujours validé un par un, même si le modèle a été approuvé en base", async () => {
@@ -235,11 +239,22 @@ describe("après la décision dans « À valider »", () => {
     expect(smtp.sent).toHaveLength(1);
     const sent = smtp.sent[0];
     expect(sent.to).toBe("contact@cabinet-exemple.fr");
-    expect(sent.subject).toBe("Vitres des parties communes – Albâtre");
+    expect(sent.subject).toBe("Vitres des parties communes");
     expect(sent.headers?.["List-Unsubscribe"]).toContain(`${APP_URL}/desinscription/un-clic?t=`);
     expect(sent.headers?.["List-Unsubscribe-Post"]).toBe("List-Unsubscribe=One-Click");
     // Les réponses reviennent dans la boîte d'envoi elle-même.
     expect(sent.replyTo).toBeUndefined();
+    // Version mise en page jointe au texte : une lettre, liens système en clair, le logo pour seule image.
+    expect(sent.html).toContain("Vitres des parties communes");
+    expect(sent.html?.match(/<img /g)).toHaveLength(1);
+    expect(sent.html).not.toContain("<h1");
+    expect(sent.html).toContain(`href="${APP_URL}/desinscription?t=`);
+    expect(sent.html).toContain(`href="${APP_URL}/confidentialite"`);
+    expect(sent.html).not.toContain("Assistant automatique");
+    // Logo de la société (image hébergée sur le site), texte alternatif lisible si l'image est bloquée.
+    expect(sent.html).toContain(`src="${APP_URL}/email/logo-albatre.png"`);
+    expect(sent.html).toContain('alt="Albâtre"');
+    expect(sent.html).not.toMatch(/<script/i);
     expect((await messageOf(out.messageId)).status).toBe("envoye");
 
     // Rejouée, la décision ne renvoie rien.
@@ -247,11 +262,12 @@ describe("après la décision dans « À valider »", () => {
     expect(smtp.sent).toHaveLength(1);
   });
 
-  it("modifié : le texte corrigé part, mention IA, information RGPD et désinscription réimposées", async () => {
+  it("modifié : le texte corrigé part tel quel, information RGPD et désinscription réimposées", async () => {
     const out = await prepare(await prospect());
     await decideAndProcess(out.approvalId, "modifie", { editedContent: "Bonjour, je passe à Melun la semaine prochaine." });
     const text = smtp.sent[0].text;
-    expect(text.startsWith("Assistant automatique de Albâtre : Bonjour, je passe")).toBe(true);
+    expect(text.startsWith("Bonjour, je passe à Melun la semaine prochaine.")).toBe(true);
+    expect(text).not.toContain("Assistant automatique");
     expect(text).toContain(`${APP_URL}/desinscription?t=`);
     expect(text).toContain(`${APP_URL}/confidentialite`);
   });
@@ -291,13 +307,17 @@ describe("après la décision dans « À valider »", () => {
 describe("accroche tirée de la source publique", () => {
   it("syndic : une seule copropriété, ou nombre inconnu", () => {
     const one = prospectionDraftFor({ source: "veille_rnic", city: null, rawPayload: { veille: { coproCount: 1, buildings: [] } } }, "X");
-    expect(one.accroche).toBe("D'après le registre national des copropriétés, votre cabinet gère une copropriété dans notre secteur.");
+    expect(one.accroche).toBe("Votre cabinet gère une copropriété près de chez nous.");
+    const named = prospectionDraftFor({ source: "veille_rnic", city: null, rawPayload: { veille: { coproCount: 1, buildings: [{ name: "LES CEDRES" }] } } }, "X");
+    expect(named.accroche).toBe("Votre cabinet gère une copropriété près de chez nous, « Les Cedres ».");
     const unknown = prospectionDraftFor({ source: "veille_rnic", city: null, rawPayload: {} }, "X");
     expect(unknown.accroche).toContain("des copropriétés");
   });
 
   it("société : texte d'une source publique remis sur une ligne, sans caractère de contrôle", () => {
     const draft = prospectionDraftFor({ source: "veille_bodacc", city: "Fontainebleau", rawPayload: {} }, "Le Fournil\n\u0007 de la Forêt");
-    expect(draft.accroche).toBe("Nous avons vu l'installation de Le Fournil de la Forêt à Fontainebleau : bienvenue, et bon démarrage.");
+    expect(draft.accroche).toBe("J'ai vu passer l'installation du Fournil de la Forêt à Fontainebleau. Bienvenue, et bon démarrage !");
+    const vowel = prospectionDraftFor({ source: "veille_bodacc", city: null, rawPayload: {} }, "ATELIER DUPONT");
+    expect(vowel.accroche).toBe("J'ai vu passer l'installation d'Atelier Dupont. Bienvenue, et bon démarrage !");
   });
 });

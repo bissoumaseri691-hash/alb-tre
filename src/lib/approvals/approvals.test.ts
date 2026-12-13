@@ -520,14 +520,14 @@ describe("processApprovalDecision — messages", () => {
     return { db: t.db, messaging: messaging(mode) };
   }
 
-  it("validé : le message part une seule fois, avec la mention d'assistant automatique", async () => {
+  it("validé : le message part une seule fois, sans mention d'assistant automatique", async () => {
     const { approvalId, messageId } = await pendingMessage("email");
     await decideApproval(t.db, { approvalId, decision: "valide", userId: ownerId });
 
     expect(await processApprovalDecision(deps(), approvalId)).toEqual({ outcome: "envoye", messageId });
     expect(email.sent).toHaveLength(1);
     expect(email.sent[0].to).toBe("marie.durand@exemple.fr");
-    expect(email.sent[0].text.startsWith(PREFIX)).toBe(true);
+    expect(email.sent[0].text).not.toContain(PREFIX);
     expect((await messageRow(messageId)).status).toBe("envoye");
 
     // Étape Inngest rejouée : même résultat, aucun second envoi.
@@ -535,7 +535,7 @@ describe("processApprovalDecision — messages", () => {
     expect(email.calls).toBe(1);
   });
 
-  it("modifié : c'est le texte corrigé qui part, mention et pied de page réimposés", async () => {
+  it("modifié : c'est le texte corrigé qui part, pied de page réimposé", async () => {
     const { approvalId, messageId } = await pendingMessage("email");
     await decideApproval(t.db, {
       approvalId,
@@ -549,7 +549,7 @@ describe("processApprovalDecision — messages", () => {
     expect(email.sent).toHaveLength(1);
     const sent = email.sent[0];
     expect(sent.subject).toBe("Une précision pour votre demande");
-    expect(sent.text.startsWith(`${PREFIX} : Bonjour Marie, pouvez-vous préciser la surface ?`)).toBe(true);
+    expect(sent.text.startsWith("Bonjour Marie, pouvez-vous préciser la surface ?")).toBe(true);
     expect(sent.text).toContain("/desinscription?t=");
   });
 
@@ -559,7 +559,7 @@ describe("processApprovalDecision — messages", () => {
     expect(await processApprovalDecision(deps(), approvalId)).toEqual({ outcome: "envoye", messageId });
     expect(sms.sent).toHaveLength(1);
     expect(sms.sent[0].to).toBe("+33612345678");
-    expect(sms.sent[0].text.startsWith(PREFIX)).toBe(true);
+    expect(sms.sent[0].text).not.toContain(PREFIX);
     expect(email.calls).toBe(0);
   });
 

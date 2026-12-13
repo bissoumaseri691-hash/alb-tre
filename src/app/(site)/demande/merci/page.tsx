@@ -22,7 +22,7 @@ export default async function DemandeMerciPage({ searchParams }: PageProps) {
           <span className="site-vein" aria-hidden="true" />
           <p className="text-lg leading-relaxed text-[#3C4956]">
             {autoReply
-              ? `Vous allez recevoir un message de l'assistant automatique de ${identity.name}, par SMS ou par email. S'il manque une information pour préparer votre devis, il vous enverra un lien pour la compléter.`
+              ? "Vous allez recevoir un message de confirmation, par SMS ou par email. S'il manque une information pour préparer votre devis, il contiendra un lien pour la compléter."
               : "Un membre de l'équipe vous rappelle rapidement pour confirmer votre demande et préciser, si besoin, les informations manquantes."}
           </p>
         </div>

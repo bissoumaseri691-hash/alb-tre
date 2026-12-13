@@ -90,7 +90,7 @@ describe("20 cas d'acceptation de l'agent 1", () => {
       expect(sent).toHaveLength(1);
       expect(sent[0].templateKey).toBe(c.expected.template);
       expect(sent[0].status).toBe("envoye");
-      expect(sent[0].content.startsWith(`Assistant automatique de ${COMPANY_NAME}`)).toBe(true);
+      expect(sent[0].content).not.toMatch(/assistant automatique/i);
     }
 
     // Demande de complément : le lien du mini-formulaire fonctionne et vise cette demande.
@@ -113,10 +113,13 @@ describe("20 cas d'acceptation de l'agent 1", () => {
     expect(runs[0].costMicroEur).toBeGreaterThan(0);
   });
 
-  it("tous les textes envoyés commencent par la mention de l'assistant automatique", () => {
+  it("aucun texte envoyé ne parle d'assistant automatique, et chacun nomme la société", () => {
     const texts = [...h.email.sent.map((m) => m.text), ...h.sms.sent.map((m) => m.text)];
     expect(texts.length).toBeGreaterThan(0);
-    for (const text of texts) expect(text.startsWith(`Assistant automatique de ${COMPANY_NAME}`)).toBe(true);
+    for (const text of texts) {
+      expect(text).not.toMatch(/assistant automatique/i);
+      expect(text).toContain(COMPANY_NAME);
+    }
   });
 
   it("aucun texte envoyé n'annonce de prix, de remise, de délai ni de disponibilité", () => {

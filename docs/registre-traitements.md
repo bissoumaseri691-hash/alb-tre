@@ -48,7 +48,7 @@ Les sous-traitants cités sont détaillés dans [sous-traitants.md](sous-traitan
 | Base légale | Consentement au recontact (art. 6.1.a) ; mesures précontractuelles (art. 6.1.b) |
 | Personnes concernées | Demandeurs |
 | Données | Prénom, email ou téléphone, service, lien signé vers le mini-formulaire |
-| Garde-fous | Mention « Assistant automatique de … » (AI Act art. 50) ; modèles pré-approuvés ; contrôle de la liste d'opposition ; SMS limités à une plage horaire ; désinscription dans chaque message |
+| Garde-fous | Aucun échange avec une IA, texte écrit par l'IA toujours relu avant envoi (AI Act art. 50 ; mention « Assistant automatique » retirée le 13 décembre 2026) ; modèles pré-approuvés ; contrôle de la liste d'opposition ; SMS limités à une plage horaire ; désinscription dans chaque message |
 | Sous-traitants | Resend (emails), Brevo (SMS) |
 | Durée | Contenu des messages conservé avec la demande (même durée que le traitement 1) |
 

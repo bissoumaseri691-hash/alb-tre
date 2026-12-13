@@ -69,7 +69,7 @@ Inngest : lecture du lead (API Graph) ──► ingestIncomingLead (CRM)
                      /completer/<jeton> (vague 2) ──────┘ collecte/complement.recu -> réévaluation
 ```
 
-Chaque message sortant passe par `sendTemplatedMessage` : mention « Assistant automatique de … », contrôle de l'opposition et du consentement, plage horaire des SMS, modèle pré-approuvé ou file « À valider », mode simulation, clé d'idempotence.
+Chaque message sortant passe par `sendTemplatedMessage` : retrait de toute mention « Assistant automatique » (décision du 13 décembre 2026), contrôle de l'opposition et du consentement, plage horaire des SMS, modèle pré-approuvé ou file « À valider », mode simulation, clé d'idempotence.
 
 **Lieu d'intervention : par demande, pas par contact.** Un même contact (syndic, marchand de biens, artisan) peut demander des nettoyages sur plusieurs sites. Le contrôle de zone et la distance se lisent donc sur la demande (`src/lib/crm/location.ts`) :
 

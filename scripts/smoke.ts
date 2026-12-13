@@ -144,7 +144,7 @@ async function ownerChecks(base: string, seeded: DemoSeedResult, remote: Db) {
     contains: ["Nouvelle demande", "Contact direct", "Copropriété", "Lieu d&#x27;intervention", "Assignée à", "Enregistrer la demande"],
   });
   await check(base, "propriétaire", "/pipeline?source=site&q=Hugo", { status: 200, contains: ["Hugo"], absent: [">Léa<"] });
-  await check(base, "propriétaire", "/a-valider", { status: 200, contains: ["À valider", "Assistant automatique de Nettoyage Démo"] });
+  await check(base, "propriétaire", "/a-valider", { status: 200, contains: ["À valider", "Nettoyage Démo"], absent: ["Assistant automatique"] });
   await check(base, "propriétaire", `/leads/${L.lea}`, {
     status: 200,
     contains: ["Léa Garnier", "Visite prévue", "Clés chez la gardienne", "Données personnelles", "Exporter ses données (JSON)", "Supprimer le contact"],

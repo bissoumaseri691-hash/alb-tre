@@ -96,7 +96,7 @@ export default async function DemandePage({ searchParams }: Props) {
               </ol>
               <p className="text-sm text-[#5B6670]">
                 {autoReply
-                  ? `Vous recevrez d'abord un message de l'assistant automatique de ${identity.name}, puis un membre de l'équipe prendra le relais.`
+                  ? "Vous recevrez d'abord un message de confirmation, puis un membre de l'équipe prendra le relais."
                   : "Un membre de l'équipe vous rappelle rapidement pour préparer votre devis."}
               </p>
             </div>

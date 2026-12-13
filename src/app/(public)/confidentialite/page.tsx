@@ -120,11 +120,12 @@ export default async function ConfidentialitePage() {
         </div>
       </Section>
 
-      <Section id="assistant" title="4. Assistant automatique et intelligence artificielle">
+      <Section id="assistant" title="4. Messages automatiques et intelligence artificielle">
         <p>
-          Les premiers messages (accusé de réception, demande de précisions, relance) sont envoyés par un
-          assistant automatique. Chacun commence par « Assistant automatique de {c.name} », conformément à
-          l&apos;article 50 du règlement européen sur l&apos;intelligence artificielle.
+          Les premiers messages (accusé de réception, demande de précisions, relance) partent
+          automatiquement, à partir de textes rédigés par notre équipe. Vous n&apos;échangez jamais avec une
+          intelligence artificielle : aucun texte qu&apos;elle aide à rédiger ne vous est envoyé sans avoir été
+          relu et validé par une personne.
         </p>
         <p>
           Un modèle d&apos;intelligence artificielle aide à lire votre demande pour en extraire les informations
@@ -136,7 +137,7 @@ export default async function ConfidentialitePage() {
           Aucun devis ni aucune décision commerciale ne vous est adressé sans validation humaine. Si votre demande
           est déclinée automatiquement (par exemple, adresse hors de notre zone d&apos;intervention), vous pouvez
           demander qu&apos;une personne la réexamine. Le texte que vous écrivez est traité comme une simple
-          donnée : il ne peut pas modifier le fonctionnement de l&apos;assistant.
+          donnée : il ne peut pas modifier le fonctionnement de nos outils.
         </p>
       </Section>
 

@@ -406,7 +406,7 @@ function RgpdCard({ leadId, summary }: { leadId: string; summary: NonNullable<Le
 
 function MessagesCard({ view }: { view: LeadView }) {
   return (
-    <Card title="Messages" description="Destinataires masqués. Tout message automatique commence par la mention « Assistant automatique ».">
+    <Card title="Messages" description="Destinataires masqués.">
       {view.messages.length === 0 ? (
         <EmptyState icon={<IconMail />} title="Aucun message" />
       ) : (

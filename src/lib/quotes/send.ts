@@ -4,8 +4,8 @@
  *
  * - Verrou : seul un devis VALIDÉ (ou déjà envoyé) et numéroté peut partir ; sinon refus, rien
  *   n'est écrit ni envoyé (testé).
- * - L'email passe par lib/messaging (opposition, consentement, simulation, idempotence, mention
- *   « Assistant automatique de … », pied de page) avec le modèle `devis_envoi`. Si ce modèle n'est
+ * - L'email passe par lib/messaging (opposition, consentement, simulation, idempotence, pied de
+ *   page) avec le modèle `devis_envoi`. Si ce modèle n'est
  *   pas pré-approuvé, le clic « Envoyer au client » de la page du devis, contenu affiché, vaut
  *   validation humaine : elle est enregistrée dans la file « À valider » au nom de la personne.
  * - Le PDF est joint à chaque essai, recalculé à partir du contenu figé du devis

@@ -104,7 +104,8 @@ describe("rendu des pages publiques", () => {
     expect(html).toContain("Nettoyage Test SAS");
     expect(html).toContain("123 456 789 00012");
     expect(html).toContain("mailto:contact@nettoyage-test.fr");
-    expect(html).toContain("« Assistant automatique de Nettoyage Test »");
+    expect(html).not.toContain("Assistant automatique");
+    expect(html).toContain("Vous n&#x27;échangez jamais avec une");
     expect(html).toContain("3 ans à compter du dernier contact");
     expect(html).toContain("CNIL");
     expect(html).toContain("Tant que vous n&#x27;avez pas accepté, le pixel n&#x27;est pas chargé du tout");

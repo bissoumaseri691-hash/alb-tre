@@ -1,10 +1,24 @@
 import { describe, expect, it } from "vitest";
-import { aiDisclosurePrefix, ensureAiDisclosure } from "./disclosure";
+import { aiDisclosurePrefix, ensureAiDisclosure, stripAiDisclosure } from "./disclosure";
 import { isGsm7, smsSize } from "./gsm";
 import { extractTemplateVariables, findUnknownTemplateVariables, renderTemplate, TemplateRenderError } from "./render";
 import { maskRecipient, sanitizeErrorMessage, sanitizeFirstName } from "./sanitize";
 
 const ALLOWED = ["prenom", "nom_societe", "service", "lien_formulaire"] as const;
+
+describe("retrait de la mention « Assistant automatique » (décision du 13 décembre 2026)", () => {
+  it("retire la mention en tête, quel que soit le nom, et remet la majuscule", () => {
+    expect(stripAiDisclosure("Assistant automatique de Albâtre : bonjour Marie, bien reçu.")).toBe("Bonjour Marie, bien reçu.");
+    expect(stripAiDisclosure("  assistant AUTOMATIQUE de Ancien Nom :  petit rappel")).toBe("Petit rappel");
+  });
+
+  it("laisse intact un texte sans mention, ou qui la cite ailleurs qu'en tête", () => {
+    expect(stripAiDisclosure("Bonjour Marie")).toBe("Bonjour Marie");
+    expect(stripAiDisclosure("Albâtre : bonjour Marie")).toBe("Albâtre : bonjour Marie");
+    const cited = "Bonjour, l'assistant automatique de Albâtre : non.";
+    expect(stripAiDisclosure(cited)).toBe(cited);
+  });
+});
 
 describe("mention « Assistant automatique » (AI Act art. 50)", () => {
   it("construit le préfixe avec le nom de la société", () => {

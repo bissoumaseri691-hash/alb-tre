@@ -251,7 +251,7 @@ export function createBrevoSmsProvider(opts: BrevoProviderOptions = {}): SmsProv
 // ---------------------------------------------------------------------------
 
 export type FakeEmailProvider = EmailProvider & {
-  sent: Array<{ to: string; subject: string; text: string; idempotencyKey: string; replyTo?: string; headers?: Record<string, string>; attachments?: EmailAttachment[] }>;
+  sent: Array<{ to: string; subject: string; text: string; html?: string; idempotencyKey: string; replyTo?: string; headers?: Record<string, string>; attachments?: EmailAttachment[] }>;
   /** Nombre d'appels à send(), réussis ou non. */
   calls: number;
   /** Fait échouer les `count` prochains appels. */
@@ -294,6 +294,7 @@ export function createFakeEmailProvider(): FakeEmailProvider {
         to: m.to,
         subject: m.subject,
         text: m.text,
+        ...(m.html ? { html: m.html } : {}),
         idempotencyKey: m.idempotencyKey,
         headers: m.headers,
         ...(m.replyTo ? { replyTo: m.replyTo } : {}),

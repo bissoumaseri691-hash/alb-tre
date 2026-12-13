@@ -31,6 +31,7 @@ import {
   sendTemplatedMessage,
   type MessagingDeps,
   type ProspectionTemplateKey,
+  withDe,
 } from "@/lib/messaging";
 import { getSetting } from "@/lib/settings";
 
@@ -90,7 +91,7 @@ function softCase(text: string): string {
 
 /**
  * Modèle et phrase d'accroche, tirés de la source publique du prospect (jamais d'une personne).
- * Syndic : nombre de copropriétés gérées dans la zone (registre national) et un immeuble.
+ * Syndic : copropriétés gérées dans la zone (registre national) et un immeuble, sans chiffre.
  * Société : nom et commune de l'installation (BODACC).
  */
 export function prospectionDraftFor(lead: Pick<Lead, "source" | "city" | "rawPayload">, companyName: string | null): {
@@ -102,11 +103,13 @@ export function prospectionDraftFor(lead: Pick<Lead, "source" | "city" | "rawPay
     const n = typeof p.coproCount === "number" && p.coproCount > 0 ? Math.round(p.coproCount) : null;
     const buildings = Array.isArray(p.buildings) ? (p.buildings as Array<{ name?: unknown }>) : [];
     const building = buildings.map((b) => oneLine(b?.name, 60)).find((name): name is string => Boolean(name));
-    const example = building ? `, dont « ${softCase(building)} »` : "";
-    const managed = n === null ? "des copropriétés" : n === 1 ? "une copropriété" : `${n} copropriétés`;
+    // Ton d'une personne qui connaît le quartier : l'immeuble, pas le décompte du registre.
+    const one = n === 1;
+    const managed = one ? "une copropriété" : n === null ? "des copropriétés" : "plusieurs copropriétés";
+    const example = building ? `${one ? "," : ", dont"} « ${softCase(building)} »` : "";
     return {
       templateKey: "prospection_syndic",
-      accroche: `D'après le registre national des copropriétés, votre cabinet gère ${managed} dans notre secteur${example}.`,
+      accroche: `Votre cabinet gère ${managed} près de chez nous${example}.`,
     };
   }
   const name = oneLine(companyName) ?? oneLine(p.name);
@@ -114,8 +117,8 @@ export function prospectionDraftFor(lead: Pick<Lead, "source" | "city" | "rawPay
   return {
     templateKey: "prospection_entreprise",
     accroche: name
-      ? `Nous avons vu l'installation de ${softCase(name)}${city ? ` à ${softCase(city)}` : ""} : bienvenue, et bon démarrage.`
-      : "Votre entreprise vient de s'installer près de chez nous : bienvenue, et bon démarrage.",
+      ? `J'ai vu passer l'installation ${withDe(softCase(name))}${city ? ` à ${softCase(city)}` : ""}. Bienvenue, et bon démarrage !`
+      : "Votre entreprise vient de s'installer près de chez nous. Bienvenue, et bon démarrage !",
   };
 }
 

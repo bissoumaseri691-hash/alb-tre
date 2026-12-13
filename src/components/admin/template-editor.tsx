@@ -4,7 +4,7 @@ import { useId, useMemo, useState } from "react";
 import { ActionForm, type FormAction } from "@/components/ui/action-form";
 import { Badge } from "@/components/ui/badge";
 import { Alert } from "@/components/ui/feedback";
-import { ensureAiDisclosure } from "@/lib/messaging/disclosure";
+import { stripAiDisclosure } from "@/lib/messaging/disclosure";
 import { smsSize } from "@/lib/messaging/gsm";
 import { renderTemplate } from "@/lib/messaging/render";
 
@@ -36,14 +36,14 @@ export function TemplateEditor({
   saveAction,
   decideAction,
   previewValues,
-  companyName,
   canApprove,
 }: {
   template: EditableTemplate;
   saveAction: FormAction;
   decideAction: FormAction;
   previewValues: Record<string, string>;
-  companyName: string;
+  /** Gardé pour les appelants ; plus utilisé depuis le retrait de la mention « Assistant automatique ». */
+  companyName?: string;
   canApprove: boolean;
 }) {
   const [subject, setSubject] = useState(template.subject ?? "");
@@ -57,10 +57,10 @@ export function TemplateEditor({
     const b = preview(body, previewValues, template.variables);
     const s = isEmail ? preview(subject, previewValues, template.variables) : null;
     return {
-      body: "text" in b ? { text: ensureAiDisclosure(b.text, companyName) } : b,
+      body: "text" in b ? { text: stripAiDisclosure(b.text) } : b,
       subject: s,
     };
-  }, [body, subject, previewValues, template.variables, isEmail, companyName]);
+  }, [body, subject, previewValues, template.variables, isEmail]);
   const size = isSms && "text" in rendered.body ? smsSize(rendered.body.text) : null;
 
   return (
@@ -97,8 +97,7 @@ export function TemplateEditor({
             onChange={(e) => setBody(e.target.value)}
           />
           <p id={ids.vars} className="field-hint">
-            Variables possibles : {template.variables.map((v) => `{{${v}}}`).join(", ")}. La mention « Assistant automatique de{" "}
-            {companyName} » est ajoutée au début si elle manque.
+            Variables possibles : {template.variables.map((v) => `{{${v}}}`).join(", ")}.
           </p>
         </div>
       </ActionForm>

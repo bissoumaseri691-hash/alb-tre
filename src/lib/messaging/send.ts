@@ -16,7 +16,10 @@ import { isMobilePhone, normalizeEmail, normalizePhone } from "@/lib/crm/normali
 import { AGENT_KEYS, INBOUND_SOURCES, type AgentKey, type MessageStatus } from "@/lib/domain";
 import { env } from "@/lib/env";
 import { getSetting, type SettingValue } from "@/lib/settings";
-import { ensureAiDisclosure } from "./disclosure";
+import { stripAiDisclosure } from "./disclosure";
+import { emailAssets } from "./email-assets";
+import { withDe } from "./french";
+import { renderEmailHtml } from "./html";
 import { isAnyOptedOut } from "./opt-out";
 import { ProviderConfigError, type EmailAttachment, type EmailProvider, type SmsProvider } from "./providers";
 import { renderTemplate } from "./render";
@@ -38,7 +41,7 @@ import {
  * 2. modèle (clé, canal) — absent => erreur ;
  * 3. destinataire (email normalisé ou mobile E.164) — absent => `bloque` / `destinataire_absent` ;
  * 4. garde-fous : opposition (contact ou liste `opt_outs`), consentement selon le but, agent arrêté ;
- * 5. rendu + mention « Assistant automatique de … » + pied de page des emails (identité, désinscription) ;
+ * 5. rendu (sans mention « Assistant automatique », retirée le 13 décembre 2026) + pied de page des emails ;
  * 6. modèle non pré-approuvé => `en_attente_validation` + demande dans la file « À valider » ;
  * 7. mode simulation (global ou de l'agent) => `simule`, rien n'est envoyé ;
  * 8. sinon `en_file`, appel au fournisseur avec la clé d'idempotence, puis `envoye` (ou `echec`).
@@ -263,13 +266,13 @@ function footerReason(purpose: SendPurpose | null, companyName: string): string 
   switch (purpose) {
     case "reponse_demande":
     case "relance":
-      return `Vous recevez ce message suite à votre demande auprès de ${companyName}.`;
+      return `Vous recevez ce message suite à votre demande auprès ${withDe(companyName)}.`;
     case "avis":
-      return `Vous recevez ce message car vous êtes client de ${companyName}.`;
+      return `Vous recevez ce message car vous êtes client ${withDe(companyName)}.`;
     case "prospection":
       return "Vous recevez ce message dans le cadre de votre activité professionnelle.";
     default:
-      return `Vous recevez ce message de la part de ${companyName}.`;
+      return `Vous recevez ce message de la part ${withDe(companyName)}.`;
   }
 }
 
@@ -302,7 +305,7 @@ export function buildEmailFooter(company: Company, unsubscribeUrl: string, purpo
     identity,
     footerReason(purpose, company.nom),
     ...(purpose === "prospection" && appUrl ? [prospectionNotice(`${appUrl.replace(/\/+$/, "")}${PRIVACY_PATH}`)] : []),
-    `Pour ne plus recevoir de messages de ${company.nom} : ${unsubscribeUrl}`,
+    `Pour ne plus recevoir de messages ${withDe(company.nom)} : ${unsubscribeUrl}`,
   ].join("\n");
 }
 
@@ -335,7 +338,9 @@ function renderContent(p: {
   };
   const allowed = template.variables.filter((v) => (TEMPLATE_VARIABLES as readonly string[]).includes(v));
 
-  let content = ensureAiDisclosure(renderTemplate(template.body, values, allowed), company.nom);
+  // Aucun message ne porte la mention « Assistant automatique » (voir disclosure.ts) : retirée
+  // aussi des modèles écrits avant ce choix.
+  let content = stripAiDisclosure(renderTemplate(template.body, values, allowed));
   let subject: string | null = null;
   if (input.channel === "email") {
     content += buildEmailFooter(company, unsubscribeUrl, input.purpose, appUrl);
@@ -349,7 +354,7 @@ function renderContent(p: {
  * pour un email, le pied de page de désinscription est rajouté s'il a disparu (modification humaine).
  */
 function finalizeContent(row: Message, company: Company, appUrl: string): string {
-  let content = ensureAiDisclosure(row.content, company.nom);
+  let content = stripAiDisclosure(row.content);
   if (row.channel === "email" && row.recipient && !content.includes(`${UNSUBSCRIBE_PATH}?t=`)) {
     const token = createUnsubscribeToken({ kind: "email", value: row.recipient }, row.createdAt);
     content += buildEmailFooter(company, buildUnsubscribeUrl(appUrl, token), isProspectionTemplate(row.templateKey) ? "prospection" : null, appUrl);
@@ -436,12 +441,32 @@ async function transition(
   return outcomeOf(row);
 }
 
+/**
+ * Version HTML d'un email. Prospection : une lettre de personne à personne, logo sous la
+ * signature. Clients : logo en tête et photo de l'équipe (voir `html.ts`).
+ */
+function emailHtml(row: Message, content: string, subject: string, company: Company): string {
+  const assets = emailAssets(env().APP_URL, company.nom);
+  const prospection = isProspectionTemplate(row.templateKey);
+  return renderEmailHtml({
+    subject,
+    content,
+    companyName: company.nom,
+    inkColor: company.couleurPrincipale,
+    layout: prospection ? "lettre" : "vitrine",
+    logo: assets.logo,
+    ...(prospection ? {} : { hero: assets.equipe }),
+  });
+}
+
 /** Appel au fournisseur pour un message `en_file` que l'on détient, puis enregistrement du résultat. */
 async function callProvider(deps: MessagingDeps, row: Message, company: Company): Promise<SendOutcome> {
   const { db } = deps;
   const recipient = row.recipient;
   if (!recipient) throw new Error(`Message ${row.id} sans destinataire.`);
   const idempotencyKey = row.idempotencyKey ?? `message:${row.id}`;
+  // Message écrit avant le 13 décembre 2026 (nouvel essai, brouillon validé) : sans la mention.
+  const content = stripAiDisclosure(row.content);
 
   let providerId: string;
   try {
@@ -453,10 +478,13 @@ async function callProvider(deps: MessagingDeps, row: Message, company: Company)
         throw new ProviderConfigError("Boîte d'envoi de la prospection non branchée : rien n'est parti (SMTP_HOST, SMTP_USER, SMTP_PASSWORD).");
       }
       const attachments = deps.attachmentsFor ? await deps.attachmentsFor(row) : [];
+      const subject = row.subject ?? `Message de ${company.nom}`;
       const res = await provider.send({
         to: recipient,
-        subject: row.subject ?? `Message de ${company.nom}`,
-        text: row.content,
+        subject,
+        text: content,
+        // Même texte, mis en page aux couleurs de la société ; la version texte reste jointe.
+        html: emailHtml(row, content, subject, company),
         idempotencyKey,
         ...(prospection ? {} : replyToFor(company)),
         headers: emailHeaders(row, env().APP_URL),
@@ -464,7 +492,7 @@ async function callProvider(deps: MessagingDeps, row: Message, company: Company)
       });
       providerId = res.providerId;
     } else if (row.channel === "sms") {
-      const res = await deps.sms.send({ to: recipient, text: row.content, idempotencyKey });
+      const res = await deps.sms.send({ to: recipient, text: content, idempotencyKey });
       providerId = res.providerId;
     } else {
       throw new Error(`Canal non pris en charge : ${row.channel}`);

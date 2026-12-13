@@ -107,7 +107,7 @@ describe("sendTemplatedMessage — envoi réel", () => {
     expect(footer).not.toContain("rue de la Gare");
   });
 
-  it("email : envoyé avec mention IA, pied de page de désinscription et clé d'idempotence", async () => {
+  it("email : envoyé sans mention IA, avec pied de page de désinscription et clé d'idempotence", async () => {
     const { contact, lead } = await setup();
     const out = await sendTemplatedMessage(deps(), input({ contactId: contact.id, leadId: lead.id }));
     expect(out.status).toBe("envoye");
@@ -117,8 +117,9 @@ describe("sendTemplatedMessage — envoi réel", () => {
     expect(sent.to).toBe("marie.durand@exemple.fr");
     expect(sent.idempotencyKey).toBe(`lead:${lead.id}:accuse:email`);
     expect(sent.subject).toBe(`Votre demande – ${COMPANY}`);
-    expect(sent.text.startsWith(PREFIX)).toBe(true);
-    expect(sent.text).toContain("bonjour Marie");
+    // Modèle de test encore écrit avec l'ancienne mention : elle est retirée, la majuscule remise.
+    expect(sent.text.startsWith("Bonjour Marie, merci pour votre demande")).toBe(true);
+    expect(sent.text).not.toContain(PREFIX);
     // Pied de page : identité de l'expéditeur + lien de désinscription valide pour CETTE adresse.
     expect(sent.text).toContain("1 rue de la Gare, 77000 Melun");
     expect(sent.text).toContain(`Pour ne plus recevoir de messages de ${COMPANY} : https://app.exemple.fr/desinscription?t=`);
@@ -152,26 +153,27 @@ describe("sendTemplatedMessage — envoi réel", () => {
     expect(l.firstResponseAt).toEqual(NOW);
   });
 
-  it("SMS : envoyé au mobile E.164, mention IA, sans pied de page", async () => {
+  it("SMS : envoyé au mobile E.164, sans mention IA ni pied de page", async () => {
     const { contact, lead } = await setup();
     const out = await sendTemplatedMessage(deps(), input({ contactId: contact.id, leadId: lead.id }, { channel: "sms" }));
     expect(out.status).toBe("envoye");
     expect(sms.sent).toHaveLength(1);
     expect(sms.sent[0].to).toBe("+33612345678");
-    expect(sms.sent[0].text.startsWith(PREFIX)).toBe(true);
+    expect(sms.sent[0].text.startsWith("Bonjour Marie")).toBe(true);
+    expect(sms.sent[0].text).not.toContain(PREFIX);
     expect(sms.sent[0].text).not.toContain("desinscription");
     expect(email.calls).toBe(0);
   });
 
-  it("impose la mention IA même si le modèle l'a oubliée", async () => {
+  it("aucune mention IA, même si un ancien modèle la contient encore (décision du 13 décembre 2026)", async () => {
     await t.db.delete(templates);
-    await insertTemplate(t.db, { key: "accuse_reception", channel: "sms", body: "Bonjour {{prenom}}, bien reçu." });
+    await insertTemplate(t.db, { key: "accuse_reception", channel: "sms", body: "Assistant automatique de {{nom_societe}} : bonjour {{prenom}}, bien reçu." });
     await insertTemplate(t.db, { key: "accuse_reception", channel: "email", body: "Bonjour {{prenom}}, bien reçu." });
     const { contact, lead } = await setup();
     await sendTemplatedMessage(deps(), input({ contactId: contact.id, leadId: lead.id }, { channel: "sms" }));
     await sendTemplatedMessage(deps(), input({ contactId: contact.id, leadId: lead.id }, { channel: "email" }));
-    expect(sms.sent[0].text).toBe(`${PREFIX} : Bonjour Marie, bien reçu.`);
-    expect(email.sent[0].text.startsWith(`${PREFIX} : Bonjour Marie, bien reçu.`)).toBe(true);
+    expect(sms.sent[0].text).toBe("Bonjour Marie, bien reçu.");
+    expect(email.sent[0].text.startsWith("Bonjour Marie, bien reçu.")).toBe(true);
   });
 
   it("l'appelant ne peut pas imposer le nom de la société ni le lien de désinscription", async () => {
@@ -189,7 +191,7 @@ describe("sendTemplatedMessage — envoi réel", () => {
         { channel: "sms", variables: { prenom: "M", service: "x", nom_societe: "Arnaque", lien_desinscription: "https://pirate.example" } },
       ),
     );
-    expect(sms.sent[0].text.startsWith(PREFIX)).toBe(true);
+    expect(sms.sent[0].text.startsWith("Désinscription https://app.exemple.fr/desinscription?t=")).toBe(true);
     expect(sms.sent[0].text).not.toContain("Arnaque");
     expect(sms.sent[0].text).not.toContain("pirate");
     expect(sms.sent[0].text).toContain("https://app.exemple.fr/desinscription?t=");
@@ -378,7 +380,7 @@ describe("sendTemplatedMessage — validation humaine et simulation", () => {
     expect(approval.summary).toContain("Marie");
     expect(approval.summary).not.toMatch(/@|\d{2}/);
     expect(approval.preview).toMatchObject({ channel: "email", templateKey: "accuse_reception" });
-    expect(String(approval.preview.content).startsWith(PREFIX)).toBe(true);
+    expect(String(approval.preview.content)).not.toContain(PREFIX);
 
     const row = await messageRow(out.messageId);
     expect(row.approvalId).toBe(out.approvalId);
@@ -404,7 +406,7 @@ describe("sendTemplatedMessage — validation humaine et simulation", () => {
     expect(out.status).toBe("simule");
     nothingSent();
     const row = await messageRow(out.messageId);
-    expect(row.content.startsWith(PREFIX)).toBe(true);
+    expect(row.content).not.toContain(PREFIX);
     expect(row.sentAt).toBeNull();
     const [l] = await t.db.select().from(leads).where(eq(leads.id, lead.id));
     expect(l.firstResponseAt).toBeNull();
@@ -565,7 +567,9 @@ describe("sendApprovedMessage", () => {
     const sent = await sendApprovedMessage(deps(), { messageId: out.messageId, approverId: OWNER });
     expect(sent).toEqual({ messageId: out.messageId, status: "envoye" });
     expect(email.sent).toHaveLength(1);
-    expect(email.sent[0].text.startsWith(PREFIX)).toBe(true);
+    // Brouillon écrit avec l'ancienne mention : elle ne part pas.
+    expect(email.sent[0].text.startsWith("Bonjour")).toBe(true);
+    expect(email.sent[0].text).not.toContain(PREFIX);
     expect(email.sent[0].text).toContain("/desinscription?t=");
 
     const again = await sendApprovedMessage(deps(), { messageId: out.messageId, approverId: OWNER });
@@ -575,13 +579,13 @@ describe("sendApprovedMessage", () => {
     expect(l.firstResponseAt).toEqual(NOW);
   });
 
-  it("validation « modifie » : la mention IA et le pied de page sont réimposés", async () => {
+  it("validation « modifie » : le pied de page est réimposé, sans mention IA", async () => {
     const { out, approvalId } = await pendingMessage();
     await t.db.update(approvals).set({ status: "modifie" }).where(eq(approvals.id, approvalId));
     await t.db.update(messages).set({ content: "Bonjour Marie, texte modifié par le dirigeant." }).where(eq(messages.id, out.messageId));
     await sendApprovedMessage(deps(), { messageId: out.messageId, approverId: OWNER });
     const text = email.sent[0].text;
-    expect(text.startsWith(`${PREFIX} : Bonjour Marie, texte modifié par le dirigeant.`)).toBe(true);
+    expect(text.startsWith("Bonjour Marie, texte modifié par le dirigeant.")).toBe(true);
     expect(text).toContain(`Pour ne plus recevoir de messages de ${COMPANY} : https://app.exemple.fr/desinscription?t=`);
     expect((await messageRow(out.messageId)).content).toBe(text);
   });

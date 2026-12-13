@@ -22,7 +22,7 @@ Revue faite le 5 décembre 2026 (étape 7 d'`ETAT.md`), sur le code de la phase 
 | Injection de HTML | Un seul `dangerouslySetInnerHTML` : les données structurées du site (JSON-LD), sérialisées par `serializeJsonLd` qui échappe `<`, `>`, `&` et les séparateurs de ligne (test dédié). L'aperçu du récapitulatif est servi avec une politique de sécurité qui interdit tout script. | `src/lib/site/identity.ts`, `src/app/(dashboard)/reglages/recapitulatif/route.ts` |
 | En-têtes HTTP | `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy` ; en-tête `X-Powered-By` retiré. | `next.config.ts` |
 | IA | Le texte du client est encadré comme une donnée, jamais comme une instruction. La sortie est validée par un schéma sans prix ni action. Chaque appel est journalisé (entrée, sortie, modèle, coût) et un plafond mensuel s'applique. | `src/lib/ai`, `src/agents/collecte` |
-| Messages sortants | Passent par la file « À valider », sauf les modèles pré-approuvés. Chaque message commence par « Assistant automatique de … ». Une opposition bloque tout envoi. Le mode simulation est activé par défaut. | `src/lib/messaging` |
+| Messages sortants | Passent par la file « À valider », sauf les modèles pré-approuvés. Aucun ne porte la mention « Assistant automatique » (retirée le 13 décembre 2026, voir `lib/messaging/disclosure.ts`). Une opposition bloque tout envoi. Le mode simulation est activé par défaut. | `src/lib/messaging` |
 
 ## Corrigé pendant la revue
 

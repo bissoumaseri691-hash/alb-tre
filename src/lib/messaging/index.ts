@@ -93,3 +93,8 @@ export {
   type UnsubscribeTarget,
 } from "./unsubscribe";
 export { maskEmail, maskPhone, maskRecipient, sanitizeErrorMessage, sanitizeFirstName } from "./sanitize";
+export { renderEmailHtml, type EmailHtmlInput } from "./html";
+export { withDe } from "./french";
+export { emailAssets } from "./email-assets";
+export { EMAIL_CONTENT_WIDTH, type EmailImage, type EmailLayout } from "./html";
+export { stripAiDisclosure } from "./disclosure";

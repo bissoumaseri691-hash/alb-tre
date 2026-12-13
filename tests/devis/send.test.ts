@@ -246,7 +246,8 @@ describe("envoi au client", () => {
     expect(email.calls).toBe(0);
     const [message] = await sendMessagesOf(q.id);
     expect(message).toMatchObject({ status: "simule", templateKey: "devis_envoi", channel: "email" });
-    expect(message.content.startsWith("Assistant automatique de Albâtre")).toBe(true);
+    expect(message.content.startsWith("Bonjour")).toBe(true);
+    expect(message.content).not.toContain("Assistant automatique");
     // Modèle non pré-approuvé : le clic vaut validation, enregistrée au nom de la personne.
     const [approval] = await t.db.select().from(approvals).where(eq(approvals.objectId, message.id));
     expect(approval).toMatchObject({ type: "message", status: "valide", decidedBy: ownerId });

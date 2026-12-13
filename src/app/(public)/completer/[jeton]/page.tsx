@@ -74,7 +74,7 @@ export default async function CompleterPage({ params }: PageProps) {
               qu&apos;une minute.
             </p>
             <p className="text-sm text-muted-foreground">
-              Ce lien vous a été envoyé par l&apos;assistant automatique de {name}.
+              Ce lien vous a été envoyé par {name}.
             </p>
           </header>
           <ComplementForm

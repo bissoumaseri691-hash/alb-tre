@@ -272,7 +272,7 @@ Chaque règle ci-dessous a un garde-fou codé dans le système, pas seulement un
 
 | Règle | Ce que le système fait |
 | --- | --- |
-| AI Act, article 50 (applicable depuis le 2 août 2026) : dire qu'on échange avec une IA | Tout message automatique et le chat du site commencent par « Assistant automatique de `[NOM_SOCIETE]` » |
+| AI Act, article 50 (applicable depuis le 2 août 2026) : dire qu'on échange avec une IA | Aucun client n'échange avec une IA : messages automatiques = modèles rédigés par l'équipe, texte écrit par l'IA toujours relu et validé avant envoi. Mention « Assistant automatique » retirée le 13 décembre 2026 (décision du dirigeant) ; elle redevient obligatoire pour un message écrit par l'IA envoyé sans relecture ou pour un chat avec une IA |
 | Démarchage téléphonique des particuliers sans consentement préalable interdit depuis le 11 août 2026 | Aucune source de prospects particuliers ; bouton « Appeler » affiché seulement pour une demande entrante ou un contact pro |
 | Email de prospection B2B : permis s'il concerne la profession du destinataire, avec information et désinscription simple | Lien de désinscription dans chaque email, contrôle de `opt_outs` avant envoi, expéditeur identifiable |
 | Email aux particuliers : consentement préalable, sauf client existant pour des services analogues | Champ consentement par contact ; envoi bloqué sinon |
