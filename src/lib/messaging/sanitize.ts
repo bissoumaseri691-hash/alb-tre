@@ -40,6 +40,7 @@ export function sanitizeErrorMessage(err: unknown, maxLength = 300): string {
       e.ANTHROPIC_API_KEY,
       e.META_APP_SECRET,
       e.META_PAGE_ACCESS_TOKEN,
+      e.SMTP_PASSWORD,
     ]) {
       if (secret && secret.length >= 6) text = text.split(secret).join("***");
     }

@@ -46,14 +46,16 @@ export class ProviderConfigError extends Error {
   }
 }
 
+const PROVIDER_NAMES = { resend: "Resend", brevo: "Brevo", smtp: "Boîte email (SMTP)" } as const;
+
 /** Erreur renvoyée par le fournisseur. Le message est nettoyé (ni secret, ni coordonnées). */
 export class ProviderError extends Error {
   constructor(
-    public readonly provider: "resend" | "brevo",
+    public readonly provider: "resend" | "brevo" | "smtp",
     message: string,
     public readonly status: number | null = null,
   ) {
-    super(sanitizeErrorMessage(`${provider === "resend" ? "Resend" : "Brevo"} : ${message}`));
+    super(sanitizeErrorMessage(`${PROVIDER_NAMES[provider]} : ${message}`));
     this.name = "ProviderError";
   }
 }

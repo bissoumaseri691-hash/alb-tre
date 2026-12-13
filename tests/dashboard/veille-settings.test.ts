@@ -1,5 +1,7 @@
 /** Réglages > « Veille B2B » : codes NAF recherchés et exclus, sociétés sans salarié. */
+import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { settings } from "@/db/schema";
 import { createTestDb, type TestDb } from "@/db/testing";
 import { insertUser } from "@/lib/crm/test-fixtures";
 import { parseNafLines, saveVeilleSettings } from "@/lib/dashboard/veille-settings";
@@ -55,6 +57,8 @@ describe("enregistrement", () => {
       ],
       nafExclus: [{ code: "81.2", libelle: "Nettoyage" }],
       ecarterSansSalarie: true,
+      // Champ absent du formulaire : la valeur en place est gardée (20 par défaut).
+      emailsProspectionParJour: 20,
     });
     const bad = await saveVeilleSettings(t.db, owner, form([["nafCibles", "Commerce"], ["nafExclus", ""]]));
     expect(bad).toMatchObject({ ok: false });
@@ -62,6 +66,23 @@ describe("enregistrement", () => {
     // Case décochée : absente du formulaire.
     await saveVeilleSettings(t.db, owner, form([["nafCibles", "47 Commerce"], ["nafExclus", ""]]));
     expect(await getSetting(t.db, "veille")).toMatchObject({ nafExclus: [], ecarterSansSalarie: false });
+  });
+
+  it("plafond d'emails de prospection par jour : entier de 0 à 100", async () => {
+    expect(await saveVeilleSettings(t.db, owner, form([["nafCibles", "47 Commerce"], ["emailsProspectionParJour", "5"]]))).toMatchObject({ ok: true });
+    expect((await getSetting(t.db, "veille")).emailsProspectionParJour).toBe(5);
+    for (const bad of ["abc", "-1", "2.5", "500"]) {
+      expect(await saveVeilleSettings(t.db, owner, form([["nafCibles", "47 Commerce"], ["emailsProspectionParJour", bad]]))).toMatchObject({ ok: false });
+    }
+    expect((await getSetting(t.db, "veille")).emailsProspectionParJour).toBe(5);
+    await saveVeilleSettings(t.db, owner, form([["nafCibles", "47 Commerce"], ["emailsProspectionParJour", "0"]]));
+    expect((await getSetting(t.db, "veille")).emailsProspectionParJour).toBe(0);
+  });
+
+  it("réglage enregistré avant le plafond (sans le champ) : relu avec 20 par défaut", async () => {
+    await t.db.update(settings).set({ value: { nafCibles: [], nafExclus: [], ecarterSansSalarie: false } }).where(eq(settings.key, "veille"));
+    expect((await getSetting(t.db, "veille")).emailsProspectionParJour).toBe(20);
+    await saveVeilleSettings(t.db, owner, form([["nafCibles", "47 Commerce"], ["nafExclus", ""]]));
   });
 
   it("un employé ne peut rien modifier", async () => {

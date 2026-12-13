@@ -380,6 +380,12 @@ export const VeilleSettingsSchema = z.object({
   nafExclus: z.array(NafEntrySchema).max(80),
   /** Écarter les sociétés sans salarié. Non par défaut : une boutique sans salarié a aussi une vitrine. */
   ecarterSansSalarie: z.boolean(),
+  /**
+   * Emails de prospection préparés par jour, au plus (5b-2). Protège la réputation de la boîte
+   * d'envoi (une boîte neuve chez IONOS : 50 emails par heure la première semaine). 0 : coupé.
+   * Facultatif en base (réglage enregistré avant le 13 décembre 2026) : 20 par défaut.
+   */
+  emailsProspectionParJour: z.number().int().min(0).max(100).default(20),
 });
 
 export const SETTINGS_SCHEMAS = {
@@ -596,5 +602,6 @@ export const SETTINGS_DEFAULTS: { [K in SettingKey]: SettingValue<K> } = {
       { code: "62", libelle: "Informatique" },
     ],
     ecarterSansSalarie: false,
+    emailsProspectionParJour: 20,
   },
 };

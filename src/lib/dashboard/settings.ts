@@ -13,7 +13,7 @@ import { whatsappRecipient } from "@/lib/notify/callback";
 import { can, type CurrentUser } from "@/lib/auth";
 import { normalizeEmail, normalizePhone } from "@/lib/crm";
 import { GeocodingError, NoActiveServiceAreaError, getActiveServiceArea, updateServiceArea, type Geocoder } from "@/lib/geo";
-import { TEMPLATE_KEYS, TEMPLATE_LABELS, TEMPLATE_VARIABLES, findUnknownTemplateVariables } from "@/lib/messaging";
+import { TEMPLATE_KEYS, TEMPLATE_LABELS, TEMPLATE_VARIABLES, findUnknownTemplateVariables, isProspectionTemplate } from "@/lib/messaging";
 import { resolveMetaTarget } from "@/lib/meta/mapping";
 import { getSetting, updateSetting, type SettingKey, type SettingValue } from "@/lib/settings";
 import { actionError, actionErrorFromZod, actionOk, type ActionResult } from "./context";
@@ -356,6 +356,9 @@ export async function decideTemplate(db: Db, actor: Actor, form: FormData, now: 
       if (!row.approvedAt) return actionOk("Ce modèle n'était pas pré-approuvé.");
       await tx.update(templates).set({ approvedAt: null, approvedBy: null }).where(eq(templates.id, id));
       return actionOk("Approbation retirée : chaque envoi passera par « À valider ».");
+    }
+    if (isProspectionTemplate(row.key)) {
+      return actionError("Un email de prospection se relit et se valide toujours un par un dans « À valider » : ce modèle ne peut pas être pré-approuvé.");
     }
     if (row.updatedAt.toISOString() !== seen) {
       return actionError("Ce modèle a été modifié depuis l'affichage : rechargez la page et relisez-le avant de l'approuver.");

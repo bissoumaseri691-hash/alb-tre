@@ -3,6 +3,7 @@ import { z } from "zod";
 import { approvals, messages, users, type Approval } from "@/db/schema";
 import type { Db, DbOrTx } from "@/db/types";
 import { recordLeadEvent } from "@/lib/crm";
+import { isMessageApprovalType } from "@/lib/domain";
 import { ApprovalAlreadyDecidedError, ApprovalNotFoundError, ApprovalValidationError } from "./errors";
 
 /**
@@ -179,7 +180,7 @@ export async function decideApproval(
     const edit: Record<string, string> = {};
     if (data.decision === "modifie" && editedContent) {
       edit.editedContent = editedContent;
-      if (current.type === "message") {
+      if (isMessageApprovalType(current.type)) {
         const { subjectApplied } = await applyMessageEdit(tx, current, editedContent, editedSubject, now);
         if (subjectApplied && editedSubject) edit.editedSubject = editedSubject;
       } else if (editedSubject) {

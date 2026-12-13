@@ -459,6 +459,7 @@ describe("listApprovals / countPendingApprovals", () => {
         "createdAt",
         "decidedAt",
         "id",
+        "leadCompanyName",
         "leadFirstName",
         "leadId",
         "leadService",
@@ -690,7 +691,6 @@ describe("processApprovalDecision — autres types (phases suivantes)", () => {
     for (const [type, objectType] of [
       ["pub", "ad"],
       ["budget", "budget"],
-      ["email_prospection", "prospect"],
       ["reponse_avis", "review"],
     ] as const) {
       const approval = await otherApproval({ type, objectType });

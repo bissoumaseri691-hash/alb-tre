@@ -2,6 +2,7 @@ import "server-only";
 import { z } from "zod";
 import type { Db } from "@/db/types";
 import type { CurrentUser } from "@/lib/auth";
+import { isMessageApprovalType } from "@/lib/domain";
 import {
   APPROVAL_COMMENT_MAX_LENGTH,
   APPROVAL_CONTENT_MAX_LENGTH,
@@ -120,7 +121,7 @@ const MessagePreviewSchema = z.object({
 
 /** Aperçu enregistré en base (JSON) : validé avant affichage, ignoré s'il est illisible. */
 export function messagePreviewOf(item: Pick<ApprovalListItem, "type" | "preview">): MessagePreview | null {
-  if (item.type !== "message") return null;
+  if (!isMessageApprovalType(item.type)) return null;
   const parsed = MessagePreviewSchema.safeParse(item.preview);
   if (!parsed.success) return null;
   const p = parsed.data;
@@ -205,7 +206,7 @@ export function toApprovalCard(item: ApprovalListItem): ApprovalCard {
     statusLabel: APPROVAL_STATUS_LABELS[item.status] ?? item.status,
     comment: item.comment,
     lead: item.leadId
-      ? { id: item.leadId, name: displayName({ firstName: item.leadFirstName }, "Sans prénom"), service: serviceLabel(item.leadService) }
+      ? { id: item.leadId, name: displayName({ firstName: item.leadFirstName }, item.leadCompanyName?.trim() || "Sans prénom"), service: serviceLabel(item.leadService) }
       : null,
     message: messagePreviewOf(item),
     quote: quotePreviewOf(item),

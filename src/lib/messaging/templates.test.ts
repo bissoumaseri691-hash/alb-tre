@@ -32,6 +32,10 @@ const WORST_CASE = {
   numero_devis: "D2026-0001",
   lien_avis: "https://g.page/r/CQx1234567890abcdEBM/review",
   message_devis: "Nous vous remercions de votre demande et vous prions de trouver ci-joint notre devis.",
+  nom_entreprise: "Cabinet Exemple Gestion Immobilière",
+  accroche: "D'après le registre national des copropriétés, votre cabinet gère 12 copropriétés dans notre secteur.",
+  signature: "Marie-Christine Durand",
+  lien_site: "https://www.exemple-nettoyage.fr",
 };
 
 describe("modèles par défaut", () => {

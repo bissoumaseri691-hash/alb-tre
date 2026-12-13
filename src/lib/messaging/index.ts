@@ -21,6 +21,13 @@ export {
   type SmsMessage,
   type SmsProvider,
 } from "./providers";
+export {
+  createSmtpEmailProvider,
+  DEFAULT_SMTP_PORT,
+  isSmtpConfigured,
+  type SmtpProviderOptions,
+  type SmtpTransportLike,
+} from "./smtp";
 export { aiDisclosurePrefix, ensureAiDisclosure } from "./disclosure";
 export { extractTemplateVariables, findUnknownTemplateVariables, renderTemplate, TemplateRenderError } from "./render";
 export {
@@ -41,12 +48,15 @@ export {
 } from "./channel";
 export {
   DEFAULT_TEMPLATES,
+  isProspectionTemplate,
+  PROSPECTION_TEMPLATE_KEYS,
   seedDefaultTemplates,
   SYSTEM_TEMPLATE_VARIABLES,
   TEMPLATE_KEYS,
   TEMPLATE_LABELS,
   TEMPLATE_VARIABLES,
   type DefaultTemplate,
+  type ProspectionTemplateKey,
   type TemplateKey,
   type TemplateVariable,
 } from "./templates";

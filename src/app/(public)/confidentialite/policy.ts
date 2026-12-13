@@ -83,9 +83,9 @@ export const PURPOSES: readonly Purpose[] = [
   },
   {
     purpose:
-      "Prospection des professionnels par email (entreprises, syndics, artisans), à partir de sources publiques officielles.",
+      "Prospection des professionnels par email (entreprises, syndics), repérés dans des sources publiques officielles (registre national des copropriétés, BODACC, annuaire des entreprises). L'adresse est celle que l'entreprise publie elle-même, sur son site de préférence ; chaque email est relu et envoyé par une personne de l'équipe.",
     legalBasis:
-      "Intérêt légitime (art. 6.1.f) : message en rapport avec la profession du destinataire, désinscription en un clic.",
+      "Intérêt légitime (art. 6.1.f) : message en rapport avec la profession du destinataire, désinscription en un clic, jamais d'envoi aux entreprises opposées à la prospection commerciale."
   },
   {
     purpose:
@@ -194,6 +194,12 @@ export const SUBPROCESSORS: readonly Subprocessor[] = [
     role: "Envoi des emails",
     data: "Adresse email et contenu du message",
     location: "Envoi depuis l'UE (Irlande) ; données du compte aux États-Unis",
+  },
+  {
+    name: "IONOS",
+    role: "Boîte email de la société : réponses des clients, emails de prospection aux professionnels",
+    data: "Adresse email et contenu du message",
+    location: "Union européenne",
   },
   {
     name: "Brevo",

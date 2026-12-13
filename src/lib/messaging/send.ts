@@ -18,10 +18,10 @@ import { env } from "@/lib/env";
 import { getSetting, type SettingValue } from "@/lib/settings";
 import { ensureAiDisclosure } from "./disclosure";
 import { isAnyOptedOut } from "./opt-out";
-import type { EmailAttachment, EmailProvider, SmsProvider } from "./providers";
+import { ProviderConfigError, type EmailAttachment, type EmailProvider, type SmsProvider } from "./providers";
 import { renderTemplate } from "./render";
 import { maskRecipient, sanitizeErrorMessage, sanitizeFirstName } from "./sanitize";
-import { SYSTEM_TEMPLATE_VARIABLES, TEMPLATE_LABELS, TEMPLATE_VARIABLES, type TemplateKey } from "./templates";
+import { isProspectionTemplate, SYSTEM_TEMPLATE_VARIABLES, TEMPLATE_LABELS, TEMPLATE_VARIABLES, type TemplateKey } from "./templates";
 import {
   UNSUBSCRIBE_PATH,
   buildOneClickUnsubscribeUrl,
@@ -46,7 +46,9 @@ import {
  * Règles de consentement (volontairement strictes) :
  * - `reponse_demande` : consentement enregistré OU contact professionnel, ET (si un lead est donné)
  *   lead issu d'une source entrante (Meta Lead Ads, site) ;
- * - `prospection` : uniquement vers un contact professionnel (B2B) ;
+ * - `prospection` : uniquement vers un contact professionnel (B2B), toujours par la file de
+ *   validation (même si le modèle a été approuvé), et envoyé par la boîte de la société
+ *   (`prospectionEmail`, SMTP), jamais par Resend ;
  * - `relance` et `avis` : consentement enregistré obligatoire (l'exception « client existant pour
  *   des services analogues » n'est pas appliquée automatiquement).
  */
@@ -87,7 +89,15 @@ export type MessagingDeps = {
    * du devis, retrouvé par la clé d'idempotence `devis:<id>:envoi`). Jamais stockées dans `messages`.
    */
   attachmentsFor?: (row: Message) => Promise<EmailAttachment[]>;
+  /**
+   * Envoi des emails de prospection B2B (boîte de la société, SMTP). Absent : un email de
+   * prospection validé passe en `echec` avec un message clair ; il ne part jamais par `email`.
+   */
+  prospectionEmail?: EmailProvider;
 };
+
+/** Page de la politique de confidentialité (information RGPD art. 14 dans la prospection). */
+export const PRIVACY_PATH = "/confidentialite";
 
 /** Motifs de blocage enregistrés dans `messages.status_detail`. */
 export const BLOCK_REASONS = {
@@ -263,8 +273,19 @@ function footerReason(purpose: SendPurpose | null, companyName: string): string 
   }
 }
 
+/**
+ * Information due à un professionnel dont l'adresse n'a pas été recueillie auprès de lui
+ * (RGPD art. 14) : source, finalité, base légale, durée de conservation et droits.
+ */
+function prospectionNotice(privacyUrl: string): string {
+  return [
+    "Votre adresse professionnelle provient d'une source publique (site ou annuaire de votre entreprise). Elle sert seulement à vous présenter nos services (intérêt légitime) et n'est gardée que 3 ans au plus sans réponse.",
+    `Vos droits et notre politique de confidentialité : ${privacyUrl}`,
+  ].join("\n");
+}
+
 /** Pied de page des emails : identité de l'expéditeur et lien de désinscription. */
-export function buildEmailFooter(company: Company, unsubscribeUrl: string, purpose: SendPurpose | null): string {
+export function buildEmailFooter(company: Company, unsubscribeUrl: string, purpose: SendPurpose | null, appUrl?: string): string {
   const identity = [
     company.nom,
     company.raisonSociale && company.raisonSociale !== company.nom ? company.raisonSociale : null,
@@ -280,6 +301,7 @@ export function buildEmailFooter(company: Company, unsubscribeUrl: string, purpo
     "-- ",
     identity,
     footerReason(purpose, company.nom),
+    ...(purpose === "prospection" && appUrl ? [prospectionNotice(`${appUrl.replace(/\/+$/, "")}${PRIVACY_PATH}`)] : []),
     `Pour ne plus recevoir de messages de ${company.nom} : ${unsubscribeUrl}`,
   ].join("\n");
 }
@@ -316,7 +338,7 @@ function renderContent(p: {
   let content = ensureAiDisclosure(renderTemplate(template.body, values, allowed), company.nom);
   let subject: string | null = null;
   if (input.channel === "email") {
-    content += buildEmailFooter(company, unsubscribeUrl, input.purpose);
+    content += buildEmailFooter(company, unsubscribeUrl, input.purpose, appUrl);
     subject = template.subject ? renderTemplate(template.subject, values, allowed) : `Message de ${company.nom}`;
   }
   return { subject, content };
@@ -330,7 +352,7 @@ function finalizeContent(row: Message, company: Company, appUrl: string): string
   let content = ensureAiDisclosure(row.content, company.nom);
   if (row.channel === "email" && row.recipient && !content.includes(`${UNSUBSCRIBE_PATH}?t=`)) {
     const token = createUnsubscribeToken({ kind: "email", value: row.recipient }, row.createdAt);
-    content += buildEmailFooter(company, buildUnsubscribeUrl(appUrl, token), null);
+    content += buildEmailFooter(company, buildUnsubscribeUrl(appUrl, token), isProspectionTemplate(row.templateKey) ? "prospection" : null, appUrl);
   }
   return content;
 }
@@ -355,6 +377,10 @@ function emailHeaders(row: Message, appUrl: string): Record<string, string> | un
 }
 
 function approvalSummary(templateKey: string, channel: "email" | "sms", contact: Contact): string {
+  if (isProspectionTemplate(templateKey)) {
+    const company = (contact.companyName ?? "").replace(/\s+/g, " ").trim().slice(0, 80) || "un professionnel";
+    return `Email de prospection à ${company} : à relire avant envoi, il partira de la boîte de la société.`;
+  }
   const label = TEMPLATE_LABELS[templateKey as TemplateKey] ?? `Message « ${templateKey} »`;
   const who = sanitizeFirstName(contact.firstName) ?? "un contact";
   return `${label} par ${channel === "email" ? "email" : "SMS"} à ${who} : modèle non pré-approuvé, validation requise avant envoi.`;
@@ -420,13 +446,19 @@ async function callProvider(deps: MessagingDeps, row: Message, company: Company)
   let providerId: string;
   try {
     if (row.channel === "email") {
+      // Prospection : boîte de la société uniquement ; les réponses y reviennent sans Reply-To.
+      const prospection = isProspectionTemplate(row.templateKey);
+      const provider = prospection ? deps.prospectionEmail : deps.email;
+      if (!provider) {
+        throw new ProviderConfigError("Boîte d'envoi de la prospection non branchée : rien n'est parti (SMTP_HOST, SMTP_USER, SMTP_PASSWORD).");
+      }
       const attachments = deps.attachmentsFor ? await deps.attachmentsFor(row) : [];
-      const res = await deps.email.send({
+      const res = await provider.send({
         to: recipient,
         subject: row.subject ?? `Message de ${company.nom}`,
         text: row.content,
         idempotencyKey,
-        ...replyToFor(company),
+        ...(prospection ? {} : replyToFor(company)),
         headers: emailHeaders(row, env().APP_URL),
         ...(attachments.length > 0 ? { attachments } : {}),
       });
@@ -616,15 +648,16 @@ export async function sendTemplatedMessage(deps: MessagingDeps, rawInput: SendTe
   const mode = await resolveMode(deps, input.agent, now);
   if (!mode.canRun) return record({ ...base, status: "bloque", statusDetail: BLOCK_REASONS.agentArrete });
 
-  // 6. Modèle non pré-approuvé : file de validation, rien ne part.
-  if (!template.approvedAt) {
+  // 6. Modèle non pré-approuvé, ou prospection (toujours validée un par un) : file de validation.
+  const prospection = input.purpose === "prospection" || isProspectionTemplate(input.templateKey);
+  if (!template.approvedAt || prospection) {
     const outcome = await db.transaction(async (tx) => {
       const row = await insertMessage(tx, { ...base, status: "en_attente_validation" });
       if (!row) return null;
       const [approval] = await tx
         .insert(approvals)
         .values({
-          type: "message",
+          type: prospection ? "email_prospection" : "message",
           objectType: "message",
           objectId: row.id,
           leadId: input.leadId,

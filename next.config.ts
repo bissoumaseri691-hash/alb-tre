@@ -9,7 +9,7 @@ import { withSentryConfig } from "@sentry/nextjs/config";
 const nextConfig: NextConfig = {
   cacheComponents: false,
   // Les paquets serveur lourds ou natifs ne doivent pas être bundlés.
-  serverExternalPackages: ["postgres", "@electric-sql/pglite"],
+  serverExternalPackages: ["postgres", "@electric-sql/pglite", "nodemailer"],
   poweredByHeader: false,
   experimental: {
     serverActions: {

@@ -14,6 +14,7 @@ type NafEntry = SettingValue<"veille">["nafCibles"][number];
 /** Une ligne : « 47.73Z Pharmacies », « 47 — Commerce », « 4773Z : Pharmacies ». */
 const LINE_RE = /^(\d{2}(?:\.?\d{1,2}[A-Za-z]?)?)\s*(?:[—–:-]\s*)?(\S.*)$/;
 export const MAX_NAF_LINES = 80;
+export const MAX_PROSPECTION_EMAILS_PER_DAY = 100;
 
 /** Lignes lisibles (code en majuscules, libellé coupé à 80 caractères) et lignes refusées. */
 export function parseNafLines(text: string): { entries: NafEntry[]; invalid: string[] } {
@@ -48,10 +49,16 @@ export async function saveVeilleSettings(db: Db, actor: Actor, form: FormData): 
     return actionError(`Ligne illisible dans les activités exclues : « ${exclus.invalid[0]} ». Écrivez le code puis le libellé, ex. « 81.2 Nettoyage ».`, { nafExclus: "Code NAF puis libellé." });
   }
   if (cibles.entries.length > MAX_NAF_LINES || exclus.entries.length > MAX_NAF_LINES) return actionError(`${MAX_NAF_LINES} lignes au plus par liste.`);
-  await updateSetting(db, "veille", actor.id, () => ({
+  const perDayRaw = String(values.emailsProspectionParJour ?? "").trim();
+  const perDay = perDayRaw === "" ? null : Number(perDayRaw);
+  if (perDay !== null && (!Number.isInteger(perDay) || perDay < 0 || perDay > MAX_PROSPECTION_EMAILS_PER_DAY)) {
+    return actionError(`Emails de prospection par jour : un nombre entier de 0 à ${MAX_PROSPECTION_EMAILS_PER_DAY}.`, { emailsProspectionParJour: `De 0 à ${MAX_PROSPECTION_EMAILS_PER_DAY}.` });
+  }
+  await updateSetting(db, "veille", actor.id, (current) => ({
     nafCibles: cibles.entries,
     nafExclus: exclus.entries,
     ecarterSansSalarie: values.ecarterSansSalarie === "on",
+    emailsProspectionParJour: perDay ?? current.emailsProspectionParJour,
   }));
   return actionOk("Réglages de la veille enregistrés : ils s'appliquent dès la prochaine collecte.");
 }

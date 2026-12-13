@@ -4,7 +4,7 @@ import { getDb } from "@/db";
 import { createAnthropicLlmClient, type LlmClient } from "@/lib/ai";
 import { env } from "@/lib/env";
 import { createGeoplateformeGeocoder } from "@/lib/geo";
-import { createBrevoSmsProvider, createResendEmailProvider } from "@/lib/messaging";
+import { createBrevoSmsProvider, createResendEmailProvider, createSmtpEmailProvider } from "@/lib/messaging";
 import { createMetaGraphClient, type MetaGraphClient } from "@/lib/meta";
 import { createTelegramClient } from "@/lib/notify";
 import { captureError } from "@/lib/observability";
@@ -73,7 +73,15 @@ export function createRuntimeDeps(): RuntimeDeps {
     llm: createLazyLlmClient(),
     geocoder: createGeoplateformeGeocoder(),
     // Pièces jointes : PDF du devis pour un email `devis_envoi` validé dans la file « À valider ».
-    messaging: { db, email: createResendEmailProvider(), sms: createBrevoSmsProvider(), now, attachmentsFor: createQuoteAttachmentResolver(db) },
+    // Prospection B2B : boîte de la société chez IONOS (SMTP), jamais Resend.
+    messaging: {
+      db,
+      email: createResendEmailProvider(),
+      sms: createBrevoSmsProvider(),
+      prospectionEmail: createSmtpEmailProvider(),
+      now,
+      attachmentsFor: createQuoteAttachmentResolver(db),
+    },
     telegram: createTelegramClient(),
     graph: createMetaGraphClient(),
     appUrl: env().APP_URL,

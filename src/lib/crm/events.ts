@@ -41,6 +41,7 @@ export const LEAD_EVENT_LABELS: Record<string, string> = {
   complement_impossible: "Complément impossible à demander",
   complement_incomplet: "Complément reçu mais incomplet",
   message_bloque: "Message non envoyé",
+  email_prospection_prepare: "Email de prospection préparé (à valider)",
   envoi_differe: "Envoi reporté",
   sortie_ia_invalide: "Sortie IA invalide",
   agent_bloque: "Agent arrêté ou plafond IA atteint",

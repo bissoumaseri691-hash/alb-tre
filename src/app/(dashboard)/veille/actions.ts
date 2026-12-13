@@ -2,6 +2,10 @@
 
 import { revalidatePath } from "next/cache";
 import { getDb } from "@/db";
+import { createRuntimeDeps } from "@/inngest/deps";
+import { env } from "@/lib/env";
+import { isSmtpConfigured } from "@/lib/messaging";
+import { ProspectionError, prepareProspectEmail } from "@/lib/veille/prospection";
 import { runAction } from "@/lib/dashboard/actions";
 import { actionError, actionOk, requirePermission, type ActionResult, type ActionState } from "@/lib/dashboard/context";
 import { ProspectError, callProspect, dismissProspect, enrichProspect } from "@/lib/dashboard/veille";
@@ -34,6 +38,36 @@ export async function dismissProspectAction(_prev: ActionState, form: FormData):
     }
     revalidatePath("/veille");
     return actionOk("Prospect écarté.");
+  });
+}
+
+/**
+ * « Préparer un email » : brouillon dans « À valider » (rien ne part avant votre accord), puis
+ * envoi par la boîte de la société. Propriétaire uniquement (`approvals:decide`).
+ */
+export async function prepareProspectEmailAction(_prev: ActionState, form: FormData): Promise<ActionResult> {
+  const user = await requirePermission("approvals:decide");
+  return runAction("veille.email", async () => {
+    let result;
+    try {
+      const { messaging } = createRuntimeDeps();
+      result = await prepareProspectEmail(
+        { messaging, appUrl: env().APP_URL, mailboxReady: isSmtpConfigured() },
+        { leadId: String(form.get("leadId") ?? ""), email: String(form.get("email") ?? ""), user: { id: user.id, fullName: user.fullName } },
+      );
+    } catch (err) {
+      if (err instanceof ProspectionError) return actionError(err.message);
+      throw err;
+    }
+    revalidatePath("/veille");
+    revalidatePath("/a-valider");
+    revalidatePath("/pipeline");
+    revalidatePath("/", "layout");
+    return actionOk(
+      result.simulation
+        ? "Brouillon prêt dans « À valider ». Simulation générale active : rien ne partira."
+        : "Brouillon prêt dans « À valider » : relisez-le, puis validez pour l'envoyer depuis votre boîte. Le prospect passe dans le pipeline.",
+    );
   });
 }
 

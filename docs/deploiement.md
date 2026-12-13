@@ -170,3 +170,25 @@ Enregistrements à saisir chez IONOS (Domaines & SSL > albatre-nettoyage.fr > DN
 | TXT | `_dmarc` | `v=DMARC1; p=none;` (seulement s'il n'existe pas déjà) | email (politique) |
 
 **Fait le 7 décembre 2026** : enregistrements saisis par le dirigeant et publiés ; domaine vérifié chez Resend ; clé Resend `vercel-production-envoi` (envoi seulement, limitée à ce domaine) écrite directement dans Vercel (`RESEND_API_KEY`) ; `EMAIL_FROM` = `Albâtre <devis@albatre-nettoyage.fr>` ; `APP_URL` = `https://albatre-nettoyage.fr` ; `www` redirigé (308) vers le domaine nu ; production redéployée ; email d'essai livré à la boîte `devis@`. Vérifié : pas de `X-Robots-Tag` sur le domaine, lien canonique et `sitemap.xml` sur le domaine, pages du CRM renvoyées vers `albatre-crm.vercel.app`. **Ne jamais rediriger ni retirer `alb-tre-nniinn.vercel.app`** (webhooks Meta et Inngest) ni `albatre-crm.vercel.app`.
+
+## 10. Prospection B2B par email : boîte IONOS (5b-2, 13 décembre 2026)
+
+Les emails de prospection (écran Veille, bouton « Préparer un email ») partent de la boîte IONOS de la société par SMTP, **jamais par Resend** : la politique d'utilisation de Resend interdit tout email non sollicité, prospection des professionnels comprise (https://resend.com/legal/acceptable-use). Les réponses arrivent directement dans la boîte IONOS.
+
+Variables à ajouter dans Vercel (projet `alb-tre`, Settings > Environment Variables, environnement Production), puis redéployer :
+
+| Variable | Valeur |
+| --- | --- |
+| `SMTP_HOST` | `smtp.ionos.fr` |
+| `SMTP_PORT` | `465` |
+| `SMTP_USER` | `devis@albatre-nettoyage.fr` (adresse complète de la boîte) |
+| `SMTP_PASSWORD` | mot de passe de cette boîte (secret : à saisir par le dirigeant, jamais dans le dépôt ni dans une conversation) |
+| `PROSPECTION_EMAIL_FROM` | `Albâtre <devis@albatre-nettoyage.fr>` (même domaine que la boîte ; facultatif) |
+
+Sources vérifiées le 13 décembre 2026 : aide IONOS France « Données de serveur pour IMAP, POP3 et SMTP » (`smtp.ionos.fr`, 465 en SSL/TLS, 587 en STARTTLS si le 465 est bloqué) et « Restrictions concernant l'envoi d'e-mails en masse » (50 emails par heure la première semaine de la boîte, 100 la deuxième, 400 jusqu'à 30 jours, 500 ensuite) ; Vercel ne bloque que le port 25.
+
+DNS (lus le 13 décembre 2026, rien à changer) : SPF `v=spf1 include:_spf-eu.ionos.com ~all`, clés DKIM d'IONOS `s1-ionos._domainkey` et `s2-ionos._domainkey`, DMARC `p=none`, MX `mx00/mx01.ionos.fr`.
+
+Garde-fous : brouillon toujours validé dans « À valider » (même si le modèle a été approuvé : refusé dans Réglages > Modèles), un seul email par prospect, plafond quotidien (Réglages > Veille B2B, 20 par défaut), jamais un marché public, contrôle de la liste d'opposition à la préparation et à l'envoi, information RGPD (art. 14) et désinscription en un clic dans chaque email. Sans ces variables, le bouton refuse de préparer (sauf simulation générale) et un email validé passe en échec sans repli sur Resend.
+
+Essai avant le premier vrai prospect, sans toucher à la base : sur le Mac, créer `.env.smtp.local` (ignoré par git) avec les mêmes variables, puis `pnpm smtp:essai -- --to <votre adresse>` (ou une adresse donnée par mail-tester.com pour la note anti-spam). Le mot de passe n'est jamais affiché.

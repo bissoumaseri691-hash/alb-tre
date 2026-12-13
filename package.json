@@ -22,7 +22,8 @@
     "eval:devis": "tsx --conditions=react-server scripts/eval-devis.ts",
     "eval:pub": "tsx --conditions=react-server scripts/eval-pub.ts",
     "demo": "tsx --conditions=react-server scripts/demo.ts",
-    "smoke": "tsx --conditions=react-server scripts/smoke.ts"
+    "smoke": "tsx --conditions=react-server scripts/smoke.ts",
+    "smtp:essai": "tsx --conditions=react-server scripts/smtp-essai.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.6.0",
@@ -36,6 +37,7 @@
     "inngest": "^4.26.2",
     "libphonenumber-js": "^1.13.15",
     "next": "16.4.5",
+    "nodemailer": "^10.6.6",
     "pdf-lib": "^1.17.1",
     "pg": "^8.23.1",
     "postgres": "^4.1.0",

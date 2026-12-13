@@ -250,6 +250,13 @@ export const APPROVAL_TYPES = [
 ] as const;
 export type ApprovalType = (typeof APPROVAL_TYPES)[number];
 
+/** Validations qui portent sur un message à envoyer (texte modifiable, envoi par lib/messaging). */
+export const MESSAGE_APPROVAL_TYPES = ["message", "email_prospection"] as const satisfies readonly ApprovalType[];
+
+export function isMessageApprovalType(type: string): type is (typeof MESSAGE_APPROVAL_TYPES)[number] {
+  return (MESSAGE_APPROVAL_TYPES as readonly string[]).includes(type);
+}
+
 export const APPROVAL_STATUSES = ["en_attente", "valide", "modifie", "refuse", "annule"] as const;
 export type ApprovalStatus = (typeof APPROVAL_STATUSES)[number];
 

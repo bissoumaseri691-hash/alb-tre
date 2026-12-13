@@ -160,6 +160,10 @@ export function templatePreviewValues(company: { nom: string; telephone: string 
     numero_devis: "D2026-0001",
     lien_avis: "https://g.page/r/exemple/review",
     message_devis: "Nous vous remercions de votre demande. Voici notre proposition pour le lavage de vos vitres.",
+    nom_entreprise: "Cabinet Exemple Immobilier",
+    accroche: "D'après le registre national des copropriétés, votre cabinet gère 12 copropriétés dans notre secteur, dont « Résidence les Tilleuls ».",
+    signature: "Camille Martin",
+    lien_site: base,
   };
 }
 

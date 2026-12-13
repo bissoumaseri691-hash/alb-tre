@@ -7,7 +7,7 @@ import { getDb } from "@/db";
 import { requirePermission } from "@/lib/dashboard/context";
 import { formatDateTime } from "@/lib/dashboard/format";
 import { listProspects } from "@/lib/dashboard/veille";
-import { callProspectAction, dismissProspectAction, enrichProspectAction } from "./actions";
+import { callProspectAction, dismissProspectAction, enrichProspectAction, prepareProspectEmailAction } from "./actions";
 
 export const metadata: Metadata = { title: "Veille B2B" };
 
@@ -25,7 +25,7 @@ export default async function VeillePage() {
     <div className="page-container" data-size="narrow">
       <PageHeader
         title="Veille B2B"
-        description="Chaque matin, l'agent 5 lit le BOAMP (marchés publics de nettoyage) et le BODACC (sociétés créées dans la zone) ; chaque mois, le registre des copropriétés (syndics professionnels de la zone). Il complète les sociétés par l'annuaire des entreprises (activité, effectif), écarte celles qui refusent la prospection, les note et vous les présente, sans jamais contacter personne : à vous de décider."
+        description="Chaque matin, l'agent 5 lit le BOAMP (marchés publics de nettoyage) et le BODACC (sociétés créées dans la zone) ; chaque mois, le registre des copropriétés (syndics professionnels de la zone). Il complète les sociétés par l'annuaire des entreprises (activité, effectif), écarte celles qui refusent la prospection, les note et vous les présente, sans jamais contacter personne : à vous de décider. Vous pouvez les appeler, leur écrire (brouillon à valider, envoyé depuis la boîte de la société) ou les écarter."
       />
       {prospects.length === 0 ? (
         <EmptyState icon={<IconSearch />} title="Aucun prospect en attente" description="Les prochains arriveront demain matin, si l'agent 5 est allumé (écran Agents)." />
@@ -67,6 +67,24 @@ export default async function VeillePage() {
                     <ActionForm action={enrichProspectAction} submitLabel="Vérifier dans l'annuaire" submitVariant="secondary">
                       <input type="hidden" name="leadId" value={p.id} />
                       <p className="text-xs text-muted-foreground">Activité et effectif ; écarté d&apos;office s&apos;il s&apos;est opposé à la prospection commerciale.</p>
+                    </ActionForm>
+                  ) : null}
+                  {p.source !== "veille_boamp" ? (
+                    <ActionForm action={prepareProspectEmailAction} submitLabel="Préparer un email" submitVariant="secondary">
+                      <input type="hidden" name="leadId" value={p.id} />
+                      <input
+                        type="email"
+                        name="email"
+                        className="control"
+                        required
+                        maxLength={254}
+                        autoComplete="off"
+                        placeholder="Adresse pro, ex. contact@entreprise.fr"
+                        aria-label="Adresse email professionnelle"
+                      />
+                      <p className="text-xs text-muted-foreground">
+                        L&apos;adresse publiée par l&apos;entreprise, sur son site de préférence (contact@…). Le brouillon va dans « À valider » ; rien ne part avant votre accord.
+                      </p>
                     </ActionForm>
                   ) : null}
                   <div className="mt-2 grid gap-3 sm:grid-cols-[auto_1fr]">

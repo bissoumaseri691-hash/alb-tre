@@ -1,6 +1,7 @@
 import { eq } from "drizzle-orm";
 import { approvals, messages } from "@/db/schema";
 import type { Db } from "@/db/types";
+import { isMessageApprovalType } from "@/lib/domain";
 import { sendApprovedMessage, type MessagingDeps } from "@/lib/messaging";
 import { isUuid } from "./decide";
 import { ApprovalNotFoundError, ApprovalValidationError } from "./errors";
@@ -9,9 +10,9 @@ import { ApprovalNotFoundError, ApprovalValidationError } from "./errors";
  * Suite donnée à une décision de la file « À valider », exécutée par la fonction Inngest
  * déclenchée par `validation/decision`.
  *
- * Seules les validations de type `message` sont traitées pour l'instant ; les autres types
- * (devis, publicité, budget, email de prospection, réponse à un avis) arrivent avec les phases
- * suivantes et renvoient `ignore`.
+ * Seules les validations de message sont traitées ici (`message` et `email_prospection`) ; les
+ * autres types (devis, publicité, budget, réponse à un avis) ont leur propre suite et renvoient
+ * `ignore`.
  *
  * Aucun envoi n'est fait ici directement : tout passe par `sendApprovedMessage`, qui revérifie
  * l'opposition (la personne a pu se désinscrire entre la proposition et la décision), respecte le
@@ -59,7 +60,7 @@ export async function processApprovalDecision(
   const [approval] = await deps.db.select().from(approvals).where(eq(approvals.id, approvalId)).limit(1);
   if (!approval) throw new ApprovalNotFoundError(approvalId);
 
-  if (approval.type !== "message") return { outcome: "ignore" };
+  if (!isMessageApprovalType(approval.type)) return { outcome: "ignore" };
   // Pas encore tranchée : rien à faire (l'événement est émis après la décision).
   if (approval.status === "en_attente") return { outcome: "ignore" };
 

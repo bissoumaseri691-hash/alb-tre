@@ -28,6 +28,11 @@ export function VeilleTab({ veille }: { veille: SettingValue<"veille"> }) {
             <input type="checkbox" name="ecarterSansSalarie" defaultChecked={veille.ecarterSansSalarie} className="mt-1" />
             <span>Écarter les sociétés sans salarié (une boutique tenue seule a pourtant une vitrine : laissez décoché en cas de doute).</span>
           </label>
+          <label className="mt-4 flex flex-col gap-1 text-sm sm:max-w-xs">
+            <span>Emails de prospection par jour (au plus)</span>
+            <input type="number" name="emailsProspectionParJour" className="control" min={0} max={100} step={1} defaultValue={veille.emailsProspectionParJour} />
+            <span className="field-hint">Chaque email est relu et validé par vous. Une limite basse protège la boîte d&apos;envoi des filtres anti-spam ; 0 coupe la prospection par email.</span>
+          </label>
           <p className="field-hint mt-3">
             Toujours écartées, quels que soient ces réglages : les sociétés qui se sont opposées à la prospection commerciale (registre national des entreprises), les sociétés cessées et les entrepreneurs individuels. Liste des codes :{" "}
             <a href="https://www.insee.fr/fr/information/2406147" target="_blank" rel="noopener noreferrer" className="underline underline-offset-4">

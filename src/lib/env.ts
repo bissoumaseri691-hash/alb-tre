@@ -7,6 +7,11 @@ import { z } from "zod";
  * Toutes les variables sont optionnelles au chargement (tests, scripts) ;
  * `requireEnv()` lève une erreur explicite au moment où une valeur manque réellement.
  */
+/** Variable vide (« NOM= ») = absente : une ligne laissée vide ne bloque pas toute l'application. */
+function emptyAsUnset<T extends z.ZodType>(schema: T) {
+  return z.preprocess((v) => (typeof v === "string" && v.trim() === "" ? undefined : v), schema.optional());
+}
+
 const EnvSchema = z.object({
   APP_ENV: z.enum(["development", "test", "staging", "production"]).default("development"),
   APP_URL: z.url().default("http://localhost:3000"),
@@ -64,6 +69,18 @@ const EnvSchema = z.object({
   SMS_SENDER: z.string().optional(),
   /** En staging : tout SMS sortant est redirigé vers ce numéro de test. */
   SMS_REDIRECT_TO: z.string().optional(),
+  /**
+   * Prospection B2B : envoi par la boîte de la société chez IONOS (SMTP), jamais par Resend
+   * (sa politique interdit les emails non sollicités). Doc IONOS France vérifiée le
+   * 13 décembre 2026 : `smtp.ionos.fr`, port 465 (SSL/TLS) ou 587 (STARTTLS), identifiant =
+   * adresse email complète. Le mot de passe est celui de la boîte : secret.
+   */
+  SMTP_HOST: emptyAsUnset(z.string().trim().min(1)),
+  SMTP_PORT: emptyAsUnset(z.coerce.number().int().min(1).max(65535)),
+  SMTP_USER: emptyAsUnset(z.string().trim().min(1)),
+  SMTP_PASSWORD: emptyAsUnset(z.string().min(1)),
+  /** Expéditeur affiché (ex. « Albâtre <devis@albatre-nettoyage.fr> ») ; par défaut SMTP_USER. Même domaine que la boîte. */
+  PROSPECTION_EMAIL_FROM: emptyAsUnset(z.string().trim().min(1)),
 
   // Notifications internes
   TELEGRAM_BOT_TOKEN: z.string().optional(),

@@ -26,6 +26,8 @@ export type ApprovalListItem = {
   leadId: string | null;
   /** Prénom du contact de la demande concernée. */
   leadFirstName: string | null;
+  /** Nom de l'entreprise (contact professionnel sans prénom : prospect de la veille). */
+  leadCompanyName: string | null;
   /** Clé du catalogue des services (`SERVICES`) de la demande concernée. */
   leadService: string | null;
   objectType: string;
@@ -78,6 +80,7 @@ export async function listApprovals(db: DbOrTx, filter: ApprovalListFilter = {})
       comment: approvals.comment,
       leadId: approvals.leadId,
       leadFirstName: contacts.firstName,
+      leadCompanyName: contacts.companyName,
       leadService: leads.service,
       objectType: approvals.objectType,
       objectId: approvals.objectId,

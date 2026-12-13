@@ -115,7 +115,7 @@ async function ownerChecks(base: string, seeded: DemoSeedResult, remote: Db) {
   await check(base, "public", "/lavage-de-vitres", { status: 200, contains: ["Sud Seine-et-Marne", "Secteur Fontainebleau", "Le Mée-sur-Seine"] });
   await check(base, "public", "/lavage-de-vitres/fontainebleau", {
     status: 200,
-    contains: ["Lavage de vitres à Fontainebleau", "Étape 1 sur 3", 'value="77300"', "BreadcrumbList", "Rue Grande", "Lavage de vitres à Avon"],
+    contains: ["Nettoyage de vitres à Fontainebleau", "Étape 1 sur 3", 'value="77300"', "BreadcrumbList", "Rue Grande", "Lavage de vitres à Avon"],
   });
   await check(base, "public", "/lavage-de-vitres/paris", { status: 404 });
   // Page Tarifs (démo : réglage activé, grille des vitres réglée) : prix de la grille, exemples, FAQ.

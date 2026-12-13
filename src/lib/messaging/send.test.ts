@@ -311,8 +311,12 @@ describe("sendTemplatedMessage — garde-fous", () => {
       deps(),
       input({ contactId: pro.contact.id, leadId: pro.lead.id }, { purpose: "prospection", idempotencyKey: "p2" }),
     );
-    expect(ok.status).toBe("envoye");
-    expect(email.sent[0].text).toContain("activité professionnelle");
+    // Prospection : toujours validée un par un, même avec un modèle pré-approuvé (5b-2).
+    expect(ok.status).toBe("en_attente_validation");
+    const [approval] = await t.db.select().from(approvals).where(eq(approvals.id, ok.approvalId!));
+    expect(approval.type).toBe("email_prospection");
+    expect((await messageRow(ok.messageId)).content).toContain("activité professionnelle");
+    nothingSent();
   });
 
   it("relance et avis : consentement obligatoire (règle stricte, même pour un pro)", async () => {

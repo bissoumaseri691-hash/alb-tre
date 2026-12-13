@@ -25,6 +25,8 @@ export const TEMPLATE_KEYS = [
   "relance_devis_3",
   "avis_demande",
   "avis_relance",
+  "prospection_syndic",
+  "prospection_entreprise",
 ] as const;
 export type TemplateKey = (typeof TEMPLATE_KEYS)[number];
 
@@ -41,6 +43,15 @@ export const TEMPLATE_VARIABLES = [
   "message_devis",
   /** Demande d'avis (phase 3c) : lien d'avis Google de Réglages > Société. */
   "lien_avis",
+  /**
+   * Prospection B2B (phase 5b-2) : nom de l'entreprise visée, phrase d'accroche calculée par le
+   * code à partir de la source publique, signature (nom de la personne qui prépare l'email) et
+   * adresse du site.
+   */
+  "nom_entreprise",
+  "accroche",
+  "signature",
+  "lien_site",
 ] as const;
 export type TemplateVariable = (typeof TEMPLATE_VARIABLES)[number];
 
@@ -58,10 +69,23 @@ export const TEMPLATE_LABELS: Record<TemplateKey, string> = {
   relance_devis_3: "Dernière relance du devis (J+14)",
   avis_demande: "Demande d'avis (J+1)",
   avis_relance: "Relance de la demande d'avis (J+5)",
+  prospection_syndic: "Prospection : syndic de copropriétés",
+  prospection_entreprise: "Prospection : société nouvelle",
 };
 
+/**
+ * Emails de prospection B2B : toujours validés un par un (jamais pré-approuvés), envoyés par la
+ * boîte de la société (SMTP), jamais par SMS.
+ */
+export const PROSPECTION_TEMPLATE_KEYS = ["prospection_syndic", "prospection_entreprise"] as const satisfies readonly TemplateKey[];
+export type ProspectionTemplateKey = (typeof PROSPECTION_TEMPLATE_KEYS)[number];
+
+export function isProspectionTemplate(key: string | null | undefined): key is ProspectionTemplateKey {
+  return (PROSPECTION_TEMPLATE_KEYS as readonly string[]).includes(key ?? "");
+}
+
 /** Modèles sans version SMS (pièce jointe : email seulement). */
-export const EMAIL_ONLY_TEMPLATE_KEYS: readonly TemplateKey[] = ["devis_envoi"];
+export const EMAIL_ONLY_TEMPLATE_KEYS: readonly TemplateKey[] = ["devis_envoi", ...PROSPECTION_TEMPLATE_KEYS];
 
 export type DefaultTemplate = {
   key: TemplateKey;
@@ -344,11 +368,58 @@ export const DEFAULT_TEMPLATES: readonly DefaultTemplate[] = [
     variables: ["prenom", "nom_societe", "telephone_societe", "lien_desinscription", "lien_avis"],
     description: "Unique relance de la demande d'avis, cinq jours après l'intervention (SMS).",
   },
+  // --- Prospection B2B (agent 5, phase 5b-2) : email seulement, validé un par un ---------------
+  // Ni prix ni promesse de délai. Le pied de page (identité, source de l'adresse, droits,
+  // désinscription) est ajouté par lib/messaging.
+  {
+    key: "prospection_syndic",
+    channel: "email",
+    subject: "Vitres des parties communes – {{nom_societe}}",
+    body: [
+      "Assistant automatique de {{nom_societe}} : bonjour,",
+      "",
+      "{{accroche}}",
+      "",
+      "Nous nettoyons les vitres des parties communes : portes d'entrée, halls vitrés, cages d'escalier et verrières. Le passage se fait au rythme choisi pour chaque immeuble, sur devis établi après visite.",
+      "",
+      "Si un de vos immeubles en a besoin, répondez simplement à cet email ou appelez-nous au {{telephone_societe}}.",
+      "",
+      "Bien cordialement,",
+      "{{signature}}",
+      "{{nom_societe}} – {{lien_site}}",
+    ].join("\n"),
+    variables: ["nom_societe", "telephone_societe", "lien_desinscription", "nom_entreprise", "accroche", "signature", "lien_site"],
+    description: "Premier email à un syndic professionnel qui gère des copropriétés dans la zone (registre national des copropriétés).",
+  },
+  {
+    key: "prospection_entreprise",
+    channel: "email",
+    subject: "Vos vitres – {{nom_societe}}",
+    body: [
+      "Assistant automatique de {{nom_societe}} : bonjour,",
+      "",
+      "{{accroche}}",
+      "",
+      "Nous nettoyons les vitres des commerces, bureaux et cabinets : vitrine, porte d'entrée, baies, dedans comme dehors. En passage ponctuel ou régulier, sur devis.",
+      "",
+      "Si cela peut vous être utile, répondez simplement à cet email ou appelez-nous au {{telephone_societe}}.",
+      "",
+      "Bien cordialement,",
+      "{{signature}}",
+      "{{nom_societe}} – {{lien_site}}",
+    ].join("\n"),
+    variables: ["nom_societe", "telephone_societe", "lien_desinscription", "nom_entreprise", "accroche", "signature", "lien_site"],
+    description: "Premier email à une société nouvellement installée dans la zone (BODACC).",
+  },
 ];
 
-/** Insère les modèles manquants (n'écrase jamais un modèle existant, ni son approbation). */
-export async function seedDefaultTemplates(db: DbOrTx): Promise<void> {
+/**
+ * Insère les modèles manquants (n'écrase jamais un modèle existant, ni son approbation).
+ * `keys` : seulement ces modèles (ex. ceux de la prospection, à leur première utilisation).
+ */
+export async function seedDefaultTemplates(db: DbOrTx, keys?: readonly TemplateKey[]): Promise<void> {
   for (const t of DEFAULT_TEMPLATES) {
+    if (keys && !keys.includes(t.key)) continue;
     await db
       .insert(templates)
       .values({
