@@ -61,6 +61,7 @@ export function parseExactNafLines(text: string): { entries: NafEntry[]; invalid
 
 export const MAX_LOCAL_BUSINESS_LINES = 40;
 export const MAX_LOCAL_BUSINESSES_PER_DAY = 16;
+export const MAX_LOCAL_BUSINESS_RADIUS_KM = 50;
 
 export async function saveVeilleSettings(db: Db, actor: Actor, form: FormData): Promise<ActionResult> {
   if (!can(actor, "settings:edit")) return actionError(FORBIDDEN);
@@ -99,6 +100,11 @@ export async function saveVeilleSettings(db: Db, actor: Actor, form: FormData): 
   if (local !== null && (!Number.isInteger(local) || local < 0 || local > MAX_LOCAL_BUSINESSES_PER_DAY)) {
     return actionError(`Commerces du secteur par jour : un nombre entier de 0 à ${MAX_LOCAL_BUSINESSES_PER_DAY}.`, { commercesParJour: `De 0 à ${MAX_LOCAL_BUSINESSES_PER_DAY}.` });
   }
+  const radiusRaw = String(values.commercesRayonKm ?? "").trim();
+  const radius = radiusRaw === "" ? null : Number(radiusRaw);
+  if (radius !== null && (!Number.isInteger(radius) || radius < 1 || radius > MAX_LOCAL_BUSINESS_RADIUS_KM)) {
+    return actionError(`Rayon de recherche des commerces : un nombre entier de 1 à ${MAX_LOCAL_BUSINESS_RADIUS_KM} km.`, { commercesRayonKm: `De 1 à ${MAX_LOCAL_BUSINESS_RADIUS_KM} km.` });
+  }
   const copyRaw = String(values.copieProspection ?? "").trim().toLowerCase();
   if (copyRaw !== "" && !z.email().max(254).safeParse(copyRaw).success) {
     return actionError("Copie des emails de prospection : adresse email invalide (laissez vide pour ne pas recevoir de copie).", { copieProspection: "Adresse email invalide." });
@@ -112,6 +118,7 @@ export async function saveVeilleSettings(db: Db, actor: Actor, form: FormData): 
     derniereProspectionJours: derniere ?? current.derniereProspectionJours,
     rechercheEmailAuto: values.rechercheEmailAuto === "on",
     commercesParJour: local ?? current.commercesParJour,
+    commercesRayonKm: radius ?? current.commercesRayonKm,
     copieProspection: copyRaw,
     commercesNaf: commerces.entries,
   }));

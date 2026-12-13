@@ -383,36 +383,39 @@ const ExactNafEntrySchema = z.object({
 
 /**
  * Commerces et cabinets lus autour du dépôt (réglage `veille.commercesNaf`, modifiable dans
- * Réglages > Veille B2B) : des vitrines ou des locaux qui reçoivent du public.
+ * Réglages > Veille B2B) : des vitrines ou des locaux qui reçoivent du public, PAR ORDRE DE
+ * PRIORITÉ (l'agent lit les premières activités d'abord).
  */
 export const DEFAULT_COMMERCES_NAF: Array<z.infer<typeof ExactNafEntrySchema>> = [
-  { code: "10.71C", libelle: "Boulangeries" },
-  { code: "10.71D", libelle: "Pâtisseries" },
-  { code: "47.22Z", libelle: "Boucheries" },
-  { code: "47.26Z", libelle: "Tabacs" },
-  { code: "47.71Z", libelle: "Boutiques de vêtements" },
-  { code: "47.72A", libelle: "Magasins de chaussures" },
-  { code: "47.73Z", libelle: "Pharmacies" },
-  { code: "47.76Z", libelle: "Fleuristes" },
-  { code: "47.77Z", libelle: "Bijouteries" },
-  { code: "47.78A", libelle: "Opticiens" },
-  { code: "56.10A", libelle: "Restaurants" },
-  { code: "56.10C", libelle: "Restauration rapide" },
-  { code: "56.30Z", libelle: "Bars et cafés" },
-  { code: "96.02A", libelle: "Salons de coiffure" },
-  { code: "96.02B", libelle: "Instituts de beauté" },
+  // D'abord les activités qui ont presque toujours un site avec une adresse (essai du 13 décembre).
   { code: "68.31Z", libelle: "Agences immobilières" },
+  { code: "47.73Z", libelle: "Pharmacies" },
+  { code: "47.78A", libelle: "Opticiens" },
+  { code: "69.20Z", libelle: "Experts-comptables" },
+  { code: "69.10Z", libelle: "Notaires et avocats" },
+  { code: "75.00Z", libelle: "Vétérinaires" },
+  { code: "86.23Z", libelle: "Cabinets dentaires" },
   { code: "66.22Z", libelle: "Agences d'assurances" },
-  { code: "79.11Z", libelle: "Agences de voyages" },
   { code: "85.53Z", libelle: "Auto-écoles" },
   { code: "45.11Z", libelle: "Concessions automobiles" },
   { code: "55.10Z", libelle: "Hôtels" },
-  { code: "75.00Z", libelle: "Vétérinaires" },
-  { code: "86.23Z", libelle: "Cabinets dentaires" },
-  { code: "69.10Z", libelle: "Notaires et avocats" },
-  { code: "69.20Z", libelle: "Experts-comptables" },
-  { code: "88.91A", libelle: "Crèches" },
+  { code: "79.11Z", libelle: "Agences de voyages" },
   { code: "93.13Z", libelle: "Salles de sport" },
+  { code: "88.91A", libelle: "Crèches" },
+  { code: "47.77Z", libelle: "Bijouteries" },
+  { code: "96.02B", libelle: "Instituts de beauté" },
+  { code: "96.02A", libelle: "Salons de coiffure" },
+  { code: "47.76Z", libelle: "Fleuristes" },
+  { code: "47.71Z", libelle: "Boutiques de vêtements" },
+  { code: "47.72A", libelle: "Magasins de chaussures" },
+  // Ensuite les commerces de bouche et la restauration : souvent sans site ni adresse publiée.
+  { code: "10.71C", libelle: "Boulangeries" },
+  { code: "10.71D", libelle: "Pâtisseries" },
+  { code: "47.22Z", libelle: "Boucheries" },
+  { code: "56.10A", libelle: "Restaurants" },
+  { code: "56.10C", libelle: "Restauration rapide" },
+  { code: "56.30Z", libelle: "Bars et cafés" },
+  { code: "47.26Z", libelle: "Tabacs" },
 ];
 
 /** Agent 5 (veille B2B) : filtres par le code après lecture de l'annuaire des entreprises. */
@@ -452,7 +455,12 @@ export const VeilleSettingsSchema = z.object({
    * relances), telle que le destinataire l'a reçue. Vide : pas de copie.
    */
   copieProspection: z.union([z.literal(""), z.email().max(254)]).default(""),
-  /** Activités lues pour ces commerces (codes NAF complets). */
+  /**
+   * Rayon de recherche des commerces autour du dépôt (km, 50 au plus). Un commerce de ce rayon
+   * est gardé même au-delà du rayon de la zone desservie, sauf commune exclue. 20 par défaut.
+   */
+  commercesRayonKm: z.number().int().min(1).max(50).default(20),
+  /** Activités lues pour ces commerces (codes NAF complets), par ordre de priorité. */
   commercesNaf: z.array(ExactNafEntrySchema).max(40).default(() => DEFAULT_COMMERCES_NAF.map((e) => ({ ...e }))),
 });
 
@@ -675,6 +683,7 @@ export const SETTINGS_DEFAULTS: { [K in SettingKey]: SettingValue<K> } = {
     derniereProspectionJours: 7,
     rechercheEmailAuto: true,
     commercesParJour: 10,
+    commercesRayonKm: 20,
     copieProspection: "",
     commercesNaf: DEFAULT_COMMERCES_NAF,
   },

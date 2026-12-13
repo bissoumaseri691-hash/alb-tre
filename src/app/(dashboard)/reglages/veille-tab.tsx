@@ -35,16 +35,24 @@ export function VeilleTab({ veille }: { veille: SettingValue<"veille"> }) {
             </span>
           </label>
           <div className="mt-4 grid gap-4 md:grid-cols-2">
+            <div className="flex flex-col gap-4">
+              <label className="flex flex-col gap-1 text-sm">
+                <span>Commerces du secteur cherchés par jour (au plus)</span>
+                <input type="number" name="commercesParJour" className="control" min={0} max={16} step={1} defaultValue={veille.commercesParJour} />
+                <span className="field-hint">
+                  En plus des syndics et des sociétés nouvelles, l&apos;agent prend des commerces déjà installés autour de votre dépôt (annuaire officiel des entreprises) et cherche leur email. Chaque recherche coûte environ deux centimes. 0 : pas de commerces.
+                </span>
+              </label>
+              <label className="flex flex-col gap-1 text-sm">
+                <span>Rayon de recherche autour du dépôt (km)</span>
+                <input type="number" name="commercesRayonKm" className="control" min={1} max={50} step={1} defaultValue={veille.commercesRayonKm} />
+                <span className="field-hint">Le dépôt est celui de Réglages &gt; Zone. Les communes exclues de la zone ne sont jamais prospectées.</span>
+              </label>
+            </div>
             <label className="flex flex-col gap-1 text-sm">
-              <span>Commerces du secteur cherchés par jour (au plus)</span>
-              <input type="number" name="commercesParJour" className="control" min={0} max={16} step={1} defaultValue={veille.commercesParJour} />
-              <span className="field-hint">
-                En plus des syndics et des sociétés nouvelles, l&apos;agent prend des commerces déjà installés autour du dépôt (annuaire officiel des entreprises) et cherche leur email. Chaque recherche coûte quelques centimes. 0 : pas de commerces.
-              </span>
-            </label>
-            <label className="flex flex-col gap-1 text-sm">
-              <span>Activités des commerces (code NAF complet puis libellé)</span>
-              <textarea name="commercesNaf" className="control font-mono" rows={8} defaultValue={lines(veille.commercesNaf)} placeholder="10.71C Boulangeries" />
+              <span>Activités des commerces, par ordre de priorité (code NAF complet puis libellé)</span>
+              <textarea name="commercesNaf" className="control font-mono" rows={12} defaultValue={lines(veille.commercesNaf)} placeholder="68.31Z Agences immobilières" />
+              <span className="field-hint">L&apos;agent lit les premières d&apos;abord, trois commerces au plus par activité et par jour. En tête, celles qui ont presque toujours un site avec une adresse email.</span>
             </label>
           </div>
           <label className="mt-4 flex flex-col gap-1 text-sm md:max-w-md">

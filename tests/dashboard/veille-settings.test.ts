@@ -62,6 +62,7 @@ describe("enregistrement", () => {
       relanceProspectionJours: 4,
       derniereProspectionJours: 7,
       commercesParJour: 10,
+      commercesRayonKm: 20,
       copieProspection: "",
       // Case décochée ou absente : non. Liste des commerces vide : aucune activité lue.
       rechercheEmailAuto: false,
@@ -99,6 +100,10 @@ describe("enregistrement", () => {
     expect(await getSetting(t.db, "veille")).toMatchObject({ commercesParJour: 3, commercesNaf: [{ code: "10.71C", libelle: "Boulangeries" }] });
     expect(await save("10.71 Boulangeries", "3")).toMatchObject({ ok: false, fieldErrors: { commercesNaf: expect.any(String) } });
     for (const bad of ["17", "-1", "1.5", "abc"]) expect(await save("10.71C Boulangeries", bad)).toMatchObject({ ok: false });
+    const radius = (km: string) => saveVeilleSettings(t.db, owner, form([["nafCibles", "47 Commerce"], ["commercesNaf", "10.71C Boulangeries"], ["commercesRayonKm", km]]));
+    expect(await radius("20")).toMatchObject({ ok: true });
+    expect((await getSetting(t.db, "veille")).commercesRayonKm).toBe(20);
+    for (const bad of ["0", "51", "2.5", "abc"]) expect(await radius(bad)).toMatchObject({ ok: false, fieldErrors: { commercesRayonKm: expect.any(String) } });
     expect((await getSetting(t.db, "veille")).commercesParJour).toBe(3);
     expect(await save("10.71C Boulangeries", "0")).toMatchObject({ ok: true });
     expect((await getSetting(t.db, "veille")).commercesParJour).toBe(0);

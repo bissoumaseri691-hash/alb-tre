@@ -17,7 +17,7 @@ import { createFakeEmailProvider, createFakeSmsProvider, type MessagingDeps } fr
 import { resetEnvCache, testEnvValues } from "@/lib/messaging/test-fixtures";
 import { createFakeTelegramClient } from "@/lib/notify";
 import { setSetting, SETTINGS_DEFAULTS } from "@/lib/settings";
-import { collectLocalBusinesses, localBusinessFromResult, MAX_DIRECTORY_PAGES_PER_RUN, rotateActivities } from "@/lib/veille/commerces";
+import { collectLocalBusinesses, localBusinessFromResult, MAX_DIRECTORY_PAGES_PER_RUN, MAX_PER_ACTIVITY_PER_RUN } from "@/lib/veille/commerces";
 import { planAutoProspection } from "@/lib/veille/email-finder";
 import { prospectionDraftFor } from "@/lib/veille/prospection";
 import type { PageFetch } from "@/lib/veille/site-reader";
@@ -169,14 +169,6 @@ describe("filtres du code sur une entreprise de l'annuaire", () => {
     expect(localBusinessFromResult({ siren: "x" }, ACTIVITIES, RULES, FRIDAY)).toEqual({ keep: false, reason: "illisible" });
   });
 
-  it("chaque jour commence par une autre activité", () => {
-    const list = ["a", "b", "c"];
-    const days = [0, 1, 2, 3].map((d) => rotateActivities(list, new Date(FRIDAY.getTime() + d * 86_400_000))[0]);
-    expect(new Set(days.slice(0, 3)).size).toBe(3);
-    expect(days[3]).toBe(days[0]);
-    expect(rotateActivities([], FRIDAY)).toEqual([]);
-  });
-
   it("accroche honnête : l'établissement est près de chez nous, sans nom ni commune en capitales", () => {
     const draft = prospectionDraftFor({ source: "veille_sirene", city: "LE MEE-SUR-SEINE", rawPayload: { veille: { name: "LE FOURNIL" } } }, "LE FOURNIL");
     expect(draft).toEqual({ templateKey: "prospection_entreprise", accroche: "Votre établissement est près de chez nous, alors je me permets de vous écrire." });
@@ -212,7 +204,7 @@ describe("lecture de l'annuaire autour du dépôt", () => {
 
     // Adresse lue : autour du dépôt, rayon de la zone, code exact, sans dirigeants.
     const params = new URL(urls[0]).searchParams;
-    expect(Object.fromEntries(params)).toMatchObject({ lat: "48.541332", long: "2.655743", radius: "25", per_page: "25", minimal: "true", include: "matching_etablissements" });
+    expect(Object.fromEntries(params)).toMatchObject({ lat: "48.541332", long: "2.655743", radius: "20", per_page: "25", minimal: "true", include: "matching_etablissements" });
     expect(["10.71C", "47.73Z"]).toContain(params.get("activite_principale"));
 
     // Le lendemain : rien de nouveau.
@@ -221,16 +213,46 @@ describe("lecture de l'annuaire autour du dépôt", () => {
     expect(await t.db.select().from(leads)).toHaveLength(2);
   });
 
-  it("s'arrête au nombre demandé, et au réglage du jour", async () => {
-    const many = Array.from({ length: 6 }, (_, i) => {
-      const siren = String(912345600 + i);
-      return unit({ siren, matching_etablissements: [etab({ siret: `${siren}00011` })] });
+  /** Commerces distincts d'une activité (SIREN qui commencent par `prefix`). */
+  const shops = (prefix: string, naf: string, n: number) =>
+    Array.from({ length: n }, (_, i) => {
+      const siren = `${prefix}${String(i).padStart(9 - prefix.length, "0")}`;
+      return unit({ siren, activite_principale: naf, matching_etablissements: [etab({ siret: `${siren}00011`, activite_principale: naf })] });
     });
-    expect((await collectLocalBusinesses(collectDeps(directory({ "10.71C": many, "47.73Z": many })), 2)).newLeadIds).toHaveLength(2);
+
+  it("activités dans l'ordre de priorité, trois commerces au plus par activité ; nombre demandé et réglage du jour", async () => {
+    const pages = { "10.71C": shops("91", "10.71C", 6), "47.73Z": shops("92", "47.73Z", 6) };
+    const first = await collectLocalBusinesses(collectDeps(directory(pages)), 16);
+    // Réglage : 5 par jour au plus, même si la place du jour est plus grande.
+    expect(first.newLeadIds).toHaveLength(5);
+    expect(new URL(urls[0]).searchParams.get("activite_principale")).toBe("10.71C");
+    const refs = (await t.db.select({ ref: leads.sourceRef }).from(leads)).map((r) => r.ref.slice(0, 2)).sort();
+    expect(refs).toEqual(["91", "91", "91", "92", "92"]);
+    expect(MAX_PER_ACTIVITY_PER_RUN).toBe(3);
+
+    // Le lendemain, la suite de la première activité d'abord.
+    const next = await collectLocalBusinesses(collectDeps(directory(pages)), 1);
+    expect(next.newLeadIds).toHaveLength(1);
+    const [stored] = await t.db.select({ ref: leads.sourceRef }).from(leads).where(eq(leads.id, next.newLeadIds[0]));
+    expect(stored.ref.slice(0, 2)).toBe("91");
+  });
+
+  it("rayon des commerces : gardé au-delà de la zone desservie s'il est dans le rayon, jamais dans une commune exclue", async () => {
+    // Zone de test : 25 km autour de Melun. Un commerce à 28 km (Nemours) et un autre à 40 km.
+    const far = (siren: string, lat: string, commune: string) => unit({ siren, matching_etablissements: [etab({ siret: `${siren}00011`, latitude: lat, longitude: "2.655743", commune })] });
+    const pages = { "10.71C": [far("961111111", "48.29", "77333"), far("962222222", "48.18", "77999")] };
+    await setSetting(t.db, "veille", { ...SETTINGS_DEFAULTS.veille, commercesParJour: 5, commercesRayonKm: 30, commercesNaf: [{ code: "10.71C", libelle: "Boulangeries" }] }, null);
+    const kept = await collectLocalBusinesses(collectDeps(directory(pages)), 5);
+    expect(kept.newLeadIds).toHaveLength(1);
+    expect(new URL(urls[0]).searchParams.get("radius")).toBe("30");
+    const [lead] = await t.db.select().from(leads);
+    expect(lead.sourceRef).toBe("96111111100011");
+    expect(lead.distanceKm).toBeGreaterThan(25);
+
     await t.db.delete(leads);
     await t.db.delete(contacts);
-    // Réglage : 5 par jour au plus, même si la place du jour est plus grande.
-    expect((await collectLocalBusinesses(collectDeps(directory({ "10.71C": many, "47.73Z": many })), 16)).newLeadIds).toHaveLength(5);
+    await t.db.update(serviceAreas).set({ excludedCitycodes: ["77333"] });
+    expect((await collectLocalBusinesses(collectDeps(directory(pages)), 5)).newLeadIds).toHaveLength(0);
   });
 
   it("coupé à 0 ; sans zone desservie ; pages bornées", async () => {

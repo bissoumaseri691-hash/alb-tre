@@ -11,9 +11,10 @@
  *   soit leur activité : le code garde celui dont l'activité est celle demandée.
  *
  * Lu seulement quand la recherche d'email du matin a encore de la place (réglage
- * `veille.commercesParJour`). Jamais retenus : entreprise opposée à la prospection commerciale,
+ * `veille.commercesParJour`), dans le rayon `veille.commercesRayonKm` autour du dépôt, les
+ * activités dans l'ordre de priorité du réglage. Jamais retenus : entreprise opposée à la prospection commerciale,
  * non diffusible, cessée, entrepreneur individuel (une personne physique), activité exclue ;
- * établissement fermé ou non diffusible ; hors zone ; entreprise déjà connue (même SIREN chez un
+ * établissement fermé ou non diffusible ; hors du rayon ; commune exclue de la zone ; entreprise déjà connue (même SIREN chez un
  * contact, client compris). Un prospect = un établissement (référence : son SIRET).
  */
 import { inArray, sql, TransactionRollbackError } from "drizzle-orm";
@@ -39,11 +40,12 @@ import type { FetchLike } from "./sources";
 export const NEAR_POINT_URL = "https://recherche-entreprises.api.gouv.fr/near_point";
 export const MAX_NEAR_POINT_RADIUS_KM = 50;
 export const NEAR_POINT_PER_PAGE = 25;
-/** Pages lues par jour, au plus (25 entreprises chacune, une toutes les 150 ms : 5 secondes). */
-export const MAX_DIRECTORY_PAGES_PER_RUN = 30;
+/** Pages lues par jour, au plus (25 entreprises chacune, une toutes les 150 ms : 9 secondes). */
+export const MAX_DIRECTORY_PAGES_PER_RUN = 60;
+/** Nouveaux commerces d'une même activité par jour, au plus : plusieurs activités chaque jour. */
+export const MAX_PER_ACTIVITY_PER_RUN = 3;
 /** Écart entre deux lectures : moins de 7 requêtes par seconde (limite de l'API). */
 export const DIRECTORY_SPACING_MS = 150;
-const DAY_MS = 86_400_000;
 
 const EstablishmentSchema = z.object({
   siret: trimmedText,
@@ -187,13 +189,6 @@ export function localBusinessScore(enrichment: CompanyEnrichment): number {
   );
 }
 
-/** Ordre des activités du jour : chaque jour commence par une autre, pour varier les commerces. */
-export function rotateActivities<T>(entries: readonly T[], now: Date): T[] {
-  if (entries.length === 0) return [];
-  const start = Math.floor(now.getTime() / DAY_MS) % entries.length;
-  return [...entries.slice(start), ...entries.slice(0, start)];
-}
-
 export type LocalBusinessDeps = {
   db: Db;
   fetch: FetchLike;
@@ -271,12 +266,11 @@ async function storeLocalBusiness(db: Db, p: LocalBusinessProspect, enrichment: 
 }
 
 /**
- * Lit l'annuaire autour du dépôt, activité par activité, jusqu'à `wanted` nouveaux commerces
- * dans la zone (ou la limite de pages du jour). Une panne de l'annuaire arrête la lecture : les
- * commerces déjà enregistrés sont gardés.
- */
-/**
- * `only` (essai) : limite la lecture à ces codes NAF de la liste du réglage.
+ * Lit l'annuaire autour du dépôt (rayon `veille.commercesRayonKm`), activité par activité dans
+ * l'ordre de priorité du réglage, trois nouveaux commerces au plus par activité, jusqu'à
+ * `wanted` (ou la limite de pages du jour). Gardés : dans ce rayon ou dans la zone desservie,
+ * jamais dans une commune exclue. Une panne de l'annuaire arrête la lecture : les commerces déjà
+ * enregistrés sont gardés. `only` (essai) : ces codes NAF de la liste seulement.
  */
 export async function collectLocalBusinesses(deps: LocalBusinessDeps, wanted: number, only?: readonly string[]): Promise<LocalBusinessCollect> {
   const result: LocalBusinessCollect = {
@@ -300,11 +294,12 @@ export async function collectLocalBusinesses(deps: LocalBusinessDeps, wanted: nu
   const now = deps.now();
   const sleep = deps.sleep ?? realSleep;
   const activities = new Map(list.map((e) => [e.code, e.libelle]));
-  const radius = Math.max(1, Math.min(Math.round(area.radiusKm), MAX_NEAR_POINT_RADIUS_KM));
+  const radius = Math.max(1, Math.min(veille.commercesRayonKm, MAX_NEAR_POINT_RADIUS_KM));
   const seen = new Set<string>();
 
-  outer: for (const entry of rotateActivities(list, now)) {
-    for (let page = 1; ; page += 1) {
+  outer: for (const entry of list) {
+    let fromActivity = 0;
+    for (let page = 1; fromActivity < MAX_PER_ACTIVITY_PER_RUN; page += 1) {
       if (result.pages >= MAX_DIRECTORY_PAGES_PER_RUN) break outer;
       const params = new URLSearchParams({
         lat: String(area.depotLat),
@@ -349,10 +344,13 @@ export async function collectLocalBusinesses(deps: LocalBusinessDeps, wanted: nu
       for (const { prospect, enrichment } of kept) {
         if (known.has(prospect.siren)) continue;
         const zone = evaluateZone({ lat: prospect.lat, lng: prospect.lng, citycode: prospect.citycode }, area);
-        if (!zone.inZone) continue;
+        if (zone.rule === "commune_exclue" || (!zone.inZone && zone.distanceKm > radius)) continue;
         const id = await storeLocalBusiness(deps.db, prospect, enrichment, zone.distanceKm, now);
-        if (id) result.newLeadIds.push(id);
+        if (!id) continue;
+        result.newLeadIds.push(id);
+        fromActivity += 1;
         if (result.newLeadIds.length >= want) break outer;
+        if (fromActivity >= MAX_PER_ACTIVITY_PER_RUN) break;
       }
       if (parsed.data.results.length < NEAR_POINT_PER_PAGE || page >= (parsed.data.total_pages ?? page)) break;
     }
