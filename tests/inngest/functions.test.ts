@@ -34,7 +34,16 @@ import { createLazyLlmClient, emitCollecteEvent, toInngestEvent } from "@/innges
 import { functions } from "@/inngest/functions";
 import { DEVIS_FUNCTION_IDS, QUOTE_SURVEILLANCE_CRON } from "@/agents/devis/functions";
 import { RELANCES_CRON, RELANCES_FUNCTION_ID, REVIEWS_CRON, REVIEWS_FUNCTION_ID } from "@/agents/relances/functions";
-import { COPROS_CRON, COPROS_FUNCTION_ID, PROSPECT_FOLLOW_UP_CRON, PROSPECT_FOLLOW_UP_FUNCTION_ID, VEILLE_CRON, VEILLE_FUNCTION_ID } from "@/agents/veille/functions";
+import {
+  COPROS_CRON,
+  COPROS_FUNCTION_ID,
+  PROSPECT_FOLLOW_UP_CRON,
+  PROSPECT_FOLLOW_UP_FUNCTION_ID,
+  PROSPECT_REPLIES_CRON,
+  PROSPECT_REPLIES_FUNCTION_ID,
+  VEILLE_CRON,
+  VEILLE_FUNCTION_ID,
+} from "@/agents/veille/functions";
 import { CALLBACK_FUNCTION_ID } from "@/inngest/callback";
 import { RECAP_CRON, RECAP_FUNCTION_ID } from "@/inngest/recap";
 import { PRICE_GAPS_CRON, PRICE_GAPS_FUNCTION_ID } from "@/inngest/price-gaps";
@@ -174,7 +183,7 @@ describe("configuration des fonctions", () => {
   };
   const byId = new Map(functions.map((fn) => [(fn.opts as FnOpts).id, fn.opts as FnOpts]));
 
-  it("expose les dix-neuf fonctions, chacune avec son déclencheur, ses essais et son onFailure", () => {
+  it("expose les vingt fonctions, chacune avec son déclencheur, ses essais et son onFailure", () => {
     expect([...byId.keys()].sort()).toEqual(
       [
         ...Object.values(COLLECTE_FUNCTION_IDS),
@@ -184,6 +193,7 @@ describe("configuration des fonctions", () => {
         VEILLE_FUNCTION_ID,
         COPROS_FUNCTION_ID,
         PROSPECT_FOLLOW_UP_FUNCTION_ID,
+        PROSPECT_REPLIES_FUNCTION_ID,
         VALIDATION_FUNCTION_ID,
         RECAP_FUNCTION_ID,
         CALLBACK_FUNCTION_ID,
@@ -205,6 +215,8 @@ describe("configuration des fonctions", () => {
     // Relances de la prospection : du lundi au vendredi.
     expect(byId.get(PROSPECT_FOLLOW_UP_FUNCTION_ID)?.triggers).toEqual([{ cron: PROSPECT_FOLLOW_UP_CRON }]);
     expect(PROSPECT_FOLLOW_UP_CRON).toBe("0 7 * * 1-5");
+    expect(byId.get(PROSPECT_REPLIES_FUNCTION_ID)?.triggers).toEqual([{ cron: PROSPECT_REPLIES_CRON }]);
+    expect(PROSPECT_REPLIES_CRON).toBe("*/20 5-21 * * *");
     expect(byId.get(COPROS_FUNCTION_ID)?.triggers).toEqual([{ cron: COPROS_CRON }]);
     // Agent 2 : sur chaque demande qualifiée, une exécution à la fois par demande ; filet toutes les 10 min.
     expect(byId.get(DEVIS_FUNCTION_IDS.preparer)?.triggers).toEqual([leadQualified]);
@@ -244,7 +256,7 @@ describe("configuration des fonctions", () => {
     vi.stubEnv("ANTHROPIC_API_KEY", "");
     __resetEnvForTests();
     const mod = await import("@/inngest/functions");
-    expect(mod.functions).toHaveLength(19);
+    expect(mod.functions).toHaveLength(20);
   });
 });
 

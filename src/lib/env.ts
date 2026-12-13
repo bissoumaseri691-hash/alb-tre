@@ -81,6 +81,13 @@ const EnvSchema = z.object({
   SMTP_PASSWORD: emptyAsUnset(z.string().min(1)),
   /** Expéditeur affiché (ex. « Albâtre <devis@albatre-nettoyage.fr> ») ; par défaut SMTP_USER. Même domaine que la boîte. */
   PROSPECTION_EMAIL_FROM: emptyAsUnset(z.string().trim().min(1)),
+  /**
+   * Lecture des réponses de prospection dans la même boîte (IMAP, mêmes identifiants que SMTP).
+   * Doc IONOS France vérifiée le 13 décembre 2026 : `imap.ionos.fr`, port 993, SSL/TLS.
+   * Absente : les réponses ne sont pas lues (rien d'autre ne change).
+   */
+  IMAP_HOST: emptyAsUnset(z.string().trim().min(1)),
+  IMAP_PORT: emptyAsUnset(z.coerce.number().int().min(1).max(65535)),
 
   // Notifications internes
   TELEGRAM_BOT_TOKEN: z.string().optional(),

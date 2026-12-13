@@ -25,6 +25,7 @@ export {
   createSmtpEmailProvider,
   DEFAULT_SMTP_PORT,
   isSmtpConfigured,
+  senderAddress,
   type SmtpProviderOptions,
   type SmtpTransportLike,
 } from "./smtp";

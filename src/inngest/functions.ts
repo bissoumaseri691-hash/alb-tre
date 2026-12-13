@@ -2,7 +2,7 @@ import { createCollecteFunctions } from "@/agents/collecte/functions";
 import { createDevisFunctions } from "@/agents/devis/functions";
 import { createPubMonitorFunction, createPubProposalsFunction } from "@/agents/pub/functions";
 import { createRelancesFunction, createReviewsFunction } from "@/agents/relances/functions";
-import { createCoprosFunction, createProspectFollowUpFunction, createVeilleFunction } from "@/agents/veille/functions";
+import { createCoprosFunction, createProspectFollowUpFunction, createProspectRepliesFunction, createVeilleFunction } from "@/agents/veille/functions";
 import { createCallbackFunction } from "./callback";
 import { createPriceGapsFunction } from "./price-gaps";
 import { createRecapFunction } from "./recap";
@@ -21,6 +21,7 @@ export const functions = [
   createVeilleFunction(),
   createCoprosFunction(),
   createProspectFollowUpFunction(),
+  createProspectRepliesFunction(),
   createValidationFunction(),
   createRecapFunction(),
   createCallbackFunction(),

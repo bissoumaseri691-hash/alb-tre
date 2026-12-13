@@ -10,8 +10,9 @@
  * Arrêt : dès que le prospect n'est plus « Qualifié » (la personne l'a fait avancer ou l'a
  * perdu), qu'un message entrant est arrivé, qu'il s'est opposé, qu'un email précédent n'est
  * pas parti (refusé, en échec, simulé), ou qu'un brouillon attend encore. Les réponses
- * arrivent dans la boîte de la société, pas dans l'application : la file « À valider » rappelle
- * de vérifier avant de valider.
+ * arrivent dans la boîte de la société ; quand IMAP est branché, `prospection-reponses` les
+ * recopie sur la fiche (message entrant) et annule la relance en attente (`replies.ts`). Sans
+ * IMAP, la file « À valider » rappelle de vérifier la boîte avant de valider.
  *
  * Préparé par le code, jamais par l'IA ; agent 5 arrêté : rien n'est préparé. Plafond du jour,
  * boîte d'envoi et clés d'idempotence (`prospection:<lead>:relance`, `…:derniere`) comme pour

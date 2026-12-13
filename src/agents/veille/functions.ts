@@ -6,13 +6,16 @@ import { resolveMx } from "node:dns/promises";
 import { createRuntimeDeps, type RuntimeDeps } from "@/inngest/deps";
 import { inngest } from "@/inngest/client";
 import { toStepTools, type StepTools } from "@/inngest/steps";
-import { isSmtpConfigured } from "@/lib/messaging";
+import { isSmtpConfigured, senderAddress } from "@/lib/messaging";
+import { createImapMailboxReader, isImapConfigured } from "@/lib/messaging/imap";
+import { env } from "@/lib/env";
 import { notifyOwners, type NotifyDeps } from "@/lib/notify";
 import { captureError } from "@/lib/observability";
 import { collectLocalBusinesses } from "@/lib/veille/commerces";
 import { planAutoProspection, searchAndPrepareProspectEmail, type EmailFinderDeps } from "@/lib/veille/email-finder";
 import type { FetchLike } from "@/lib/veille/sources";
 import { prepareDueProspectFollowUps, type ProspectFollowUpDeps } from "@/lib/veille/prospection-followup";
+import { recordProspectReplies, type ReplyDeps } from "@/lib/veille/replies";
 import { collectProspects, collectSyndics, scoreProspect, sendDigest, type CollectResult, type VeilleDeps } from "./run";
 
 export const VEILLE_FUNCTION_ID = "veille-quotidienne";
@@ -162,6 +165,44 @@ export function createProspectFollowUpFunction(getDeps: () => RuntimeDeps = crea
           fetchDirectory: (url, init) => fetch(url, init),
           notify: { db: d.db, telegram: d.telegram, appUrl: d.appUrl, reportError: d.reportError },
         },
+      });
+    },
+  );
+}
+
+/**
+ * Réponses de prospection : toutes les 20 minutes de 5 h à 21 h UTC, lecture de la boîte IONOS
+ * (IMAP, lecture seule) et rattachement des réponses aux prospects (relances arrêtées).
+ * Sans IMAP_HOST : rien n'est lu.
+ */
+export const PROSPECT_REPLIES_FUNCTION_ID = "prospection-reponses";
+export const PROSPECT_REPLIES_CRON = "*/20 5-21 * * *";
+
+export async function handleProspectReplies(p: { step: StepTools; deps: ReplyDeps; configured: boolean }) {
+  if (!p.configured) return { statut: "non_branche" };
+  const result = await p.step.run("lecture", () => recordProspectReplies(p.deps));
+  return { statut: "ok", ...result };
+}
+
+export function createProspectRepliesFunction(getDeps: () => RuntimeDeps = createRuntimeDeps) {
+  return inngest.createFunction(
+    {
+      id: PROSPECT_REPLIES_FUNCTION_ID,
+      name: "Agent 5 — réponses de prospection (boîte email)",
+      triggers: [{ cron: PROSPECT_REPLIES_CRON }],
+      concurrency: { limit: 1 },
+      retries: 1,
+      onFailure: async ({ error }) => {
+        captureError(error, { source: PROSPECT_REPLIES_FUNCTION_ID });
+      },
+    },
+    async ({ step }) => {
+      const d = getDeps();
+      const e = env();
+      return handleProspectReplies({
+        step: toStepTools(step),
+        configured: isImapConfigured(e),
+        deps: { db: d.db, reader: createImapMailboxReader(e), now: d.now, ownAddress: e.SMTP_USER ? senderAddress(e.SMTP_USER) : null },
       });
     },
   );
