@@ -50,6 +50,18 @@ Catégorie **Utilitaire**, langue **Français** (`fr`). Les noms doivent être e
 
 Le domaine est celui du site en ligne (Vercel) : créer les modèles une fois le domaine choisi. L'approbation prend en général de quelques minutes à 1 ou 2 jours.
 
+## 3 bis. Les autres notifications internes (13 décembre 2026)
+
+Demande du dirigeant (son compte Telegram est limité) : devis à valider, erreurs des agents, rapports de la publicité et de la veille, purge RGPD… partent aussi par WhatsApp, aux **propriétaires** seulement (numéro de leur compte), Telegram en secours. Code : `notifyOwners` (`src/lib/notify/owners.ts`), format `formatWhatsAppNotification` (`src/lib/notify/format.ts`). Rien ne part tant que le réglage « Modèle WhatsApp des autres notifications » (Réglages > Notifications, `notifications.whatsappModeleNotification`) est vide.
+
+Modèle à créer (une seule fois, par l'API ou WhatsApp Manager), catégorie **Utilitaire**, langue `fr`, nom `alerte_equipe_crm` :
+
+- Corps : `Alerte de votre compte CRM Albâtre : {{1}}. Détail : {{2}}. Ouvrez le CRM pour la traiter.`
+- Exemples : `Pré-devis à valider`, `Marie, Lavage de vitres (logement), 170,50 €`.
+- Bouton URL dynamique, texte `Ouvrir le CRM`, URL `https://crm.albatre-nettoyage.fr/{{1}}`, exemple `a-valider`.
+
+{{1}} est le titre (« Pré-devis à valider », « [SIMULATION] … »), {{2}} le détail sur une ligne (prénom, prestation, commune, montant, nombre ou chiffres de la pub ; jamais de coordonnée), le bouton reçoit le chemin dans le CRM sans la barre du début (`leads/<id>`, `a-valider`, `reglages?onglet=societe`). La documentation de Meta (vérifiée le 13 décembre 2026) dit seulement que la variable du bouton est ajoutée à la fin de l'adresse et que les caractères spéciaux doivent être encodés : les `/`, `?` et `=` des chemins sont à confirmer au premier envoi réel. Une fois le modèle approuvé, écrire son nom dans le réglage. Si Meta le reclasse en « Marketing » (il le fait seul depuis avril 2025), il part quand même, mais WhatsApp peut en limiter le nombre.
+
 ## 4. Jeton permanent
 
 1. business.facebook.com > Paramètres > **Utilisateurs système** > Ajouter (rôle Admin).

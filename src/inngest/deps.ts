@@ -6,7 +6,7 @@ import { env } from "@/lib/env";
 import { createGeoplateformeGeocoder } from "@/lib/geo";
 import { createBrevoSmsProvider, createResendEmailProvider, createSmtpEmailProvider } from "@/lib/messaging";
 import { createMetaGraphClient, type MetaGraphClient } from "@/lib/meta";
-import { createTelegramClient } from "@/lib/notify";
+import { createTelegramClient, createWhatsAppClient, type WhatsAppClient } from "@/lib/notify";
 import { captureError } from "@/lib/observability";
 import { createQuoteAttachmentResolver } from "@/lib/quotes/send";
 import { complementRequested, inngest, leadQualified, leadReceived } from "./client";
@@ -20,7 +20,7 @@ import { complementRequested, inngest, leadQualified, leadReceived } from "./cli
  * simulation, aucune clé d'envoi (Resend, Brevo) n'est nécessaire.
  */
 
-export type RuntimeDeps = CollecteDeps & { graph: MetaGraphClient };
+export type RuntimeDeps = CollecteDeps & { graph: MetaGraphClient; whatsapp: WhatsAppClient };
 
 /** Événement de l'agent 1 → événement Inngest typé, avec son identifiant déterministe. */
 export function toInngestEvent(event: CollecteEmittedEvent) {
@@ -91,6 +91,8 @@ export function createRuntimeDeps(): RuntimeDeps {
       attachmentsFor: createQuoteAttachmentResolver(db),
     },
     telegram: createTelegramClient(),
+    // Alertes internes (API officielle de Meta) ; sans jeton, `configured` est faux : rien ne part.
+    whatsapp: createWhatsAppClient(),
     graph: createMetaGraphClient(),
     appUrl: env().APP_URL,
     emit: emitCollecteEvent,

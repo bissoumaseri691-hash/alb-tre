@@ -49,14 +49,16 @@ export class WhatsAppError extends Error {
 
 /**
  * Valeur d'une variable de modèle : WhatsApp refuse les sauts de ligne, les tabulations et plus
- * de quatre espaces de suite. Jamais vide (refusé aussi) ; bornée.
+ * de quatre espaces de suite. Jamais vide (refusé aussi) ; bornée (60 caractères par défaut ; le
+ * corps entier d'un modèle est limité à 1 024 caractères).
  */
-export function templateParam(value: string | null | undefined, fallback: string): string {
+export function templateParam(value: string | null | undefined, fallback: string, maxLength = 60): string {
   const clean = (value ?? "")
     .replace(/[\r\n\t]+/g, " ")
     .replace(/ {2,}/g, " ")
     .trim()
-    .slice(0, 60);
+    .slice(0, maxLength)
+    .trim();
   return clean.length > 0 ? clean : fallback;
 }
 

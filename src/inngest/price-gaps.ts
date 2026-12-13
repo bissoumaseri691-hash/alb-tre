@@ -34,7 +34,7 @@ export async function handlePriceGapReport(p: { step: StepTools; deps: PriceGaps
 export function createPriceGapsFunction(
   getDeps: () => PriceGapsDeps = () => {
     const d = createRuntimeDeps();
-    return { db: d.db, telegram: d.telegram, appUrl: d.appUrl, reportError: d.reportError, now: d.now };
+    return { db: d.db, telegram: d.telegram, whatsapp: d.whatsapp, appUrl: d.appUrl, reportError: d.reportError, now: d.now };
   },
 ) {
   return inngest.createFunction(

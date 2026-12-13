@@ -198,6 +198,13 @@ export const NotificationsSettingsSchema = z.object({
   /** Modèles WhatsApp approuvés par Meta (noms exacts, voir docs/whatsapp.md). */
   whatsappModeleAlerte: whatsappTemplateName.default("alerte_nouvelle_demande"),
   whatsappModeleRelance: whatsappTemplateName.default("relance_rappel"),
+  /**
+   * Modèle des autres notifications internes (devis à valider, erreurs, rapports…), 2 variables
+   * (titre, détail) et un bouton dont l'adresse finit par le chemin dans le CRM. Vide : ces
+   * notifications ne partent que par Telegram. Demande du dirigeant du 13 décembre 2026 (son
+   * compte Telegram est limité).
+   */
+  whatsappModeleNotification: whatsappTemplateName.default(""),
   /** Langue des modèles WhatsApp, telle que déclarée chez Meta (« fr »). */
   whatsappLangue: z.string().trim().regex(/^[a-z]{2,3}(_[A-Z]{2})?$/, "Code de langue attendu (fr, fr_FR…)").default("fr"),
   /**
@@ -579,6 +586,7 @@ export const SETTINGS_DEFAULTS: { [K in SettingKey]: SettingValue<K> } = {
     relancesRappelMinutes: [5, 15],
     whatsappModeleAlerte: "alerte_nouvelle_demande",
     whatsappModeleRelance: "relance_rappel",
+    whatsappModeleNotification: "",
     whatsappLangue: "fr",
     assignerNouvellesDemandesA: [],
   },

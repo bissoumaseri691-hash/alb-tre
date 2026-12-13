@@ -96,7 +96,7 @@ export async function runReviewRequest(deps: RelancesDeps, jobId: string): Promi
   if (!link) {
     if (!(await hasLeadEvent(db, lead.id, REVIEW_EVENT_TYPES.notification, `avis_sans_lien:${job.id}`))) {
       const result = await notifyOwners(
-        { db, telegram: deps.telegram, appUrl: deps.appUrl, reportError: deps.reportError },
+        { db, telegram: deps.telegram, whatsapp: deps.whatsapp, appUrl: deps.appUrl, reportError: deps.reportError },
         { kind: "avis_sans_lien", firstName: contact.firstName, service: lead.service, path: "/reglages?onglet=societe" },
       );
       await recordLeadEvent(db, {
@@ -148,7 +148,7 @@ export async function runReviewRequest(deps: RelancesDeps, jobId: string): Promi
   await recordOnce(db, lead.id, REVIEW_EVENT_TYPES.etape, `${ref}:${latest.key}`, { jobId: job.id, etape: latest.key, messageId: outcome.messageId, statut: outcome.status });
   if (outcome.status === "en_attente_validation" && !(await hasLeadEvent(db, lead.id, REVIEW_EVENT_TYPES.notification, `validation:${outcome.messageId}`))) {
     const result = await notifyOwners(
-      { db, telegram: deps.telegram, appUrl: deps.appUrl, reportError: deps.reportError },
+      { db, telegram: deps.telegram, whatsapp: deps.whatsapp, appUrl: deps.appUrl, reportError: deps.reportError },
       { kind: "validation_requise", firstName: contact.firstName, service: lead.service, path: "/a-valider" },
     );
     await recordLeadEvent(db, {

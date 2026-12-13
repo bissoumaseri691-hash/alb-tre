@@ -753,6 +753,12 @@ function NotificationsTab({
               value={notifications.whatsappModeleRelance}
               hint="Nom exact du modèle approuvé par Meta."
             />
+            <TextField
+              name="whatsappModeleNotification"
+              label="Modèle WhatsApp des autres notifications"
+              value={notifications.whatsappModeleNotification}
+              hint="Devis à valider, erreurs des agents, rapports de la publicité et de la veille… Nom exact du modèle approuvé par Meta (docs/whatsapp.md). Vide : ces notifications ne partent que par Telegram."
+            />
           </div>
         </ActionForm>
       </Card>

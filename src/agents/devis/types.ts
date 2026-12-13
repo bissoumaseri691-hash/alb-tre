@@ -1,7 +1,7 @@
 import type { Db } from "@/db/types";
 import type { LlmClient } from "@/lib/ai";
 import type { AgentKey } from "@/lib/domain";
-import type { TelegramClient } from "@/lib/notify";
+import type { TelegramClient, WhatsAppClient } from "@/lib/notify";
 
 /** Clé de l'agent 2 (interrupteurs, journal `agent_runs`, auteur des événements). */
 export const DEVIS_AGENT = "devis" as const satisfies AgentKey;
@@ -14,6 +14,8 @@ export type DevisDeps = {
   db: Db;
   llm: LlmClient;
   telegram: TelegramClient;
+  /** Alertes internes par WhatsApp (absent dans les tests : Telegram seulement). */
+  whatsapp?: WhatsAppClient;
   /** URL du tableau de bord (liens des notifications). */
   appUrl: string;
   now: () => Date;
@@ -21,7 +23,7 @@ export type DevisDeps = {
 };
 
 /** Sous-ensemble suffisant pour prévenir l'équipe. */
-export type DevisNotifyingDeps = Pick<DevisDeps, "db" | "telegram" | "appUrl" | "now" | "reportError">;
+export type DevisNotifyingDeps = Pick<DevisDeps, "db" | "telegram" | "whatsapp" | "appUrl" | "now" | "reportError">;
 
 export type DevisControlResult = { canRun: boolean; reason?: "agent_arrete" | "plafond_ia_atteint" };
 

@@ -1,7 +1,6 @@
 import { NonRetriableError } from "inngest";
 import { z } from "zod";
 import { captureError } from "@/lib/observability";
-import { createWhatsAppClient } from "@/lib/notify/whatsapp";
 import {
   planCallbackAlert,
   sendCallbackAlert,
@@ -51,7 +50,7 @@ export function toCallbackDeps(): CallbackDeps {
   return {
     db: runtime.db,
     telegram: runtime.telegram,
-    whatsapp: createWhatsAppClient(),
+    whatsapp: runtime.whatsapp,
     appUrl: runtime.appUrl,
     now: runtime.now,
     reportError: runtime.reportError,

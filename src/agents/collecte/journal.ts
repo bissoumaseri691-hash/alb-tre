@@ -156,7 +156,7 @@ export async function notifyOwnersOnce(
 ): Promise<boolean> {
   if (await hasLeadEvent(deps.db, p.leadId, COLLECTE_EVENT_TYPES.notificationEquipe, p.ref)) return false;
   const result = await notifyOwners(
-    { db: deps.db, telegram: deps.telegram, appUrl: deps.appUrl, reportError: deps.reportError },
+    { db: deps.db, telegram: deps.telegram, whatsapp: deps.whatsapp, appUrl: deps.appUrl, reportError: deps.reportError },
     p.notification,
   );
   await recordLeadEvent(deps.db, {

@@ -562,6 +562,7 @@ export const NotificationsFormSchema = z.object({
   relancesRappelMinutes: reminderDelays,
   whatsappModeleAlerte: templateName("Modèle d'alerte"),
   whatsappModeleRelance: templateName("Modèle de relance"),
+  whatsappModeleNotification: templateName("Modèle des autres notifications"),
   whatsappLangue: text(10).refine((v) => /^[a-z]{2,3}(_[A-Z]{2})?$/.test(v), "Code de langue attendu (fr, fr_FR…)."),
 });
 

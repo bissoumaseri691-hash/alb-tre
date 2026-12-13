@@ -44,7 +44,7 @@ export async function recordDevisFailure(deps: DevisNotifyingDeps, leadId: strin
       });
     }
     await notifyOwners(
-      { db, telegram: deps.telegram, appUrl: deps.appUrl, reportError: deps.reportError },
+      { db, telegram: deps.telegram, whatsapp: deps.whatsapp, appUrl: deps.appUrl, reportError: deps.reportError },
       { kind: "erreur_agent", firstName: lead?.firstName ?? null, service: lead?.service ?? null, path: lead ? quotePath(lead.id) : "/agents" },
     );
   } catch (err) {

@@ -1,10 +1,12 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { eq } from "drizzle-orm";
 import { createTestDb, type TestDb } from "@/db/testing";
 import { settings, users } from "@/db/schema";
 import { SETTINGS_DEFAULTS, getSetting, setSetting } from "@/lib/settings";
-import { formatAmountEur, formatTelegramMessage, NOTIFICATION_KINDS, type InternalNotification } from "./format";
+import { formatAmountEur, formatTelegramMessage, formatWhatsAppNotification, NOTIFICATION_KINDS, type InternalNotification } from "./format";
 import { notifyOwners } from "./owners";
 import { createFakeTelegramClient, createTelegramClient, TelegramError } from "./telegram";
+import { createFakeWhatsAppClient } from "./whatsapp";
 
 const APP_URL = "https://app.exemple.fr";
 /** Numéro de téléphone français, avec ou sans séparateurs ni indicatif. */
@@ -162,6 +164,44 @@ describe("client Telegram (Bot API sendMessage)", () => {
   });
 });
 
+describe("formatWhatsAppNotification", () => {
+  it("titre en {{1}}, détail sur une ligne en {{2}}, chemin du CRM pour le bouton", () => {
+    const wa = formatWhatsAppNotification({ kind: "devis_a_valider", firstName: "Marie Durand", service: "fin_de_bail", amountCents: 17_050, path: "/devis/abc" });
+    expect(wa).toEqual({
+      bodyParams: ["Pré-devis à valider", "Marie, Ménage fin de bail / état des lieux, 170,50\u00a0€"],
+      urlSuffix: "devis/abc",
+    });
+  });
+
+  it("préfixe [SIMULATION], détail par défaut, chemin racine et requête", () => {
+    expect(formatWhatsAppNotification({ kind: "validation_requise", count: 3, path: "/a-valider" }, { simulation: true }).bodyParams).toEqual([
+      "[SIMULATION] Validation requise",
+      "nombre : 3",
+    ]);
+    expect(formatWhatsAppNotification({ kind: "erreur_agent", path: "/" })).toEqual({ bodyParams: ["Erreur d'un agent", "voir le CRM"], urlSuffix: "accueil" });
+    expect(formatWhatsAppNotification({ kind: "avis_sans_lien", path: "/reglages?onglet=societe" }).urlSuffix).toBe("reglages?onglet=societe");
+  });
+
+  it("rapport publicitaire : des chiffres seulement, sur une ligne", () => {
+    const [, detail] = formatWhatsAppNotification({
+      kind: "pub_rapport",
+      pub: { depenseCents: 1_230, leads: 3, qualifies: 2, signes: 0, coutParSigneCents: null },
+      path: "/publicite",
+    }).bodyParams;
+    expect(detail).toBe("dépense 12,30\u00a0€, leads 3, qualifiés 2, signés 0, coût par signé sur 30 jours : pas encore de signature");
+    expect(detail).not.toMatch(/[\r\n\t]/);
+  });
+
+  it("jamais de téléphone ni d'email, même cachés dans le prénom ; chemin absolu refusé", () => {
+    for (const firstName of ["Marie 0612345678", "+33 6 12 34 56 78", "jean@exemple.fr"]) {
+      const text = formatWhatsAppNotification({ kind: "lead_qualifie", firstName, service: "canape", path: "/leads/1" }).bodyParams.join(" ");
+      expect(text, firstName).not.toMatch(PHONE_RE);
+      expect(text).not.toContain("@");
+    }
+    expect(() => formatWhatsAppNotification({ kind: "lead_qualifie", path: "https://pirate.example" })).toThrow();
+  });
+});
+
 describe("notifyOwners", () => {
   let t: TestDb;
   const N: InternalNotification = { kind: "lead_qualifie", firstName: "Marie", service: "canape", amountCents: 9_900, path: "/leads/1" };
@@ -221,7 +261,7 @@ describe("notifyOwners", () => {
     );
     expect(res).toEqual({ sent: 1, failed: 1 });
     expect(spy).toHaveBeenCalled();
-    expect(reported).toEqual([{ source: "notify", userId: "11111111-1111-4111-8111-111111111111", kind: "lead_qualifie" }]);
+    expect(reported).toEqual([{ source: "notify", userId: "11111111-1111-4111-8111-111111111111", kind: "lead_qualifie", canal: "telegram" }]);
     spy.mockRestore();
   });
 
@@ -251,5 +291,72 @@ describe("notifyOwners", () => {
     expect(res.sent).toBe(0);
     expect(telegram.sent).toHaveLength(0);
     spy.mockRestore();
+  });
+  describe("par WhatsApp", () => {
+    const OWNER = "11111111-1111-4111-8111-111111111111";
+    beforeEach(async () => {
+      await t.db.update(users).set({ phone: "+33612345678" }).where(eq(users.id, OWNER));
+      await setSetting(t.db, "notifications", { ...SETTINGS_DEFAULTS.notifications, whatsappModeleNotification: "alerte_equipe" }, null);
+    });
+
+    it("WhatsApp d'abord pour qui a un numéro, Telegram pour les autres, jamais les deux", async () => {
+      const telegram = createFakeTelegramClient();
+      const whatsapp = createFakeWhatsAppClient();
+      const res = await notifyOwners({ db: t.db, telegram, whatsapp, appUrl: APP_URL }, N);
+      expect(res).toEqual({ sent: 2, failed: 0 });
+      expect(whatsapp.sent).toEqual([
+        {
+          to: "33612345678",
+          template: "alerte_equipe",
+          language: "fr",
+          ...formatWhatsAppNotification(N, { simulation: true }),
+        },
+      ]);
+      expect(whatsapp.sent[0].bodyParams[0]).toBe("[SIMULATION] Nouveau lead qualifié");
+      expect(whatsapp.sent[0].urlSuffix).toBe("leads/1");
+      expect(telegram.sent.map((m) => m.chatId)).toEqual(["1002"]);
+    });
+
+    it("échec WhatsApp : Telegram en secours ; sans Telegram : compté en échec", async () => {
+      const spy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+      const telegram = createFakeTelegramClient();
+      const whatsapp = createFakeWhatsAppClient();
+      whatsapp.failNext = 1;
+      expect(await notifyOwners({ db: t.db, telegram, whatsapp, appUrl: APP_URL }, N)).toEqual({ sent: 2, failed: 0 });
+      expect(telegram.sent.map((m) => m.chatId).sort()).toEqual(["1001", "1002"]);
+
+      await setSetting(t.db, "notifications", { ...SETTINGS_DEFAULTS.notifications, telegramActif: false, whatsappModeleNotification: "alerte_equipe" }, null);
+      const quiet = createFakeTelegramClient();
+      whatsapp.failNext = 1;
+      expect(await notifyOwners({ db: t.db, telegram: quiet, whatsapp, appUrl: APP_URL }, N)).toEqual({ sent: 0, failed: 1 });
+      expect(quiet.sent).toHaveLength(0);
+      spy.mockRestore();
+    });
+
+    it("Telegram coupé : WhatsApp seul", async () => {
+      await setSetting(t.db, "notifications", { ...SETTINGS_DEFAULTS.notifications, telegramActif: false, whatsappModeleNotification: "alerte_equipe" }, null);
+      const telegram = createFakeTelegramClient();
+      const whatsapp = createFakeWhatsAppClient();
+      expect(await notifyOwners({ db: t.db, telegram, whatsapp, appUrl: APP_URL }, N)).toEqual({ sent: 1, failed: 0 });
+      expect(telegram.sent).toHaveLength(0);
+    });
+
+    it("modèle vide ou WhatsApp non configuré : Telegram seulement", async () => {
+      for (const [template, configured] of [["", true], ["alerte_equipe", false]] as const) {
+        await setSetting(t.db, "notifications", { ...SETTINGS_DEFAULTS.notifications, whatsappModeleNotification: template }, null);
+        const telegram = createFakeTelegramClient();
+        const whatsapp = createFakeWhatsAppClient(configured);
+        expect(await notifyOwners({ db: t.db, telegram, whatsapp, appUrl: APP_URL }, N)).toEqual({ sent: 2, failed: 0 });
+        expect(whatsapp.sent).toHaveLength(0);
+      }
+    });
+
+    it("jamais aux employés ni aux comptes inactifs", async () => {
+      await t.db.update(users).set({ phone: "+33611111111" }).where(eq(users.email, "employe@exemple.fr"));
+      await t.db.update(users).set({ phone: "+33622222222" }).where(eq(users.email, "ancien@exemple.fr"));
+      const whatsapp = createFakeWhatsAppClient();
+      await notifyOwners({ db: t.db, telegram: createFakeTelegramClient(), whatsapp, appUrl: APP_URL }, N);
+      expect(whatsapp.sent.map((m) => m.to)).toEqual(["33612345678"]);
+    });
   });
 });

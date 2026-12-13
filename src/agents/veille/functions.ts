@@ -67,7 +67,7 @@ export function createCoprosFunction(getDeps: () => RuntimeDeps = createRuntimeD
 }
 
 function veilleDeps(d: RuntimeDeps): VeilleDeps {
-  return { db: d.db, llm: d.llm, geocoder: d.geocoder, fetch: (url, init) => fetch(url, init), telegram: d.telegram, appUrl: d.appUrl, now: d.now, reportError: d.reportError };
+  return { db: d.db, llm: d.llm, geocoder: d.geocoder, fetch: (url, init) => fetch(url, init), telegram: d.telegram, whatsapp: d.whatsapp, appUrl: d.appUrl, now: d.now, reportError: d.reportError };
 }
 
 export function createVeilleFunction(getDeps: () => RuntimeDeps = createRuntimeDeps) {
@@ -163,7 +163,7 @@ export function createProspectFollowUpFunction(getDeps: () => RuntimeDeps = crea
           fetchPage: (url, init) => fetch(url, init),
           resolveMx: (domain) => resolveMx(domain),
           fetchDirectory: (url, init) => fetch(url, init),
-          notify: { db: d.db, telegram: d.telegram, appUrl: d.appUrl, reportError: d.reportError },
+          notify: { db: d.db, telegram: d.telegram, whatsapp: d.whatsapp, appUrl: d.appUrl, reportError: d.reportError },
         },
       });
     },

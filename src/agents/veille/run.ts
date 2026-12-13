@@ -25,7 +25,7 @@ import { UNTRUSTED_DATA_RULE, callStructured, wrapUntrustedData, type LlmClient 
 import { findLeadBySourceRef } from "@/lib/crm";
 import { VEILLE_SOURCES } from "@/lib/domain";
 import { NoActiveServiceAreaError, evaluateZone, getActiveServiceArea, type Geocoder } from "@/lib/geo";
-import { notifyOwners, type TelegramClient } from "@/lib/notify";
+import { notifyOwners, type TelegramClient, type WhatsAppClient } from "@/lib/notify";
 import { getSetting } from "@/lib/settings";
 import { enrichmentBonus, fetchCompanyBySiren, screenCompany, type CompanyEnrichment, type NafRules } from "@/lib/veille/entreprises";
 import { companyFromBodacc, tenderFromBoamp, type CompanyProspect, type TenderProspect } from "@/lib/veille/filters";
@@ -47,6 +47,8 @@ export type VeilleDeps = {
   geocoder: Geocoder;
   fetch: FetchLike;
   telegram: TelegramClient;
+  /** Alertes internes par WhatsApp (absent dans les tests : Telegram seulement). */
+  whatsapp?: WhatsAppClient;
   appUrl: string;
   now: () => Date;
   reportError?: (err: unknown, context: Record<string, unknown>) => void;
@@ -347,7 +349,7 @@ export async function sendDigest(deps: VeilleDeps, newLeadIds: readonly string[]
     .limit(DIGEST_SIZE);
   if (rows.length === 0) return { digest: 0 };
   await notifyOwners(
-    { db: deps.db, telegram: deps.telegram, appUrl: deps.appUrl, reportError: deps.reportError },
+    { db: deps.db, telegram: deps.telegram, whatsapp: deps.whatsapp, appUrl: deps.appUrl, reportError: deps.reportError },
     { kind: "veille_digest", count: rows.length, path: "/veille" },
   );
   return { digest: rows.length };

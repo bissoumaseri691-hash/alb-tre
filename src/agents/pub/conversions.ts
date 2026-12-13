@@ -17,7 +17,7 @@ import { getAgentControl } from "@/lib/agents/control";
 import { logAgentRun } from "@/lib/agents/runs";
 import { CAPI_MAX_AGE_SECONDS, CRM_STAGE_ORDER, isValidMetaLeadId, type CrmStage, type MetaCapiClient } from "@/lib/meta/capi";
 import { MetaPermissionError } from "@/lib/meta/graph";
-import { notifyOwners, type TelegramClient } from "@/lib/notify";
+import { notifyOwners, type TelegramClient, type WhatsAppClient } from "@/lib/notify";
 import { getSetting } from "@/lib/settings";
 import { PUB_AGENT, localDate, markerExists } from "./monitor";
 
@@ -26,6 +26,8 @@ export type ConversionsDeps = {
   capi: MetaCapiClient;
   capiConfigured: boolean;
   telegram: TelegramClient;
+  /** Alertes internes par WhatsApp (absent dans les tests : Telegram seulement). */
+  whatsapp?: WhatsAppClient;
   appUrl: string;
   now: () => Date;
   reportError: (err: unknown, context: Record<string, unknown>) => void;
@@ -129,7 +131,7 @@ export async function runCrmConversions(deps: ConversionsDeps): Promise<Conversi
         const key = `capi:${localDate(now, (await getSetting(deps.db, "horaires")).fuseau)}`;
         if (!(await markerExists(deps.db, "erreur", key))) {
           await logAgentRun(deps.db, { agent: PUB_AGENT, step: "erreur", input: { cle: key }, status: "erreur", error: err.message });
-          await notifyOwners({ db: deps.db, telegram: deps.telegram, appUrl: deps.appUrl, reportError: deps.reportError }, { kind: "erreur_agent", path: "/agents" });
+          await notifyOwners({ db: deps.db, telegram: deps.telegram, whatsapp: deps.whatsapp, appUrl: deps.appUrl, reportError: deps.reportError }, { kind: "erreur_agent", path: "/agents" });
         }
         return { status: "erreur_acces", message: err.message };
       }

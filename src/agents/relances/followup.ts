@@ -55,7 +55,7 @@ async function recordOnce(db: DbOrTx, leadId: string, type: string, ref: string,
 
 async function notifyOnce(deps: RelancesDeps, leadId: string, ref: string, notification: InternalNotification): Promise<void> {
   if (await hasLeadEvent(deps.db, leadId, RELANCES_EVENT_TYPES.notification, ref)) return;
-  const result = await notifyOwners({ db: deps.db, telegram: deps.telegram, appUrl: deps.appUrl, reportError: deps.reportError }, notification);
+  const result = await notifyOwners({ db: deps.db, telegram: deps.telegram, whatsapp: deps.whatsapp, appUrl: deps.appUrl, reportError: deps.reportError }, notification);
   await recordLeadEvent(deps.db, {
     leadId,
     type: RELANCES_EVENT_TYPES.notification,

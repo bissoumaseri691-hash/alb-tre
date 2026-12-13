@@ -37,7 +37,7 @@ export async function handleReviewRequests(p: { step: StepTools; deps: RelancesD
 }
 
 function relancesDeps(d: RuntimeDeps): RelancesDeps {
-  return { db: d.db, messaging: d.messaging, telegram: d.telegram, appUrl: d.appUrl, now: d.now, reportError: d.reportError };
+  return { db: d.db, messaging: d.messaging, telegram: d.telegram, whatsapp: d.whatsapp, appUrl: d.appUrl, now: d.now, reportError: d.reportError };
 }
 
 /** Demandes d'avis Google après les interventions terminées (vérification horaire, minute 20). */
@@ -73,7 +73,7 @@ export function createRelancesFunction(getDeps: () => RuntimeDeps = createRuntim
       const d = getDeps();
       return handleQuoteFollowUps({
         step: toStepTools(step),
-        deps: { db: d.db, messaging: d.messaging, telegram: d.telegram, appUrl: d.appUrl, now: d.now, reportError: d.reportError },
+        deps: { db: d.db, messaging: d.messaging, telegram: d.telegram, whatsapp: d.whatsapp, appUrl: d.appUrl, now: d.now, reportError: d.reportError },
       });
     },
   );

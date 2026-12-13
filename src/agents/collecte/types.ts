@@ -3,7 +3,7 @@ import type { LlmClient } from "@/lib/ai";
 import type { AgentKey, RejectionReason } from "@/lib/domain";
 import type { Geocoder } from "@/lib/geo";
 import type { MessagingDeps } from "@/lib/messaging";
-import type { TelegramClient } from "@/lib/notify";
+import type { TelegramClient, WhatsAppClient } from "@/lib/notify";
 
 /**
  * Types publics de l'agent 1 (collecte et qualification).
@@ -38,6 +38,8 @@ export type CollecteDeps = {
   geocoder: Geocoder;
   messaging: MessagingDeps;
   telegram: TelegramClient;
+  /** Alertes internes par WhatsApp (absent dans les tests : Telegram seulement). */
+  whatsapp?: WhatsAppClient;
   /** URL publique de l'application (liens du mini-formulaire et des notifications). */
   appUrl: string;
   now: () => Date;
@@ -47,8 +49,8 @@ export type CollecteDeps = {
   reportError?: (err: unknown, context: Record<string, unknown>) => void;
 };
 
-/** Dépendances suffisantes pour prévenir l'équipe (Telegram) et écrire l'historique. */
-export type NotifyingDeps = Pick<CollecteDeps, "db" | "telegram" | "appUrl" | "now" | "reportError">;
+/** Dépendances suffisantes pour prévenir l'équipe (WhatsApp, Telegram) et écrire l'historique. */
+export type NotifyingDeps = Pick<CollecteDeps, "db" | "telegram" | "whatsapp" | "appUrl" | "now" | "reportError">;
 
 /** Dépendances de l'envoi d'un message au client. */
 export type SendingDeps = NotifyingDeps & Pick<CollecteDeps, "messaging">;

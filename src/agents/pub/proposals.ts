@@ -22,7 +22,7 @@ import { getAgentControl } from "@/lib/agents/control";
 import { SERVICES, isServiceKey } from "@/lib/domain";
 import type { MetaAdsClient } from "@/lib/meta/ads";
 import { MetaPermissionError } from "@/lib/meta/graph";
-import { notifyOwners, type TelegramClient } from "@/lib/notify";
+import { notifyOwners, type TelegramClient, type WhatsAppClient } from "@/lib/notify";
 import { getSetting } from "@/lib/settings";
 import { PUB_AGENT, addDays, localDate } from "./monitor";
 import { adPerformance, costPer, type AdLine } from "./performance";
@@ -37,6 +37,8 @@ export type ProposalsDeps = {
   adsConfigured: boolean;
   llm: LlmClient;
   telegram: TelegramClient;
+  /** Alertes internes par WhatsApp (absent dans les tests : Telegram seulement). */
+  whatsapp?: WhatsAppClient;
   appUrl: string;
   now: () => Date;
   reportError: (err: unknown, context: Record<string, unknown>) => void;
@@ -204,7 +206,7 @@ export async function runWeeklyAdProposals(deps: ProposalsDeps): Promise<Proposa
   const variants = await proposeVariants(deps, { lines, from, to, canUseAi: control.canRun });
   if (pauses > 0 || variants === "proposees") {
     await notifyOwners(
-      { db: deps.db, telegram: deps.telegram, appUrl: deps.appUrl, reportError: deps.reportError },
+      { db: deps.db, telegram: deps.telegram, whatsapp: deps.whatsapp, appUrl: deps.appUrl, reportError: deps.reportError },
       { kind: "validation_requise", count: pauses + (variants === "proposees" ? 1 : 0), path: "/a-valider" },
     );
   }

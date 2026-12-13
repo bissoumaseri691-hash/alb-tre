@@ -1,11 +1,12 @@
 import { z } from "zod";
 import { isServiceKey, SERVICES } from "@/lib/domain";
 import { sanitizeFirstName } from "@/lib/messaging/sanitize";
+import { templateParam } from "./whatsapp";
 
 /**
- * Notifications internes (Telegram). Règle SPEC : uniquement le prénom, le service, le montant
- * et le lien — jamais le téléphone, l'email ni l'adresse. Alerte de rappel : la commune en plus
- * (décision du dirigeant du 5 décembre 2026), jamais l'adresse.
+ * Notifications internes (WhatsApp, Telegram). Règle SPEC : uniquement le prénom, le service, le
+ * montant et le lien — jamais le téléphone, l'email ni l'adresse. Alerte de rappel : la commune en
+ * plus (décision du dirigeant du 5 décembre 2026), jamais l'adresse.
  *
  * Le type n'a AUCUN champ pour une coordonnée ; à l'exécution, les champs inconnus sont ignorés
  * et le prénom est filtré (un « prénom » contenant un numéro ou un email n'est pas affiché).
@@ -152,33 +153,96 @@ function serviceLabel(service: string | null | undefined): string | null {
   return isServiceKey(service) ? SERVICES[service].label : "Autre service";
 }
 
+/** Ce que la notification affiche, filtré (champs vérifiés, prénom et commune nettoyés). */
+type NotificationFacts = {
+  title: string;
+  firstName: string | null;
+  service: string | null;
+  city: string | null;
+  minutes: number | null;
+  amount: string | null;
+  count: number | null;
+  pub: PubStats | null;
+  path: string;
+};
+
+function notificationFacts(n: InternalNotification, opts: { simulation?: boolean }): NotificationFacts {
+  const data = NotificationSchema.parse(n);
+  const prefix = opts.simulation && !REAL_PERSON_KINDS.includes(data.kind) ? "[SIMULATION] " : "";
+  return {
+    title: `${prefix}${NOTIFICATION_KIND_LABELS[data.kind]}`,
+    firstName: sanitizeFirstName(data.firstName),
+    service: serviceLabel(data.service),
+    city: sanitizeCity(data.city),
+    minutes: typeof data.minutes === "number" ? data.minutes : null,
+    amount: typeof data.amountCents === "number" ? formatAmountEur(data.amountCents) : null,
+    count: typeof data.count === "number" ? data.count : null,
+    pub: data.pub ?? null,
+    path: data.path,
+  };
+}
+
+function costPerSigned(pub: PubStats): string {
+  return pub.coutParSigneCents === null ? "pas encore de signature" : formatAmountEur(pub.coutParSigneCents);
+}
+
 /** Texte brut de la notification (pas de parse_mode : aucun balisage interprété). */
 export function formatTelegramMessage(
   n: InternalNotification,
   appUrl: string,
   opts: { simulation?: boolean } = {},
 ): string {
-  const data = NotificationSchema.parse(n);
+  const f = notificationFacts(n, opts);
   const base = z.url().parse(appUrl).replace(/\/+$/, "");
 
-  const prefix = opts.simulation && !REAL_PERSON_KINDS.includes(data.kind) ? "[SIMULATION] " : "";
-  const lines = [`${prefix}${NOTIFICATION_KIND_LABELS[data.kind]}`];
-  const firstName = sanitizeFirstName(data.firstName);
-  if (firstName) lines.push(`Prénom : ${firstName}`);
-  const service = serviceLabel(data.service);
-  if (service) lines.push(`Service : ${service}`);
-  const city = sanitizeCity(data.city);
-  if (city) lines.push(`Ville : ${city}`);
-  if (typeof data.minutes === "number") lines.push(`Reçue il y a ${data.minutes} min`);
-  if (typeof data.amountCents === "number") lines.push(`Montant : ${formatAmountEur(data.amountCents)}`);
-  if (typeof data.count === "number") lines.push(`Nombre : ${data.count}`);
-  if (data.pub) {
-    lines.push(`Dépense : ${formatAmountEur(data.pub.depenseCents)}`);
-    lines.push(`Leads : ${data.pub.leads}`);
-    lines.push(`Qualifiés : ${data.pub.qualifies}`);
-    lines.push(`Signés : ${data.pub.signes}`);
-    lines.push(`Coût par signé (30 jours) : ${data.pub.coutParSigneCents === null ? "pas encore de signature" : formatAmountEur(data.pub.coutParSigneCents)}`);
+  const lines = [f.title];
+  if (f.firstName) lines.push(`Prénom : ${f.firstName}`);
+  if (f.service) lines.push(`Service : ${f.service}`);
+  if (f.city) lines.push(`Ville : ${f.city}`);
+  if (f.minutes !== null) lines.push(`Reçue il y a ${f.minutes} min`);
+  if (f.amount) lines.push(`Montant : ${f.amount}`);
+  if (f.count !== null) lines.push(`Nombre : ${f.count}`);
+  if (f.pub) {
+    lines.push(`Dépense : ${formatAmountEur(f.pub.depenseCents)}`);
+    lines.push(`Leads : ${f.pub.leads}`);
+    lines.push(`Qualifiés : ${f.pub.qualifies}`);
+    lines.push(`Signés : ${f.pub.signes}`);
+    lines.push(`Coût par signé (30 jours) : ${costPerSigned(f.pub)}`);
   }
-  lines.push(`${base}${data.path}`);
+  lines.push(`${base}${f.path}`);
   return lines.join("\n");
+}
+
+/**
+ * Variables du modèle WhatsApp des notifications internes (`notifications.whatsappModeleNotification`,
+ * docs/whatsapp.md) : {{1}} = le titre, {{2}} = le détail sur une ligne (mêmes champs que Telegram,
+ * jamais une coordonnée), bouton = le chemin dans le CRM sans la barre du début (l'adresse du CRM
+ * est écrite dans le modèle chez Meta).
+ */
+export function formatWhatsAppNotification(
+  n: InternalNotification,
+  opts: { simulation?: boolean } = {},
+): { bodyParams: [string, string]; urlSuffix: string } {
+  const f = notificationFacts(n, opts);
+  const parts: string[] = [];
+  if (f.firstName) parts.push(f.firstName);
+  if (f.service) parts.push(f.service);
+  if (f.city) parts.push(f.city);
+  if (f.minutes !== null) parts.push(`reçue il y a ${f.minutes} min`);
+  if (f.amount) parts.push(f.amount);
+  if (f.count !== null) parts.push(`nombre : ${f.count}`);
+  if (f.pub) {
+    parts.push(
+      `dépense ${formatAmountEur(f.pub.depenseCents)}`,
+      `leads ${f.pub.leads}`,
+      `qualifiés ${f.pub.qualifies}`,
+      `signés ${f.pub.signes}`,
+      `coût par signé sur 30 jours : ${costPerSigned(f.pub)}`,
+    );
+  }
+  const suffix = f.path.replace(/^\/+/, "");
+  return {
+    bodyParams: [templateParam(f.title, "Alerte", 120), templateParam(parts.join(", "), "voir le CRM", 300)],
+    urlSuffix: suffix.length > 0 ? suffix : "accueil",
+  };
 }

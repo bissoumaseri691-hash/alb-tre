@@ -22,7 +22,7 @@ import { getAgentControl } from "@/lib/agents/control";
 import { logAgentRun } from "@/lib/agents/runs";
 import type { AdInsightRow, AdStatus, MetaAdsClient } from "@/lib/meta/ads";
 import { MetaPermissionError } from "@/lib/meta/graph";
-import { notifyOwners, type PubStats, type TelegramClient } from "@/lib/notify";
+import { notifyOwners, type PubStats, type TelegramClient, type WhatsAppClient } from "@/lib/notify";
 import { getSetting } from "@/lib/settings";
 
 export const PUB_AGENT = "pub";
@@ -40,6 +40,8 @@ export type PubDeps = {
   /** Jeton META_ADS_ACCESS_TOKEN présent. */
   adsConfigured: boolean;
   telegram: TelegramClient;
+  /** Alertes internes par WhatsApp (absent dans les tests : Telegram seulement). */
+  whatsapp?: WhatsAppClient;
   appUrl: string;
   now: () => Date;
   reportError: (err: unknown, context: Record<string, unknown>) => void;
@@ -217,7 +219,7 @@ export async function runAdsMonitor(deps: PubDeps): Promise<MonitorResult> {
   if (!settings.compteId || !deps.adsConfigured) return { status: "non_configure" };
   const { fuseau } = await getSetting(deps.db, "horaires");
   const today = localDate(now, fuseau);
-  const notify = { db: deps.db, telegram: deps.telegram, appUrl: deps.appUrl, reportError: deps.reportError };
+  const notify = { db: deps.db, telegram: deps.telegram, whatsapp: deps.whatsapp, appUrl: deps.appUrl, reportError: deps.reportError };
 
   let snapshots: number;
   let statuses: AdStatus[];

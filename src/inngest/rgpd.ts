@@ -1,4 +1,4 @@
-import { notifyOwners, type TelegramClient } from "@/lib/notify";
+import { notifyOwners, type TelegramClient, type WhatsAppClient } from "@/lib/notify";
 import { captureError } from "@/lib/observability";
 import { EMPTY_PURGE_COUNTS, purgeBatch, purgeOldLogs, type LogPurgeResult, type PurgeCounts, type PurgeDeps } from "@/lib/rgpd/purge";
 import { isPhotoStorageConfigured, removeLeadPhotos } from "@/lib/storage";
@@ -17,7 +17,7 @@ export const RGPD_PURGE_CRON = "0 3 1 * *";
 /** 40 lots de 25 : 1 000 contacts au plus par passage, le reste le mois suivant. */
 export const RGPD_PURGE_MAX_BATCHES = 40;
 
-export type RgpdPurgeDeps = PurgeDeps & { telegram: TelegramClient; appUrl: string };
+export type RgpdPurgeDeps = PurgeDeps & { telegram: TelegramClient; whatsapp?: WhatsAppClient; appUrl: string };
 
 export type RgpdPurgeResult = PurgeCounts & { journaux: LogPurgeResult };
 
@@ -38,7 +38,7 @@ export async function handleRgpdPurge(p: { step: StepTools; deps: RgpdPurgeDeps 
   if (contacts > 0) {
     await p.step.run("notifier", () =>
       notifyOwners(
-        { db: p.deps.db, telegram: p.deps.telegram, appUrl: p.deps.appUrl, reportError: p.deps.report },
+        { db: p.deps.db, telegram: p.deps.telegram, whatsapp: p.deps.whatsapp, appUrl: p.deps.appUrl, reportError: p.deps.report },
         { kind: "purge_rgpd", count: contacts, path: "/contacts" },
       ),
     );
@@ -53,6 +53,7 @@ export function createRgpdPurgeFunction(
       db: d.db,
       now: d.now,
       telegram: d.telegram,
+      whatsapp: d.whatsapp,
       appUrl: d.appUrl,
       storage: { configured: isPhotoStorageConfigured(), remove: removeLeadPhotos },
       report: captureError,

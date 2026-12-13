@@ -1,7 +1,7 @@
 import type { Db } from "@/db/types";
 import type { AgentKey } from "@/lib/domain";
 import type { MessagingDeps } from "@/lib/messaging";
-import type { TelegramClient } from "@/lib/notify";
+import type { TelegramClient, WhatsAppClient } from "@/lib/notify";
 
 /** Clé de l'agent 3 (interrupteurs, journal, auteur des événements). Désactivé par défaut. */
 export const RELANCES_AGENT = "relances" as const satisfies AgentKey;
@@ -11,6 +11,8 @@ export type RelancesDeps = {
   db: Db;
   messaging: MessagingDeps;
   telegram: TelegramClient;
+  /** Alertes internes par WhatsApp (absent dans les tests : Telegram seulement). */
+  whatsapp?: WhatsAppClient;
   appUrl: string;
   now: () => Date;
   reportError?: (err: unknown, context: Record<string, unknown>) => void;

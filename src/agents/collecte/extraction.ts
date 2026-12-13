@@ -134,7 +134,7 @@ async function reportInvalidOutput(
  * Une erreur d'API (429, 5xx, réseau) est levée : l'orchestrateur rejoue l'étape.
  */
 export async function extractLeadStep(
-  deps: Pick<CollecteDeps, "db" | "llm" | "telegram" | "appUrl" | "now" | "reportError">,
+  deps: Pick<CollecteDeps, "db" | "llm" | "telegram" | "whatsapp" | "appUrl" | "now" | "reportError">,
   leadId: string,
 ): Promise<ExtractStepResult> {
   const { db } = deps;

@@ -48,7 +48,7 @@ export async function notifyOwnersOnceForDevis(
   p: { leadId: string; ref: string; notification: InternalNotification },
 ): Promise<boolean> {
   if (await hasLeadEvent(deps.db, p.leadId, DEVIS_EVENT_TYPES.notificationEquipe, p.ref)) return false;
-  const result = await notifyOwners({ db: deps.db, telegram: deps.telegram, appUrl: deps.appUrl, reportError: deps.reportError }, p.notification);
+  const result = await notifyOwners({ db: deps.db, telegram: deps.telegram, whatsapp: deps.whatsapp, appUrl: deps.appUrl, reportError: deps.reportError }, p.notification);
   await recordLeadEvent(deps.db, {
     leadId: p.leadId,
     type: DEVIS_EVENT_TYPES.notificationEquipe,
