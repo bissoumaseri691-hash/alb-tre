@@ -6,6 +6,7 @@ import { and, eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { approvals, contacts, leadEvents, leads, messages, type Lead } from "@/db/schema";
 import { createTestDb, type TestDb } from "@/db/testing";
+import { setSetting, SETTINGS_DEFAULTS } from "@/lib/settings";
 import { handleProspectReplies } from "@/agents/veille/functions";
 import type { StepTools } from "@/inngest/steps";
 import {
@@ -221,10 +222,14 @@ describe("rattachement aux prospects", () => {
     expect(await eventsOf(BOUNCE_EVENT_TYPE)).toHaveLength(1);
   });
 
-  it("ignorés : emails sans rapport, emails de la boîte elle-même ; rien à lire sans email de prospection parti", async () => {
+  it("ignorés : emails sans rapport, de la boîte elle-même, du dirigeant qui répond à sa copie ; rien à lire sans email de prospection parti", async () => {
+    await setSetting(t.db, "veille", { ...SETTINGS_DEFAULTS.veille, copieProspection: "Dirigeant@Exemple.fr" }, null);
     const other = mail({ from: "client@exemple.fr", inReplyTo: ["<autre@exemple.fr>"], messageId: "<autre-2@exemple.fr>" });
     const own = mail({ from: "devis@albatre-exemple.fr", messageId: "<copie@albatre-exemple.fr>" });
-    expect(await run(reader(other, own))).toEqual({ lus: 2, reponses: 0, automatiques: 0, nonDistribues: 0 });
+    // Le dirigeant répond à la copie cachée : même conversation, mais ce n'est pas le prospect.
+    const fromCopy = mail({ from: "dirigeant@exemple.fr", messageId: "<re-copie@exemple.fr>" });
+    expect(await run(reader(other, own, fromCopy))).toEqual({ lus: 3, reponses: 0, automatiques: 0, nonDistribues: 0 });
+    await setSetting(t.db, "veille", SETTINGS_DEFAULTS.veille, null);
 
     await t.db.delete(messages);
     const r = reader(mail());

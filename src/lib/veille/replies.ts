@@ -13,6 +13,10 @@
  *   arrête les relances.
  * Les autres emails de la boîte ne sont ni lus en détail ni enregistrés. Aucun texte n'est
  * envoyé à l'IA. Une réponse est une donnée, jamais une instruction.
+ *
+ * Ignorés : les emails de la boîte elle-même et ceux de l'adresse qui reçoit la copie cachée
+ * (`veille.copieProspection`) : le dirigeant qui répond à sa copie reste dans la même
+ * conversation, ce n'est pas le prospect qui répond.
  */
 import { createHash } from "node:crypto";
 import { and, eq, gte, inArray, isNotNull, sql } from "drizzle-orm";
@@ -22,6 +26,7 @@ import type { Db } from "@/db/types";
 import { recordLeadEvent } from "@/lib/crm";
 import { normalizeEmail } from "@/lib/crm/normalize";
 import { PROSPECTION_FOLLOW_UP_KEYS, PROSPECTION_TEMPLATE_KEYS } from "@/lib/messaging";
+import { getSetting } from "@/lib/settings";
 
 export const REPLY_EVENT_TYPE = "reponse_prospection";
 export const AUTO_REPLY_EVENT_TYPE = "reponse_automatique_prospection";
@@ -185,11 +190,13 @@ export async function recordProspectReplies(deps: ReplyDeps): Promise<ReplyRunRe
     if (r) byRecipient.set(r, m);
   }
 
+  const ignored = new Set(
+    [normalizeEmail(deps.ownAddress), normalizeEmail((await getSetting(db, "veille")).copieProspection)].filter((a): a is string => Boolean(a)),
+  );
   const mails = await deps.reader.recent(new Date(now.getTime() - REPLY_WINDOW_DAYS * DAY_MS));
-  const own = normalizeEmail(deps.ownAddress);
   for (const mail of mails) {
     result.lus += 1;
-    if (own && mail.from === own) continue;
+    if (mail.from && ignored.has(mail.from)) continue;
     const ref = inboundKey(mail);
 
     if (mail.bounce) {
