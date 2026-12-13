@@ -4,6 +4,7 @@
  * Usage :
  *   pnpm smtp:essai -- --to vous@exemple.fr                    email d'essai simple
  *   pnpm smtp:essai -- --to vous@exemple.fr --apercu lettre    prospection, telle qu'elle part
+ *   pnpm smtp:essai -- --to vous@exemple.fr --apercu relance   relance de prospection (sans réponse)
  *   pnpm smtp:essai -- --to vous@exemple.fr --apercu vitrine   prospection en version « vitrine »
  *   pnpm smtp:essai -- --to vous@exemple.fr --apercu client    email client (logo, photo, bouton)
  *
@@ -19,7 +20,7 @@ for (const file of [".env.smtp.local", ".env.local"]) {
   if (existsSync(file)) process.loadEnvFile(file);
 }
 
-type Preview = "lettre" | "vitrine" | "client";
+type Preview = "lettre" | "relance" | "vitrine" | "client";
 
 function arg(name: string): string | undefined {
   const i = process.argv.indexOf(name);
@@ -41,7 +42,8 @@ async function preview(kind: Preview) {
   const appUrl = "https://albatre-nettoyage.fr";
   const unsubscribe = `${appUrl}/desinscription?t=apercu`;
   const prospection = kind !== "client";
-  const template = m.DEFAULT_TEMPLATES.find((t) => t.channel === "email" && t.key === (prospection ? "prospection_syndic" : "complement_infos"));
+  const key = kind === "relance" ? "prospection_relance" : prospection ? "prospection_syndic" : "complement_infos";
+  const template = m.DEFAULT_TEMPLATES.find((t) => t.channel === "email" && t.key === key);
   if (!template) throw new Error("Modèle introuvable.");
   const values: Record<string, string> = {
     nom_societe: company.nom,
@@ -55,13 +57,14 @@ async function preview(kind: Preview) {
     prenom: "Marie",
     service: "nettoyage de vitres",
     lien_formulaire: `${appUrl}/completer/apercu`,
+    sujet: "les vitres des parties communes de vos immeubles",
+    objet: "Vitres des parties communes",
   };
   const allowed = [...template.variables];
   const rendered = m.renderTemplate(template.body, values, allowed);
-  const text =
-    (prospection ? rendered : m.ensureAiDisclosure(rendered, company.nom)) +
-    m.buildEmailFooter(company, unsubscribe, prospection ? "prospection" : "reponse_demande", appUrl);
-  const label = { lettre: "1/3 prospection, version lettre", vitrine: "2/3 prospection, version vitrine", client: "3/3 email client" }[kind];
+  // Comme en production : aucune mention « Assistant automatique » (décision du 13 décembre 2026).
+  const text = rendered + m.buildEmailFooter(company, unsubscribe, prospection ? "prospection" : "reponse_demande", appUrl);
+  const label = { lettre: "prospection, version lettre", relance: "relance de prospection", vitrine: "prospection, version vitrine", client: "email client" }[kind];
   const subject = `[Aperçu ${label}] ${m.renderTemplate(template.subject ?? "", values, allowed)}`;
 
   const assets = m.emailAssets(appUrl, company.nom);
@@ -76,9 +79,9 @@ async function preview(kind: Preview) {
     content: text,
     companyName: company.nom,
     inkColor: company.couleurPrincipale,
-    layout: kind === "lettre" ? "lettre" : "vitrine",
+    layout: kind === "lettre" || kind === "relance" ? "lettre" : "vitrine",
     logo: attach(assets.logo, "logo-albatre.png"),
-    ...(kind === "lettre" ? {} : { hero: kind === "vitrine" ? attach(assets.partiesCommunes, "parties-communes.jpg") : attach(assets.equipe, "equipe-vitres.jpg") }),
+    ...(kind === "lettre" || kind === "relance" ? {} : { hero: kind === "vitrine" ? attach(assets.partiesCommunes, "parties-communes.jpg") : attach(assets.equipe, "equipe-vitres.jpg") }),
   });
   const attachments = files.map((f) => ({ filename: f.file, cid: f.cid, content: readFileSync(path.join("public", "email", f.file)) }));
   return { subject, text, html, attachments };
@@ -98,8 +101,8 @@ async function main(): Promise<void> {
     process.exit(1);
   }
   const kind = arg("--apercu");
-  if (kind !== undefined && !["lettre", "vitrine", "client"].includes(kind)) {
-    console.error("Aperçu inconnu : lettre, vitrine ou client.");
+  if (kind !== undefined && !["lettre", "relance", "vitrine", "client"].includes(kind)) {
+    console.error("Aperçu inconnu : lettre, relance, vitrine ou client.");
     process.exit(1);
   }
   const mail = kind

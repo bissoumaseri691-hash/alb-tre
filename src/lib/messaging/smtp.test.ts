@@ -110,6 +110,16 @@ describe("envoi", () => {
     expect(mail.messageId).not.toContain("prospection");
   });
 
+  it("relance : même conversation (In-Reply-To et References), sans en-tête ajouté sinon", async () => {
+    const transport = fakeTransport();
+    const provider = createSmtpEmailProvider({ transport, appEnv: "production" });
+    await provider.send({ ...MESSAGE, thread: { inReplyTo: "<b@albatre-exemple.fr>", references: ["<a@albatre-exemple.fr>", "<b@albatre-exemple.fr>"] } });
+    expect(transport.sent[0]).toMatchObject({ inReplyTo: "<b@albatre-exemple.fr>", references: ["<a@albatre-exemple.fr>", "<b@albatre-exemple.fr>"] });
+    await provider.send(MESSAGE);
+    expect(transport.sent[1]).not.toHaveProperty("inReplyTo");
+    expect(transport.sent[1]).not.toHaveProperty("references");
+  });
+
   it("hors production : tout part vers EMAIL_REDIRECT_TO, objet marqué", async () => {
     stubSmtpEnv({ EMAIL_REDIRECT_TO: "essais@albatre-exemple.fr" });
     const transport = fakeTransport();

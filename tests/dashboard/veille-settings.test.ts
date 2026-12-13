@@ -57,8 +57,10 @@ describe("enregistrement", () => {
       ],
       nafExclus: [{ code: "81.2", libelle: "Nettoyage" }],
       ecarterSansSalarie: true,
-      // Champ absent du formulaire : la valeur en place est gardée (20 par défaut).
+      // Champs absents du formulaire : la valeur en place est gardée (valeurs par défaut).
       emailsProspectionParJour: 20,
+      relanceProspectionJours: 4,
+      derniereProspectionJours: 7,
     });
     const bad = await saveVeilleSettings(t.db, owner, form([["nafCibles", "Commerce"], ["nafExclus", ""]]));
     expect(bad).toMatchObject({ ok: false });
@@ -79,9 +81,22 @@ describe("enregistrement", () => {
     expect((await getSetting(t.db, "veille")).emailsProspectionParJour).toBe(0);
   });
 
-  it("réglage enregistré avant le plafond (sans le champ) : relu avec 20 par défaut", async () => {
+  it("délais des relances : entiers de 0 à 30 jours, 0 coupe", async () => {
+    const save = (relance: string, derniere: string) =>
+      saveVeilleSettings(t.db, owner, form([["nafCibles", "47 Commerce"], ["relanceProspectionJours", relance], ["derniereProspectionJours", derniere]]));
+    expect(await save("5", "10")).toMatchObject({ ok: true });
+    expect(await getSetting(t.db, "veille")).toMatchObject({ relanceProspectionJours: 5, derniereProspectionJours: 10 });
+    for (const [relance, derniere] of [["abc", "7"], ["-1", "7"], ["4", "2.5"], ["4", "31"]]) {
+      expect(await save(relance, derniere)).toMatchObject({ ok: false });
+    }
+    expect(await getSetting(t.db, "veille")).toMatchObject({ relanceProspectionJours: 5, derniereProspectionJours: 10 });
+    expect(await save("0", "0")).toMatchObject({ ok: true });
+    expect(await getSetting(t.db, "veille")).toMatchObject({ relanceProspectionJours: 0, derniereProspectionJours: 0 });
+  });
+
+  it("réglage enregistré avant le plafond et les relances (sans ces champs) : relu avec les valeurs par défaut", async () => {
     await t.db.update(settings).set({ value: { nafCibles: [], nafExclus: [], ecarterSansSalarie: false } }).where(eq(settings.key, "veille"));
-    expect((await getSetting(t.db, "veille")).emailsProspectionParJour).toBe(20);
+    expect(await getSetting(t.db, "veille")).toMatchObject({ emailsProspectionParJour: 20, relanceProspectionJours: 4, derniereProspectionJours: 7 });
     await saveVeilleSettings(t.db, owner, form([["nafCibles", "47 Commerce"], ["nafExclus", ""]]));
   });
 

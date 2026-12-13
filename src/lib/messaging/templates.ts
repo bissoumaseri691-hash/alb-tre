@@ -30,6 +30,8 @@ export const TEMPLATE_KEYS = [
   "avis_relance",
   "prospection_syndic",
   "prospection_entreprise",
+  "prospection_relance",
+  "prospection_derniere",
 ] as const;
 export type TemplateKey = (typeof TEMPLATE_KEYS)[number];
 
@@ -55,6 +57,12 @@ export const TEMPLATE_VARIABLES = [
   "accroche",
   "signature",
   "lien_site",
+  /**
+   * Relances de prospection : de quoi parle l'email (« les vitres de vos locaux », tiré de la
+   * source par le code) et objet du premier email (la relance arrive dans la même conversation).
+   */
+  "sujet",
+  "objet",
 ] as const;
 export type TemplateVariable = (typeof TEMPLATE_VARIABLES)[number];
 
@@ -74,17 +82,32 @@ export const TEMPLATE_LABELS: Record<TemplateKey, string> = {
   avis_relance: "Relance de la demande d'avis (J+5)",
   prospection_syndic: "Prospection : syndic de copropriétés",
   prospection_entreprise: "Prospection : société nouvelle",
+  prospection_relance: "Prospection : relance",
+  prospection_derniere: "Prospection : dernier message",
 };
 
 /**
  * Emails de prospection B2B : toujours validés un par un (jamais pré-approuvés), envoyés par la
  * boîte de la société (SMTP), jamais par SMS.
  */
-export const PROSPECTION_TEMPLATE_KEYS = ["prospection_syndic", "prospection_entreprise"] as const satisfies readonly TemplateKey[];
+export const PROSPECTION_TEMPLATE_KEYS = [
+  "prospection_syndic",
+  "prospection_entreprise",
+  "prospection_relance",
+  "prospection_derniere",
+] as const satisfies readonly TemplateKey[];
 export type ProspectionTemplateKey = (typeof PROSPECTION_TEMPLATE_KEYS)[number];
+
+/** Relances d'un email de prospection resté sans réponse (même conversation que le premier). */
+export const PROSPECTION_FOLLOW_UP_KEYS = ["prospection_relance", "prospection_derniere"] as const satisfies readonly ProspectionTemplateKey[];
+export type ProspectionFollowUpKey = (typeof PROSPECTION_FOLLOW_UP_KEYS)[number];
 
 export function isProspectionTemplate(key: string | null | undefined): key is ProspectionTemplateKey {
   return (PROSPECTION_TEMPLATE_KEYS as readonly string[]).includes(key ?? "");
+}
+
+export function isProspectionFollowUp(key: string | null | undefined): key is ProspectionFollowUpKey {
+  return (PROSPECTION_FOLLOW_UP_KEYS as readonly string[]).includes(key ?? "");
 }
 
 /** Modèles sans version SMS (pièce jointe : email seulement). */
@@ -381,7 +404,9 @@ export const DEFAULT_TEMPLATES: readonly DefaultTemplate[] = [
   // « le client veut un humain ») : courts, partant de
   // la situation du destinataire, une seule demande facile (répondre). Aucune IA ne les rédige :
   // modèle fixe, accroche tirée de la source publique par le code, chaque email relu et envoyé
-  // par le dirigeant depuis la boîte de la société. Ni prix ni promesse de délai. Le pied de page
+  // par le dirigeant depuis la boîte de la société. Ni prix ni promesse de délai. Sans numéro de
+  // téléphone (décision du dirigeant, 13 décembre 2026 : en intervention, il ne peut souvent pas
+  // décrocher) : le prospect répond par email. Le pied de page
   // (identité, source de l'adresse, droits, désinscription) est ajouté par lib/messaging.
   {
     key: "prospection_syndic",
@@ -400,12 +425,31 @@ export const DEFAULT_TEMPLATES: readonly DefaultTemplate[] = [
       "",
       "{{signature}}",
       "{{nom_societe}}",
-      "{{telephone_societe}}",
       "{{lien_site}}",
     ].join("\n"),
     variables: ["nom_societe", "telephone_societe", "lien_desinscription", "nom_entreprise", "accroche", "signature", "lien_site"],
     description: "Premier email à un syndic professionnel qui gère des copropriétés dans la zone (registre national des copropriétés).",
     replaces: [
+      {
+        // Texte du 13 décembre 2026, 11 h (avec le téléphone, retiré à la demande du dirigeant).
+        subject: "Vitres des parties communes",
+        body: [
+          "Bonjour,",
+          "",
+          "{{accroche}}",
+          "",
+          "Nous lavons les vitres des parties communes dans le secteur, des portes d'entrée aux verrières, au rythme choisi pour chaque immeuble.",
+          "",
+          "Si l'un de vos immeubles en a besoin, je peux passer le voir et vous envoyer un devis. Une simple réponse à cet email suffit.",
+          "",
+          "Bien cordialement,",
+          "",
+          "{{signature}}",
+          "{{nom_societe}}",
+          "{{telephone_societe}}",
+          "{{lien_site}}",
+        ].join("\n"),
+      },
       {
         subject: "Vitres des parties communes – {{nom_societe}}",
         body: [
@@ -441,12 +485,31 @@ export const DEFAULT_TEMPLATES: readonly DefaultTemplate[] = [
       "",
       "{{signature}}",
       "{{nom_societe}}",
-      "{{telephone_societe}}",
       "{{lien_site}}",
     ].join("\n"),
     variables: ["nom_societe", "telephone_societe", "lien_desinscription", "nom_entreprise", "accroche", "signature", "lien_site"],
     description: "Premier email à une société nouvellement installée dans la zone (BODACC).",
     replaces: [
+      {
+        // Texte du 13 décembre 2026, 11 h (avec le téléphone, retiré à la demande du dirigeant).
+        subject: "Vitres de vos locaux",
+        body: [
+          "Bonjour,",
+          "",
+          "{{accroche}}",
+          "",
+          "Nous lavons les vitres des commerces, bureaux et cabinets du secteur, vitrine comprise, dedans comme dehors, en passage ponctuel ou régulier.",
+          "",
+          "Si c'est utile pour vos locaux, je peux passer les voir et vous envoyer un devis. Une simple réponse à cet email suffit.",
+          "",
+          "Bien cordialement,",
+          "",
+          "{{signature}}",
+          "{{nom_societe}}",
+          "{{telephone_societe}}",
+          "{{lien_site}}",
+        ].join("\n"),
+      },
       {
         subject: "Vos vitres – {{nom_societe}}",
         body: [
@@ -464,6 +527,50 @@ export const DEFAULT_TEMPLATES: readonly DefaultTemplate[] = [
         ].join("\n"),
       },
     ],
+  },
+  // Relances : au plus deux, seulement si le premier email est parti et que le prospect n'a pas
+  // bougé dans le pipeline ; chacune relue et validée comme le premier email. Même objet que le
+  // premier : elles arrivent dans la même conversation chez le destinataire.
+  {
+    key: "prospection_relance",
+    channel: "email",
+    subject: "{{objet}}",
+    body: [
+      "Bonjour,",
+      "",
+      "Je reviens vers vous pour {{sujet}}, au cas où mon premier message serait passé inaperçu.",
+      "",
+      "Si le sujet est déjà réglé, un simple « non merci » me suffit. Sinon, je peux passer voir les lieux et vous envoyer un devis.",
+      "",
+      "Bien cordialement,",
+      "",
+      "{{signature}}",
+      "{{nom_societe}}",
+      "{{lien_site}}",
+    ].join("\n"),
+    variables: ["nom_societe", "telephone_societe", "lien_desinscription", "nom_entreprise", "sujet", "objet", "signature", "lien_site"],
+    description:
+      "Relance d'un email de prospection resté sans réponse (délai : Réglages > Veille B2B). Même objet que le premier email, pour arriver dans la même conversation.",
+  },
+  {
+    key: "prospection_derniere",
+    channel: "email",
+    subject: "{{objet}}",
+    body: [
+      "Bonjour,",
+      "",
+      "Je vous écris une dernière fois pour {{sujet}}, sans vouloir encombrer votre boîte.",
+      "",
+      "Si le besoin se présente plus tard, une simple réponse à cet email suffit. Ce sera avec plaisir.",
+      "",
+      "Bien cordialement,",
+      "",
+      "{{signature}}",
+      "{{nom_societe}}",
+      "{{lien_site}}",
+    ].join("\n"),
+    variables: ["nom_societe", "telephone_societe", "lien_desinscription", "nom_entreprise", "sujet", "objet", "signature", "lien_site"],
+    description: "Dernier email de prospection, après une relance restée sans réponse. Ensuite, plus rien ne part vers ce prospect.",
   },
 ];
 

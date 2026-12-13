@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNull, lt, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, isNull, lt, ne, or, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import {
   approvals,
@@ -21,10 +21,18 @@ import { emailAssets } from "./email-assets";
 import { withDe } from "./french";
 import { renderEmailHtml } from "./html";
 import { isAnyOptedOut } from "./opt-out";
-import { ProviderConfigError, type EmailAttachment, type EmailProvider, type SmsProvider } from "./providers";
+import { ProviderConfigError, type EmailAttachment, type EmailMessage, type EmailProvider, type SmsProvider } from "./providers";
 import { renderTemplate } from "./render";
 import { maskRecipient, sanitizeErrorMessage, sanitizeFirstName } from "./sanitize";
-import { isProspectionTemplate, SYSTEM_TEMPLATE_VARIABLES, TEMPLATE_LABELS, TEMPLATE_VARIABLES, type TemplateKey } from "./templates";
+import {
+  isProspectionFollowUp,
+  isProspectionTemplate,
+  PROSPECTION_TEMPLATE_KEYS,
+  SYSTEM_TEMPLATE_VARIABLES,
+  TEMPLATE_LABELS,
+  TEMPLATE_VARIABLES,
+  type TemplateKey,
+} from "./templates";
 import {
   UNSUBSCRIBE_PATH,
   buildOneClickUnsubscribeUrl,
@@ -384,6 +392,10 @@ function emailHeaders(row: Message, appUrl: string): Record<string, string> | un
 function approvalSummary(templateKey: string, channel: "email" | "sms", contact: Contact): string {
   if (isProspectionTemplate(templateKey)) {
     const company = (contact.companyName ?? "").replace(/\s+/g, " ").trim().slice(0, 80) || "un professionnel";
+    // Les réponses arrivent dans la boîte de la société, pas dans l'application : à vérifier avant.
+    const check = "vérifiez d'abord dans la boîte de la société qu'il n'a pas déjà répondu.";
+    if (templateKey === "prospection_relance") return `Relance de prospection à ${company} : ${check}`;
+    if (templateKey === "prospection_derniere") return `Dernier email de prospection à ${company} : ${check}`;
     return `Email de prospection à ${company} : à relire avant envoi, il partira de la boîte de la société.`;
   }
   const label = TEMPLATE_LABELS[templateKey as TemplateKey] ?? `Message « ${templateKey} »`;
@@ -460,6 +472,33 @@ function emailHtml(row: Message, content: string, subject: string, company: Comp
 }
 
 /** Appel au fournisseur pour un message `en_file` que l'on détient, puis enregistrement du résultat. */
+/** Message-ID tel que posé par la boîte d'envoi (`<…@domaine>`) : rien d'autre n'entre dans un en-tête. */
+const MESSAGE_ID_RE = /^<[^<>\s@]{1,200}@[^<>\s@]{1,200}>$/;
+
+/**
+ * Relance de prospection : Message-ID des emails déjà partis vers ce prospect (premier email,
+ * relance), du plus ancien au plus récent, pour que la relance arrive dans la même conversation.
+ */
+async function prospectionThread(db: DbOrTx, row: Message): Promise<EmailMessage["thread"] | undefined> {
+  if (!row.leadId || !isProspectionFollowUp(row.templateKey)) return undefined;
+  const earlier = await db
+    .select({ providerId: messages.providerId })
+    .from(messages)
+    .where(
+      and(
+        eq(messages.leadId, row.leadId),
+        inArray(messages.templateKey, [...PROSPECTION_TEMPLATE_KEYS]),
+        eq(messages.status, "envoye"),
+        isNotNull(messages.sentAt),
+        ne(messages.id, row.id),
+      ),
+    )
+    .orderBy(asc(messages.sentAt));
+  const ids = earlier.map((r) => r.providerId).filter((id): id is string => typeof id === "string" && MESSAGE_ID_RE.test(id));
+  if (ids.length === 0) return undefined;
+  return { inReplyTo: ids[ids.length - 1], references: ids };
+}
+
 async function callProvider(deps: MessagingDeps, row: Message, company: Company): Promise<SendOutcome> {
   const { db } = deps;
   const recipient = row.recipient;
@@ -478,6 +517,7 @@ async function callProvider(deps: MessagingDeps, row: Message, company: Company)
         throw new ProviderConfigError("Boîte d'envoi de la prospection non branchée : rien n'est parti (SMTP_HOST, SMTP_USER, SMTP_PASSWORD).");
       }
       const attachments = deps.attachmentsFor ? await deps.attachmentsFor(row) : [];
+      const thread = prospection ? await prospectionThread(db, row) : undefined;
       const subject = row.subject ?? `Message de ${company.nom}`;
       const res = await provider.send({
         to: recipient,
@@ -489,6 +529,7 @@ async function callProvider(deps: MessagingDeps, row: Message, company: Company)
         ...(prospection ? {} : replyToFor(company)),
         headers: emailHeaders(row, env().APP_URL),
         ...(attachments.length > 0 ? { attachments } : {}),
+        ...(thread ? { thread } : {}),
       });
       providerId = res.providerId;
     } else if (row.channel === "sms") {

@@ -28,6 +28,11 @@ export type EmailMessage = {
   replyTo?: string;
   headers?: Record<string, string>;
   attachments?: EmailAttachment[];
+  /**
+   * Conversation (relance de prospection) : Message-ID des emails déjà partis, du plus ancien au
+   * plus récent. La boîte SMTP les pose en In-Reply-To et References.
+   */
+  thread?: { inReplyTo: string; references: string[] };
 };
 export type SmsMessage = { to: string; text: string; idempotencyKey: string };
 
@@ -251,7 +256,7 @@ export function createBrevoSmsProvider(opts: BrevoProviderOptions = {}): SmsProv
 // ---------------------------------------------------------------------------
 
 export type FakeEmailProvider = EmailProvider & {
-  sent: Array<{ to: string; subject: string; text: string; html?: string; idempotencyKey: string; replyTo?: string; headers?: Record<string, string>; attachments?: EmailAttachment[] }>;
+  sent: Array<{ to: string; subject: string; text: string; html?: string; idempotencyKey: string; replyTo?: string; headers?: Record<string, string>; attachments?: EmailAttachment[]; thread?: EmailMessage["thread"] }>;
   /** Nombre d'appels à send(), réussis ou non. */
   calls: number;
   /** Fait échouer les `count` prochains appels. */
@@ -299,6 +304,7 @@ export function createFakeEmailProvider(): FakeEmailProvider {
         headers: m.headers,
         ...(m.replyTo ? { replyTo: m.replyTo } : {}),
         ...(m.attachments ? { attachments: m.attachments } : {}),
+        ...(m.thread ? { thread: m.thread } : {}),
       });
       return { providerId: `fake-email-${provider.sent.length}` };
     },

@@ -48,7 +48,9 @@ export {
 } from "./channel";
 export {
   DEFAULT_TEMPLATES,
+  isProspectionFollowUp,
   isProspectionTemplate,
+  PROSPECTION_FOLLOW_UP_KEYS,
   PROSPECTION_TEMPLATE_KEYS,
   seedDefaultTemplates,
   SYSTEM_TEMPLATE_VARIABLES,
@@ -56,6 +58,7 @@ export {
   TEMPLATE_LABELS,
   TEMPLATE_VARIABLES,
   type DefaultTemplate,
+  type ProspectionFollowUpKey,
   type ProspectionTemplateKey,
   type TemplateKey,
   type TemplateVariable,

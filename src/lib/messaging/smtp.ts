@@ -39,6 +39,8 @@ export type SmtpMail = {
   replyTo?: string;
   headers?: Record<string, string>;
   messageId: string;
+  inReplyTo?: string;
+  references?: string[];
   attachments?: Array<{ filename: string; content: Buffer; contentType?: string }>;
 };
 
@@ -166,6 +168,8 @@ export function createSmtpEmailProvider(opts: SmtpProviderOptions = {}): EmailPr
           ...(m.replyTo ? { replyTo: m.replyTo } : {}),
           ...(m.headers ? { headers: m.headers } : {}),
           messageId,
+          // Relance : même conversation que les emails précédents chez le destinataire.
+          ...(m.thread ? { inReplyTo: m.thread.inReplyTo, references: m.thread.references } : {}),
           ...(m.attachments && m.attachments.length > 0
             ? {
                 attachments: m.attachments.map((a) => ({

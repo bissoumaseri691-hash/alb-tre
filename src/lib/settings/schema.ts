@@ -386,6 +386,13 @@ export const VeilleSettingsSchema = z.object({
    * Facultatif en base (réglage enregistré avant le 13 décembre 2026) : 20 par défaut.
    */
   emailsProspectionParJour: z.number().int().min(0).max(100).default(20),
+  /**
+   * Relance d'un email de prospection parti sans réponse, ce nombre de jours après l'envoi
+   * (brouillon dans « À valider »). 0 : aucune relance. Facultatif en base : 4 par défaut.
+   */
+  relanceProspectionJours: z.number().int().min(0).max(30).default(4),
+  /** Dernier email, ce nombre de jours après la relance. 0 : pas de dernier email. 7 par défaut. */
+  derniereProspectionJours: z.number().int().min(0).max(30).default(7),
 });
 
 export const SETTINGS_SCHEMAS = {
@@ -603,5 +610,7 @@ export const SETTINGS_DEFAULTS: { [K in SettingKey]: SettingValue<K> } = {
     ],
     ecarterSansSalarie: false,
     emailsProspectionParJour: 20,
+    relanceProspectionJours: 4,
+    derniereProspectionJours: 7,
   },
 };

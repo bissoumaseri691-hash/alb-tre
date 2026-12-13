@@ -5,7 +5,10 @@
 import { createRuntimeDeps, type RuntimeDeps } from "@/inngest/deps";
 import { inngest } from "@/inngest/client";
 import { toStepTools, type StepTools } from "@/inngest/steps";
+import { isSmtpConfigured } from "@/lib/messaging";
+import { notifyOwners, type NotifyDeps } from "@/lib/notify";
 import { captureError } from "@/lib/observability";
+import { prepareDueProspectFollowUps, type ProspectFollowUpDeps } from "@/lib/veille/prospection-followup";
 import { collectProspects, collectSyndics, scoreProspect, sendDigest, type CollectResult, type VeilleDeps } from "./run";
 
 export const VEILLE_FUNCTION_ID = "veille-quotidienne";
@@ -73,5 +76,49 @@ export function createVeilleFunction(getDeps: () => RuntimeDeps = createRuntimeD
       },
     },
     async ({ step }) => handleDailyVeille({ step: toStepTools(step), deps: veilleDeps(getDeps()) }),
+  );
+}
+
+/**
+ * Relances de la prospection par email : du lundi au vendredi à 7 h UTC (8 h l'hiver, 9 h l'été
+ * à Paris), brouillons dans « À valider », puis un message Telegram (nombre et lien seulement).
+ */
+export const PROSPECT_FOLLOW_UP_FUNCTION_ID = "prospection-relances";
+export const PROSPECT_FOLLOW_UP_CRON = "0 7 * * 1-5";
+
+export async function handleProspectFollowUps(p: { step: StepTools; deps: ProspectFollowUpDeps & { notify: NotifyDeps } }) {
+  const result = await p.step.run("relances", () => prepareDueProspectFollowUps(p.deps));
+  const prepared = result.relances + result.dernieres;
+  if (prepared > 0) {
+    await p.step.run("notifier", () => notifyOwners(p.deps.notify, { kind: "validation_requise", count: prepared, path: "/a-valider" }));
+  }
+  return result;
+}
+
+export function createProspectFollowUpFunction(getDeps: () => RuntimeDeps = createRuntimeDeps) {
+  return inngest.createFunction(
+    {
+      id: PROSPECT_FOLLOW_UP_FUNCTION_ID,
+      name: "Agent 5 — relances de la prospection par email",
+      triggers: [{ cron: PROSPECT_FOLLOW_UP_CRON }],
+      concurrency: { limit: 1 },
+      retries: 2,
+      onFailure: async ({ error }) => {
+        captureError(error, { source: PROSPECT_FOLLOW_UP_FUNCTION_ID });
+      },
+    },
+    async ({ step }) => {
+      const d = getDeps();
+      return handleProspectFollowUps({
+        step: toStepTools(step),
+        deps: {
+          messaging: d.messaging,
+          appUrl: d.appUrl,
+          mailboxReady: isSmtpConfigured(),
+          reportError: d.reportError,
+          notify: { db: d.db, telegram: d.telegram, appUrl: d.appUrl, reportError: d.reportError },
+        },
+      });
+    },
   );
 }

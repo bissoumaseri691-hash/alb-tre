@@ -15,6 +15,7 @@ type NafEntry = SettingValue<"veille">["nafCibles"][number];
 const LINE_RE = /^(\d{2}(?:\.?\d{1,2}[A-Za-z]?)?)\s*(?:[—–:-]\s*)?(\S.*)$/;
 export const MAX_NAF_LINES = 80;
 export const MAX_PROSPECTION_EMAILS_PER_DAY = 100;
+export const MAX_FOLLOW_UP_DAYS = 30;
 
 /** Lignes lisibles (code en majuscules, libellé coupé à 80 caractères) et lignes refusées. */
 export function parseNafLines(text: string): { entries: NafEntry[]; invalid: string[] } {
@@ -37,6 +38,14 @@ export function parseNafLines(text: string): { entries: NafEntry[]; invalid: str
   return { entries, invalid };
 }
 
+/** Délai en jours saisi dans le formulaire : null si vide (valeur gardée), false si invalide. */
+function daysField(raw: unknown): number | null | false {
+  const text = String(raw ?? "").trim();
+  if (text === "") return null;
+  const n = Number(text);
+  return Number.isInteger(n) && n >= 0 && n <= MAX_FOLLOW_UP_DAYS ? n : false;
+}
+
 export async function saveVeilleSettings(db: Db, actor: Actor, form: FormData): Promise<ActionResult> {
   if (!can(actor, "settings:edit")) return actionError(FORBIDDEN);
   const values = formObject(form);
@@ -54,11 +63,21 @@ export async function saveVeilleSettings(db: Db, actor: Actor, form: FormData): 
   if (perDay !== null && (!Number.isInteger(perDay) || perDay < 0 || perDay > MAX_PROSPECTION_EMAILS_PER_DAY)) {
     return actionError(`Emails de prospection par jour : un nombre entier de 0 à ${MAX_PROSPECTION_EMAILS_PER_DAY}.`, { emailsProspectionParJour: `De 0 à ${MAX_PROSPECTION_EMAILS_PER_DAY}.` });
   }
+  const relance = daysField(values.relanceProspectionJours);
+  if (relance === false) {
+    return actionError(`Relance : un nombre entier de jours, de 0 à ${MAX_FOLLOW_UP_DAYS}.`, { relanceProspectionJours: `De 0 à ${MAX_FOLLOW_UP_DAYS}.` });
+  }
+  const derniere = daysField(values.derniereProspectionJours);
+  if (derniere === false) {
+    return actionError(`Dernier email : un nombre entier de jours, de 0 à ${MAX_FOLLOW_UP_DAYS}.`, { derniereProspectionJours: `De 0 à ${MAX_FOLLOW_UP_DAYS}.` });
+  }
   await updateSetting(db, "veille", actor.id, (current) => ({
     nafCibles: cibles.entries,
     nafExclus: exclus.entries,
     ecarterSansSalarie: values.ecarterSansSalarie === "on",
     emailsProspectionParJour: perDay ?? current.emailsProspectionParJour,
+    relanceProspectionJours: relance ?? current.relanceProspectionJours,
+    derniereProspectionJours: derniere ?? current.derniereProspectionJours,
   }));
   return actionOk("Réglages de la veille enregistrés : ils s'appliquent dès la prochaine collecte.");
 }

@@ -4,7 +4,7 @@ import { templates } from "@/db/schema";
 import { SERVICES } from "@/lib/domain";
 import { stripAiDisclosure } from "./disclosure";
 import { extractTemplateVariables, renderTemplate } from "./render";
-import { DEFAULT_TEMPLATES, EMAIL_ONLY_TEMPLATE_KEYS, isProspectionTemplate, legacyBodies, seedDefaultTemplates, TEMPLATE_KEYS, TEMPLATE_VARIABLES } from "./templates";
+import { DEFAULT_TEMPLATES, EMAIL_ONLY_TEMPLATE_KEYS, isProspectionFollowUp, isProspectionTemplate, legacyBodies, seedDefaultTemplates, TEMPLATE_KEYS, TEMPLATE_VARIABLES } from "./templates";
 
 let t: TestDb;
 
@@ -59,17 +59,27 @@ describe("modèles par défaut", () => {
 
   it("prospection : un email de personne à personne, sans mention IA, signé par une personne", () => {
     const prospection = DEFAULT_TEMPLATES.filter((x) => isProspectionTemplate(x.key));
-    expect(prospection).toHaveLength(2);
+    expect(prospection).toHaveLength(4);
     for (const tpl of prospection) {
+      expect(tpl.channel).toBe("email");
       expect(tpl.body.startsWith("Bonjour,"), tpl.key).toBe(true);
       expect(tpl.body).not.toContain("Assistant automatique");
-      expect(tpl.body).toContain("Bien cordialement,\n\n{{signature}}\n{{nom_societe}}");
-      // Objet court, comme entre collègues : ni nom de la société, ni tiret.
-      expect(tpl.subject?.split(" ").length).toBeLessThanOrEqual(4);
-      expect(tpl.subject).not.toMatch(/[–—-]|\{\{/);
+      expect(tpl.body).toContain("Bien cordialement,\n\n{{signature}}\n{{nom_societe}}\n{{lien_site}}");
+      // Sans téléphone : le dirigeant, en intervention, ne peut souvent pas décrocher ; réponse par email.
+      expect(`${tpl.subject}\n${tpl.body}`, tpl.key).not.toContain("{{telephone_societe}}");
       // Court : une centaine de mots au plus hors signature.
       const words = tpl.body.split("Bien cordialement,")[0].split(/\s+/).filter(Boolean);
       expect(words.length, tpl.key).toBeLessThanOrEqual(70);
+      if (isProspectionFollowUp(tpl.key)) {
+        // Relance : même objet que le premier email (même conversation), plus courte encore.
+        expect(tpl.subject).toBe("{{objet}}");
+        expect(tpl.body).toContain("{{sujet}}");
+        expect(words.length, tpl.key).toBeLessThanOrEqual(45);
+      } else {
+        // Objet court, comme entre collègues : ni nom de la société, ni tiret.
+        expect(tpl.subject?.split(" ").length).toBeLessThanOrEqual(4);
+        expect(tpl.subject).not.toMatch(/[–—-]|\{\{/);
+      }
     }
   });
 

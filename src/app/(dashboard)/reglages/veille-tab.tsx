@@ -33,6 +33,19 @@ export function VeilleTab({ veille }: { veille: SettingValue<"veille"> }) {
             <input type="number" name="emailsProspectionParJour" className="control" min={0} max={100} step={1} defaultValue={veille.emailsProspectionParJour} />
             <span className="field-hint">Chaque email est relu et validé par vous. Une limite basse protège la boîte d&apos;envoi des filtres anti-spam ; 0 coupe la prospection par email.</span>
           </label>
+          <div className="mt-4 grid gap-4 sm:grid-cols-2 md:max-w-2xl">
+            <label className="flex flex-col gap-1 text-sm">
+              <span>Relance sans réponse, après (jours)</span>
+              <input type="number" name="relanceProspectionJours" className="control" min={0} max={30} step={1} defaultValue={veille.relanceProspectionJours} />
+            </label>
+            <label className="flex flex-col gap-1 text-sm">
+              <span>Dernier email, après la relance (jours)</span>
+              <input type="number" name="derniereProspectionJours" className="control" min={0} max={30} step={1} defaultValue={veille.derniereProspectionJours} />
+            </label>
+          </div>
+          <p className="field-hint mt-1">
+            Les relances partent dans la même conversation que le premier email, du lundi au vendredi, et comptent dans la limite du jour. Chacune attend votre accord dans « À valider ». Elles s&apos;arrêtent dès que vous changez le statut du prospect dans le pipeline. 0 : pas de relance.
+          </p>
           <p className="field-hint mt-3">
             Toujours écartées, quels que soient ces réglages : les sociétés qui se sont opposées à la prospection commerciale (registre national des entreprises), les sociétés cessées et les entrepreneurs individuels. Liste des codes :{" "}
             <a href="https://www.insee.fr/fr/information/2406147" target="_blank" rel="noopener noreferrer" className="underline underline-offset-4">
