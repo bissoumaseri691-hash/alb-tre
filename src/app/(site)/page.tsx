@@ -180,7 +180,8 @@ export default async function HomePage({ searchParams }: Props) {
       : null,
   ].filter((p) => p !== null);
   const proofList = (
-    <ul className="flex flex-wrap gap-x-5 gap-y-2 text-[0.92rem] text-[#3C4956]">
+    // Deux colonnes alignées (demande du dirigeant du 14 décembre : la 2e ligne était décalée).
+    <ul className="grid grid-cols-[auto_auto] justify-start gap-x-8 gap-y-2 text-[0.92rem] text-[#3C4956]">
       {proofs.map((p) => (
         <li key={p.key} className="flex items-center gap-2">
           <Check className="size-4" />
