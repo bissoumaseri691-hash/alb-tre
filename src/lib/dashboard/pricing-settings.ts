@@ -227,6 +227,12 @@ export const DevisFormSchema = z
       .transform((v) => v === "on"),
     sapNumeroDeclaration: z.string().trim().max(40, "40 caractères au plus.").default(""),
     sapCooperative: z.string().trim().max(80, "80 caractères au plus.").default(""),
+    sapCooperativeLien: z
+      .string()
+      .trim()
+      .max(300, "300 caractères au plus.")
+      .default("")
+      .refine((v) => v === "" || /^https:\/\/[^\s]+$/.test(v), "Adresse web attendue, commençant par https://."),
     // Champ vide : 10 % (entretien de la maison, art. 279 i du CGI).
     sapCooperativeTva: z
       .string()
@@ -260,6 +266,7 @@ export async function saveDevisSettings(db: Db, actor: Actor, form: FormData): P
     sapActif: v.sapActif,
     sapNumeroDeclaration: v.sapNumeroDeclaration,
     sapCooperative: v.sapCooperative,
+    sapCooperativeLien: v.sapCooperativeLien,
     sapCooperativeTvaBp: v.sapCooperativeTva,
     sapAvanceImmediate: v.sapAvanceImmediate,
     conditionsPaiement: v.conditionsPaiement,

@@ -87,8 +87,8 @@ export const SiteSettingsSchema = z.object({
   devisSousHeures: z.number().int().min(0).max(168).default(0),
   interventionWeekend: z.boolean().default(false),
   /**
-   * Date des premières interventions (« AAAA-MM-JJ »), tant qu'elle est à venir : le site l'annonce
-   * et le mode appel ne propose aucun créneau avant. Vide ou passée : rien n'est dit.
+   * Date des premières interventions (« AAAA-MM-JJ ») : le mode appel ne propose aucun créneau
+   * avant. Le site ne l'annonce plus (demande du dirigeant du 14 décembre 2026). Vide : aucune limite.
    */
   debutInterventions: z
     .string()
@@ -294,6 +294,8 @@ export const DevisSettingsSchema = z
      * société a sa propre déclaration et facture elle-même.
      */
     sapCooperative: z.string().trim().max(80).default(""),
+    /** Page de la coopérative sur l'avance immédiate, liée depuis le haut de l'accueil. Vide : nom sans lien. */
+    sapCooperativeLien: z.string().trim().max(300).default(""),
     /** TVA facturée par la coopérative aux particuliers (1000 = 10 %, entretien de la maison : art. 279 i du CGI). */
     sapCooperativeTvaBp: z.number().int().min(0).max(10_000).default(1000),
     /** Avance immédiate de l'Urssaf proposée aux clients : ils ne règlent que la part qui reste à leur charge. */
@@ -612,6 +614,7 @@ export const SETTINGS_DEFAULTS: { [K in SettingKey]: SettingValue<K> } = {
     sapActif: false,
     sapNumeroDeclaration: "",
     sapCooperative: "",
+    sapCooperativeLien: "",
     sapCooperativeTvaBp: 1000,
     sapAvanceImmediate: false,
     conditionsPaiement: "",

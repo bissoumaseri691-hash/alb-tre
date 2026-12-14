@@ -229,6 +229,9 @@ export function heroCommitments(theme: SiteTheme, opts: { formulas: boolean; gua
 /** Adresse de la page « Crédit d'impôt ». */
 export const TAX_CREDIT_PATH = "/credit-impot";
 
+/** Page officielle de l'Urssaf sur l'avance immédiate (vérifiée le 14 décembre 2026), liée depuis le haut de l'accueil. */
+export const URSSAF_ADVANCE_URL = "https://www.urssaf.fr/accueil/services/services-particuliers/service-avance-immediate.html";
+
 /** Ce que les réglages disent du crédit d'impôt (Réglages > Devis) : rien d'écrit ici ne nomme l'entreprise ni la coopérative. */
 export type TaxCreditFacts = {
   /** Nom de la société. */

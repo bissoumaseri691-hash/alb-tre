@@ -6,7 +6,6 @@ import { describeController } from "./identity";
 import {
   DATA_CATEGORIES,
   DATA_SOURCES,
-  POLICY_DRAFT_NOTICE,
   POLICY_UPDATED_AT,
   PURPOSES,
   RETENTION,
@@ -50,10 +49,11 @@ export default async function ConfidentialitePage() {
   return (
     <article className="space-y-8 text-[15px] leading-relaxed">
       <header className="space-y-3">
-        <p role="note" className="rounded-card border border-warning bg-warning-soft px-4 py-3 text-sm text-warning">
-          <strong>{POLICY_DRAFT_NOTICE}</strong>
-          {c.missing.length > 0 ? <> Informations encore à renseigner dans les réglages : {c.missing.join(", ")}.</> : null}
-        </p>
+        {c.missing.length > 0 ? (
+          <p role="note" className="rounded-card border border-warning bg-warning-soft px-4 py-3 text-sm text-warning">
+            Informations encore à renseigner dans les réglages : {c.missing.join(", ")}.
+          </p>
+        ) : null}
         <h1 className="text-2xl font-semibold">Politique de confidentialité</h1>
         <p className="text-sm text-muted-foreground">Dernière mise à jour : {POLICY_UPDATED_AT}</p>
         <p>

@@ -1,15 +1,13 @@
 /**
- * Contenu de la politique de confidentialité (PROJET).
+ * Contenu de la politique de confidentialité.
  *
  * Données structurées rendues par page.tsx et vérifiées par policy.test.ts.
- * L'identité de la société vient des réglages en base (voir identity.ts) ; les
- * durées et bases légales ci-dessous sont un projet À FAIRE RELIRE par un
- * professionnel (avocat ou DPO) avant la mise en production. La liste des
- * sous-traitants doit rester alignée avec docs/sous-traitants.md.
+ * L'identité de la société vient des réglages en base (voir identity.ts). Le
+ * bandeau « projet à faire relire » a été retiré du site à la demande du
+ * dirigeant (14 décembre 2026) ; une relecture par un professionnel (avocat ou
+ * DPO) reste conseillée. La liste des sous-traitants doit rester alignée avec
+ * docs/sous-traitants.md.
  */
-
-export const POLICY_DRAFT_NOTICE =
-  "Projet — à faire relire par un professionnel (avocat ou délégué à la protection des données) avant toute mise en ligne en production.";
 
 export const POLICY_UPDATED_AT = "9 novembre 2026";
 
@@ -127,7 +125,7 @@ export const RETENTION: readonly Retention[] = [
   },
   {
     category: "Preuve du consentement",
-    duration: "Aussi longtemps que les données qu'il couvre, puis en archive le temps de la prescription légale (à valider).",
+    duration: "Aussi longtemps que les données qu'il couvre, puis en archive le temps de la prescription légale.",
   },
   {
     category: "Liste d'opposition (email ou téléphone, sous forme hachée)",
@@ -163,7 +161,7 @@ export const SUBPROCESSORS: readonly Subprocessor[] = [
     name: "Supabase",
     role: "Base de données, authentification de l'équipe, stockage des photos",
     data: "Ensemble des données de la demande et du suivi",
-    location: "Union européenne (région choisie à la création du projet)",
+    location: "Union européenne",
   },
   {
     name: "Vercel",

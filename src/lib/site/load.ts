@@ -12,7 +12,7 @@ import type { ServiceKey } from "@/lib/domain";
 import { clientAutoReplyActive } from "./auto-reply";
 import { validPixelId } from "./consent";
 import { siteFormulas, type SiteFormula } from "./formulas";
-import { siteTaxCredit, siteWelcomeOffer, upcomingStart, type SiteTaxCredit, type SiteWelcomeOffer } from "./offers";
+import { siteTaxCredit, siteWelcomeOffer, type SiteTaxCredit, type SiteWelcomeOffer } from "./offers";
 import { publicPrices, type PublicPrices } from "./prices";
 import { buildSiteIdentity, type SiteIdentity, type SiteZone } from "./identity";
 
@@ -128,14 +128,12 @@ export type SiteOffers = {
   quoteWithinHours: number | null;
   /** Interventions possibles le week-end (réglage `site.interventionWeekend`). */
   weekend: boolean;
-  /** Date des premières interventions, tant qu'elle est à venir (réglage `site.debutInterventions`). */
-  start: { date: string; label: string } | null;
   /** Bloc « En vidéo » de l'accueil (réglage `site.afficherVideos`). */
   videos: boolean;
 };
 
 /** Aucune offre : société sans vitres, grille absente ou base indisponible. */
-export const NO_SITE_OFFERS: SiteOffers = { formulas: [], taxCredit: null, guarantee: false, welcome: null, insured: false, quoteWithinHours: null, weekend: false, start: null, videos: false };
+export const NO_SITE_OFFERS: SiteOffers = { formulas: [], taxCredit: null, guarantee: false, welcome: null, insured: false, quoteWithinHours: null, weekend: false, videos: false };
 
 /**
  * Offres affichées sur le site : formules (grille tarifaire des vitres) et crédit d'impôt
@@ -163,7 +161,6 @@ export const loadSiteOffers = cache(async (): Promise<SiteOffers> => {
       insured: societe.assuranceRcPro.trim() !== "",
       quoteWithinHours: site.devisSousHeures > 0 ? site.devisSousHeures : null,
       weekend: site.interventionWeekend,
-      start: upcomingStart(site.debutInterventions, today),
       videos: site.afficherVideos,
     };
   } catch (err) {

@@ -2,6 +2,12 @@
 
 Personne ne peut garantir la première place : Google et les assistants classent les entreprises locales surtout selon **la pertinence** (ce que tu fais), **la proximité** (ta zone) et **la notoriété** (avis, fiches, liens). Le site fait sa part (voir la fin) ; le reste se joue sur tes fiches, que toi seul peux gérer.
 
+## Audit local du 14 décembre 2026 (OpenSEO, rapport « Audit SEO local »)
+
+- **Fiche lue le 14 décembre** : nom « Albâtre », description vitres et 10 communes, lien du site avec `utm`, horaires 7 h–21 h tous les jours : bons. Restent : catégorie principale toujours « Services de nettoyage » (la modification du 12 décembre n'est pas passée), 0 avis, point de la fiche vers Guignes, à 31 km de Fontainebleau.
+- **Grille Maps** « nettoyage de vitres », 3 × 3 points à 7 km d'écart centrée sur Fontainebleau (mobile) : absent des 9 points, alors que chacun affiche 20 fiches. Premier le plus souvent : BleauNet Services (4 points, adresse à Fontainebleau, 27 avis, catégorie générale). Au centre : Domicile Clean 1er (92 avis), Puralis 3e (18 avis, lancé fin 2025), Express'eau 5e avec 6 avis. « laveur de vitres » au centre : une seule fiche (Puralis).
+- **Plan proposé** : (1) catégorie principale « Entreprise de nettoyage de vitres » (secondaires : Services de nettoyage, Service de nettoyage et d'entretien) ; (2) adresse réelle du siège à Melun, **masquée** (interrupteur « Afficher l'adresse aux clients » coupé), à la place du point de Guignes : décision du dirigeant à reprendre (le 12 décembre, l'adresse avait été laissée) ; jamais d'adresse de domiciliation sur la fiche (bureaux virtuels interdits par Google) ; (3) lien d'avis dans Réglages > Société, réponse à chaque avis, 20 avis réels d'ici fin mars 2027.
+
 ## Audit du 12 décembre 2026 (OpenSEO, projet « Albâtre »)
 
 - **Site** : 26 pages lues, aucune erreur (pages indexables, une description et un h1 chacune, textes alternatifs, réponses en 0,15 à 0,3 s). Google en connaît déjà au moins 10 (recherche `site:albatre-nettoyage.fr`). Les adresses `/?frequence=…` et `/?service=…` renvoient vers l'accueil par leur lien canonique : normal.

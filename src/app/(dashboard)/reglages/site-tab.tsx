@@ -123,7 +123,7 @@ export function SiteTab({
                 Premières interventions à partir du
               </label>
               <input id="site-debut-interventions" name="debutInterventions" type="date" className="control" defaultValue={site.debutInterventions ?? ""} />
-              <p className="field-hint">Tant que la date est à venir, le site l&apos;annonce et le mode appel ne propose aucun créneau avant. Vide : rien n&apos;est dit.</p>
+              <p className="field-hint">Le mode appel ne propose aucun créneau avant cette date. Elle n&apos;est pas affichée sur le site. Vide : aucune limite.</p>
             </div>
           </div>
           <label className="mt-4 flex items-center gap-3 text-sm">

@@ -11,7 +11,7 @@ import { TaxCreditLine } from "@/components/site/tax-credit-ticket";
 import { CARD_SIZES_HALF, CARD_SIZES_THIRD, HERO_SIZES, PhotoFrame, ZONE_SIZES } from "@/components/site/site-photo";
 import { HOME_PHOTOS, photosForCards } from "@/content/photos";
 import { SITE_VIDEOS } from "@/content/videos";
-import { TAX_CREDIT_PATH, THEME_COPY, heroCommitments, howItWorks, faqFor, siteTheme, visibleGroups, type SiteTheme } from "@/content/site";
+import { TAX_CREDIT_PATH, THEME_COPY, URSSAF_ADVANCE_URL, heroCommitments, howItWorks, faqFor, siteTheme, visibleGroups, type SiteTheme } from "@/content/site";
 import { servicePageFor } from "@/content/services";
 import { isWindowPlace, isServiceKey, windowPlacesForService, type WindowPlace } from "@/lib/domain";
 import { ZONE_PATH, communePath, sectorsWithPages } from "@/lib/site/communes";
@@ -138,12 +138,13 @@ export default async function HomePage({ searchParams }: Props) {
     </p>
   ) : null;
   // Petites validations sous l'offre : seulement ce qui est réglé, quelques mots chacune.
+  const proofLinkClass = "underline decoration-[#C9A46B] decoration-2 underline-offset-4";
   const proofs: Array<{ key: string; content: ReactNode }> = [
     offers.taxCredit && !taxFigures
       ? {
           key: "credit",
           content: (
-            <Link href={TAX_CREDIT_PATH} className="underline decoration-[#C9A46B] decoration-2 underline-offset-4">
+            <Link href={TAX_CREDIT_PATH} className={proofLinkClass}>
               Crédit d&apos;impôt de 50&nbsp;%
             </Link>
           ),
@@ -153,7 +154,30 @@ export default async function HomePage({ searchParams }: Props) {
     offers.guarantee ? { key: "garantie", content: "Zéro trace garanti" } : null,
     offers.welcome ? { key: "bienvenue", content: welcomeLabel(offers.welcome) } : null,
     offers.insured ? { key: "assurance", content: "Assuré en RC pro" } : null,
-    offers.start ? { key: "debut", content: `Interventions dès le ${offers.start.label}` } : null,
+    // Avance immédiate et coopérative, liées à leurs pages (demande du dirigeant du 14 décembre) :
+    // elles remplacent la date des premières interventions, qui reste sur les pages véranda et crédit d'impôt.
+    offers.taxCredit?.advance
+      ? {
+          key: "urssaf",
+          content: (
+            <a href={URSSAF_ADVANCE_URL} target="_blank" rel="noopener noreferrer" className={proofLinkClass}>
+              Avance immédiate de l&apos;Urssaf
+            </a>
+          ),
+        }
+      : null,
+    offers.taxCredit?.cooperative
+      ? {
+          key: "cooperative",
+          content: offers.taxCredit.cooperativeUrl ? (
+            <a href={offers.taxCredit.cooperativeUrl} target="_blank" rel="noopener noreferrer" className={proofLinkClass}>
+              Coopérative {offers.taxCredit.cooperative}
+            </a>
+          ) : (
+            `Coopérative ${offers.taxCredit.cooperative}`
+          ),
+        }
+      : null,
   ].filter((p) => p !== null);
   const proofList = (
     <ul className="flex flex-wrap gap-x-5 gap-y-2 text-[0.92rem] text-[#3C4956]">

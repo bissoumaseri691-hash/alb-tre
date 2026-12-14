@@ -175,6 +175,14 @@ export function GridTab({
               hint="Son nom si tu passes par une coopérative : c'est elle qui facture les particuliers, avec sa TVA. Vide : tu as ta propre déclaration."
             />
             <Input
+              name="sapCooperativeLien"
+              label="Lien de la coopérative"
+              value={devis.sapCooperativeLien}
+              idSuffix="devis"
+              inputMode="text"
+              hint="Sa page sur l'avance immédiate : le nom de la coopérative, en haut de l'accueil, mène à cette page."
+            />
+            <Input
               name="sapCooperativeTva"
               label="TVA de la coopérative"
               value={percentValue(devis.sapCooperativeTvaBp)}

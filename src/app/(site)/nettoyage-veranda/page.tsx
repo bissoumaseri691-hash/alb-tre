@@ -125,12 +125,6 @@ export default async function VerandaPage() {
                 {price.priceHt ? " TTC" : ""}
               </p>
             ) : null}
-            {offers.start ? (
-              <p className="max-w-xl leading-relaxed text-[#3C4956]">
-                <strong className="font-semibold text-[#1C2B3A]">Premières interventions à partir du {offers.start.label}.</strong> Vous pouvez demander votre devis et réserver
-                votre créneau dès aujourd&apos;hui.
-              </p>
-            ) : null}
           </div>
           <QuoteCard mode="vitres" form={form} identity={identity} offered={offered} />
         </div>

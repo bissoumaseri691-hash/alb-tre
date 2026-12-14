@@ -38,34 +38,39 @@ export function siteWelcomeOffer(offer: WelcomeOfferSettings, today: string): Si
   };
 }
 
-/** « 1er janvier 2027 », « 15 mars 2027 » : date civile (AAAA-MM-JJ) en toutes lettres. */
-export function longFrenchDate(date: string): string {
-  const [year, month, day] = date.split("-").map(Number);
-  const monthName = new Intl.DateTimeFormat("fr-FR", { month: "long", timeZone: "UTC" }).format(new Date(Date.UTC(year, month - 1, 1)));
-  return `${day === 1 ? "1er" : day} ${monthName} ${year}`;
-}
-
-/**
- * Date des premières interventions (réglage `site.debutInterventions`) tant qu'elle est à venir à
- * la date civile `today` ; le jour même ou après, null : il n'y a plus rien à annoncer.
- */
-export function upcomingStart(start: string | null, today: string): { date: string; label: string } | null {
-  if (!start || start <= today) return null;
-  return { date: start, label: longFrenchDate(start) };
-}
-
 /** Crédit d'impôt annoncé sur le site (réglage `devis`), ou null s'il n'est pas activé avec son numéro. */
 export type SiteTaxCredit = {
   /** Numéro de déclaration « services à la personne ». */
   declaration: string;
   /** Coopérative qui porte la déclaration et facture les particuliers ; null : déclaration en propre. */
   cooperative: string | null;
+  /** Page de la coopérative sur l'avance immédiate (https seulement), sinon null. */
+  cooperativeUrl: string | null;
   /** Avance immédiate de l'Urssaf proposée : le client ne règle que ce qui reste à sa charge. */
   advance: boolean;
 };
 
-export function siteTaxCredit(devis: { sapActif: boolean; sapNumeroDeclaration: string; sapCooperative: string; sapAvanceImmediate: boolean }): SiteTaxCredit | null {
+export function siteTaxCredit(devis: {
+  sapActif: boolean;
+  sapNumeroDeclaration: string;
+  sapCooperative: string;
+  sapCooperativeLien?: string;
+  sapAvanceImmediate: boolean;
+}): SiteTaxCredit | null {
   const declaration = devis.sapNumeroDeclaration.trim();
   if (!devis.sapActif || declaration === "") return null;
-  return { declaration, cooperative: devis.sapCooperative.trim() || null, advance: devis.sapAvanceImmediate };
+  const cooperative = devis.sapCooperative.trim() || null;
+  return { declaration, cooperative, cooperativeUrl: cooperative ? httpsUrl(devis.sapCooperativeLien) : null, advance: devis.sapAvanceImmediate };
+}
+
+/** Adresse https publiable, sinon null. */
+function httpsUrl(value: string | undefined): string | null {
+  const v = (value ?? "").trim();
+  if (v === "") return null;
+  try {
+    const url = new URL(v);
+    return url.protocol === "https:" ? url.toString() : null;
+  } catch {
+    return null;
+  }
 }

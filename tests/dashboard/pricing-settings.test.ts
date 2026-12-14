@@ -181,6 +181,12 @@ describe("réglages des devis", () => {
     expect((await saveDevisSettings(t.db, owner, form({ ...coop, sapCooperativeTva: "5,5" }))).ok).toBe(true);
     expect((await getSetting(t.db, "devis")).sapCooperativeTvaBp).toBe(550);
     expect((await saveDevisSettings(t.db, owner, form({ ...coop, sapCooperativeTva: "beaucoup" }))).ok).toBe(false);
+    // Lien de la coopérative : https seulement.
+    expect((await saveDevisSettings(t.db, owner, form({ ...coop, sapCooperativeLien: " https://coop-exemple.fr/avance/ " }))).ok).toBe(true);
+    expect((await getSetting(t.db, "devis")).sapCooperativeLien).toBe("https://coop-exemple.fr/avance/");
+    const badLink = await saveDevisSettings(t.db, owner, form({ ...coop, sapCooperativeLien: "coop-exemple.fr" }));
+    expect(badLink.ok).toBe(false);
+    if (!badLink.ok) expect(Object.keys(badLink.fieldErrors ?? {})).toEqual(["sapCooperativeLien"]);
     // Sans coopérative : déclaration en propre, aucune TVA ajoutée par ce biais.
     expect((await saveDevisSettings(t.db, owner, form({ ...DEVIS, sapActif: "on", sapNumeroDeclaration: "SAP123456789" }))).ok).toBe(true);
     expect((await loadPricingConfig(t.db)).sap.cooperative).toBeNull();

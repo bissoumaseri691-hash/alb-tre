@@ -9,7 +9,7 @@ import {
   isCompanyNameConfigured,
   safeBrandColor,
 } from "./identity";
-import { POLICY_DRAFT_NOTICE, PURPOSES, RETENTION, RIGHTS, SUBPROCESSORS } from "./policy";
+import { PURPOSES, RETENTION, RIGHTS, SUBPROCESSORS } from "./policy";
 
 type Societe = SettingValue<"societe">;
 
@@ -100,7 +100,8 @@ describe("rendu des pages publiques", () => {
     const { default: ConfidentialitePage } = await import("./page");
     const html = renderToStaticMarkup(await ConfidentialitePage());
 
-    expect(html).toContain(POLICY_DRAFT_NOTICE.replaceAll("'", "&#x27;"));
+    expect(html).not.toContain("à faire relire");
+    expect(html).not.toContain("Informations encore à renseigner");
     expect(html).toContain("Nettoyage Test SAS");
     expect(html).toContain("123 456 789 00012");
     expect(html).toContain("mailto:contact@nettoyage-test.fr");
