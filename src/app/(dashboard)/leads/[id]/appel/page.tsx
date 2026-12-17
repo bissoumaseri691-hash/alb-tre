@@ -303,6 +303,11 @@ function PriceStep({ say, sheet, view, leadHref }: { say: SayFn; sheet: CallShee
                   Passages suivants : <span className="font-semibold">{price.following}</span>
                 </li>
               ) : null}
+              {price.afterTaxCredit ? (
+                <li>
+                  Reste à charge après le crédit d&apos;impôt : <span className="font-semibold">{price.afterTaxCredit}</span> (à dire après le prix complet)
+                </li>
+              ) : null}
             </ul>
           </div>
           <Say>{say(s.say)}</Say>

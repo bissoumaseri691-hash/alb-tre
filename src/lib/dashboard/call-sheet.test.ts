@@ -52,6 +52,8 @@ const FACTS: CallFacts = {
   weekend: true,
   insured: false,
   taxCredit: false,
+  cooperative: null,
+  advance: false,
 };
 
 describe("prix à annoncer pendant l'appel", () => {
@@ -163,6 +165,32 @@ describe("script rempli", () => {
     for (const text of [...Object.values(CALL_SCRIPT).flatMap((s) => Object.values(s).filter((v): v is string => typeof v === "string")), ...CALL_MESSAGES.map((m) => m.text)]) {
       expect(text).not.toMatch(/même personne|seul interlocuteur/i);
     }
+  });
+
+  it("crédit d'impôt : prix complet d'abord, puis le reste à charge calculé par le moteur", () => {
+    const sap: PricingConfig = { ...CONFIG, sap: { actif: true, numeroDeclaration: "SAP123456789", cooperative: { nom: "Coop Exemple", tauxTvaBp: 1000 } } };
+    const sapFacts: CallFacts = { ...FACTS, taxCredit: true, cooperative: "Coop Exemple", advance: true };
+    // 162 € HT + TVA de la coopérative à 10 % = 178,20 € TTC ; crédit d'impôt 50 % : 89,10 € à charge.
+    const sapPrice = callPrice(HOUSE, STORED, sap);
+    expect(sapPrice).toMatchObject({ kind: "prix", total: "178,20 €", afterTaxCredit: "89,10 €" });
+    const v = callVars(sapFacts, sapPrice, [], null);
+    const said = fillScript(CALL_SCRIPT.prix.say, v);
+    expect(said).toContain("un forfait de 178,20 € TTC, produits et matériel compris. Comme c'est pour votre logement, l'État vous en rend la moitié en crédit d'impôt : il vous reste 89,10 € à votre charge. Et avec l'avance immédiate de l'Urssaf, vous ne réglez que cette moitié");
+    expect(said.indexOf("178,20 €")).toBeLessThan(said.indexOf("89,10 €"));
+    const credit = CALL_OBJECTIONS.find((o) => o.question.includes("crédit d'impôt"));
+    expect(fillScript(credit?.answer ?? "", v)).toContain("La facture vient de la coopérative Coop Exemple");
+    expect(fillScript(CALL_MESSAGES[2].text, v)).toContain("Forfait : 178,20 € TTC. Après le crédit d'impôt, il vous reste 89,10 € à charge.");
+    for (const o of CALL_OBJECTIONS.filter((x) => !x.needs || v[x.needs])) expect(fillScript(`${o.question} ${o.answer}`, v)).not.toMatch(/[{}\[\]]/);
+
+    // Professionnel ou fin de chantier : aucun crédit d'impôt annoncé, même réglage actif.
+    const pro = callVars(sapFacts, callPrice({ ...HOUSE, clientType: "pro" }, STORED, sap), [], null);
+    expect(fillScript(CALL_SCRIPT.prix.say, pro)).not.toMatch(/crédit d'impôt|avance immédiate/);
+    const works = callPrice({ ...HOUSE, details: { ...HOUSE.details, options: ["finDeChantier"] } }, STORED, sap);
+    expect(works).toMatchObject({ kind: "prix", afterTaxCredit: null });
+    // Sans crédit d'impôt : pas de coopérative ni de moyens de paiement inventés.
+    const none = callVars(FACTS, price, [], null);
+    expect(fillScript(credit?.answer ?? "", none)).toBe("Pas pour le moment : le prix annoncé est le prix final.");
+    expect(CALL_OBJECTIONS.filter((o) => !o.needs || none[o.needs]).some((o) => o.question.includes("Comment on règle"))).toBe(false);
   });
 
   it("rendez-vous noté : repris dans la conclusion et le message de confirmation", () => {

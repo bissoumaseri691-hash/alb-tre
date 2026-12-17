@@ -31,6 +31,7 @@ import {
 } from "@/lib/pricing";
 import { getSetting } from "@/lib/settings";
 import { formulaDiscountScope, siteFormulas } from "@/lib/site/formulas";
+import { siteTaxCredit } from "@/lib/site/offers";
 import { euros } from "@/lib/site/prices";
 import type { LeadView } from "./lead";
 
@@ -47,6 +48,8 @@ export type CallPrice =
       withoutOffer: string | null;
       /** Prix d'un passage suivant (formule régulière dont le 1er passage a un autre prix) ; sinon null. */
       following: string | null;
+      /** Reste à charge après le crédit d'impôt (moteur de prix), quand la demande y ouvre droit ; sinon null. */
+      afterTaxCredit: string | null;
       /** Franchise de TVA : rien à ajouter au prix annoncé. */
       vatFree: boolean;
       /** TVA facturée : le prix annoncé est TTC. */
@@ -74,6 +77,7 @@ export function callPrice(input: WindowPricingInput | null, stored: StoredWindow
     total: euros(result.totalTtcCents),
     withoutOffer,
     following: result.followingPassages ? euros(result.followingPassages.totalTtcCents) : null,
+    afterTaxCredit: result.taxCredit ? euros(result.taxCredit.resteAChargeCents) : null,
     vatFree: result.vatRateBp === null,
     taxLabel: result.vatRateBp === null ? null : "TTC",
     lines: result.lines.map((l) => ({ label: l.label, amount: formatEuros(l.amountCents) })),
@@ -212,7 +216,12 @@ export type CallFacts = {
   guarantee: boolean;
   weekend: boolean;
   insured: boolean;
+  /** Crédit d'impôt actif (réglage `devis` avec son numéro). */
   taxCredit: boolean;
+  /** Coopérative qui facture les particuliers (« Unipros »), si le crédit d'impôt passe par elle. */
+  cooperative: string | null;
+  /** Avance immédiate de l'Urssaf proposée. */
+  advance: boolean;
 };
 
 /** Variables du script : toujours une valeur pour ce qui est dit sans condition. */
@@ -245,6 +254,11 @@ export function callVars(facts: CallFacts, price: CallPrice, suggested: readonly
     weekend: facts.weekend ? "oui" : null,
     assurance: facts.insured ? "oui" : null,
     creditImpot: facts.taxCredit ? "oui" : null,
+    // Crédit d'impôt : seulement si le moteur l'applique à cette demande (logement d'un particulier).
+    resteACharge: priced?.afterTaxCredit ?? null,
+    resteAvance: priced?.afterTaxCredit && facts.advance ? "oui" : null,
+    cooperative: facts.taxCredit ? facts.cooperative : null,
+    avanceImmediate: facts.taxCredit && facts.advance ? "oui" : null,
     creneaux: suggested.length > 0 ? suggested.map(spokenSlot).join(" ou ") : null,
     rendezVous: appointment,
   };
@@ -303,6 +317,7 @@ export async function loadCallSheet(db: DbOrTx, user: Pick<CurrentUser, "id" | "
   const formulas = siteFormulas(stored?.grid.frequenceRemiseBp, stored?.grid.remiseDesLe2ePassage === true);
   const best = formulas.reduce((max, f) => Math.max(max, f.discountBp), 0);
   const quarterly = formulas.find((f) => f.frequency === FORMULAS_COPY.highlighted);
+  const taxCredit = siteTaxCredit(devis);
 
   return {
     price,
@@ -324,7 +339,9 @@ export async function loadCallSheet(db: DbOrTx, user: Pick<CurrentUser, "id" | "
       guarantee: contrat.garantie.trim() !== "",
       weekend: site.interventionWeekend,
       insured: societe.assuranceRcPro.trim() !== "",
-      taxCredit: devis.sapActif && devis.sapNumeroDeclaration.trim() !== "",
+      taxCredit: taxCredit !== null,
+      cooperative: taxCredit?.cooperative ?? null,
+      advance: taxCredit?.advance ?? false,
     },
   };
 }

@@ -54,14 +54,19 @@ export const CALL_SCRIPT = {
     tips: ["La réponse ne correspond pas à la fiche ? Corrigez la fiche puis rechargez la page, le prix se recalcule.", "La personne ne sait pas compter ses vitres ? Demandez-lui des photos (étape suivante)."],
   },
   prix: {
-    say: "D'accord, merci. Pour ce que vous me décrivez, nous sommes sur un forfait de {prix}[[si:prixSansOffre]], au lieu de {prixSansOffre}, grâce à notre offre de bienvenue sur la première intervention[[/si]], produits et matériel compris[[si:sansTva]], sans TVA à ajouter[[/si]].[[si:prixSuivants]] Les passages suivants seront à {prixSuivants}.[[/si]][[si:garantie]] Et vous avez notre garantie zéro trace : s'il reste une trace après notre passage, nous revenons gratuitement.[[/si]] Vous recevrez le devis par écrit.",
+    say: "D'accord, merci. Pour ce que vous me décrivez, nous sommes sur un forfait de {prix}[[si:prixSansOffre]], au lieu de {prixSansOffre}, grâce à notre offre de bienvenue sur la première intervention[[/si]], produits et matériel compris[[si:sansTva]], sans TVA à ajouter[[/si]].[[si:resteACharge]] Comme c'est pour votre logement, l'État vous en rend la moitié en crédit d'impôt : il vous reste {resteACharge} à votre charge.[[/si]][[si:resteAvance]] Et avec l'avance immédiate de l'Urssaf, vous ne réglez que cette moitié : l'autre est payée pour vous.[[/si]][[si:prixSuivants]] Les passages suivants seront à {prixSuivants}.[[/si]][[si:garantie]] Vous avez aussi notre garantie zéro trace : s'il reste une trace après notre passage, nous revenons gratuitement.[[/si]] Vous recevrez le devis par écrit.",
     photos:
       "Pour ne pas vous donner un prix au hasard, le plus simple est de nous envoyer deux ou trois photos : une vue d'ensemble et une fenêtre de près. Nous vous confirmons le prix dès que nous les avons.",
     /** Proposée quand la personne demande un passage unique (ou n'a rien précisé) et que la grille donne une remise. */
     regular:
       "Beaucoup de clients prennent la formule {formule}, {formuleRythme}. Vous avez {formuleRemise} de remise {porteeRemise}, et vos vitres restent propres toute l'année. Je vous la note sur le devis ?",
     visit: "Pour ce genre de chantier, nous préférons passer voir avant de donner un prix. C'est gratuit et sans engagement. Je vous propose un créneau ?",
-    tips: ["N'annoncez que ce prix, il vient de la grille. Pas de remise en dehors de celles affichées ici.", "Dites le prix, puis laissez un silence. La personne réagit d'elle-même."],
+    tips: [
+      "N'annoncez que ce prix, il vient de la grille. Pas de remise en dehors de celles affichées ici.",
+      "Toujours le prix complet d'abord, puis le crédit d'impôt. Jamais le reste à charge tout seul.",
+      "Le crédit d'impôt ne vaut que pour le logement où la personne vit (principal ou secondaire). Logement mis en location, fin de chantier ou professionnel : pas de crédit d'impôt, corrigez la fiche.",
+      "Dites le prix, puis laissez un silence. La personne réagit d'elle-même.",
+    ],
   },
   creneau: {
     say: "Nous regroupons nos passages par secteur[[si:commune]], et nous serons du côté de {commune}[[/si]][[si:creneaux]] {creneaux}[[/si]][[sinon:creneaux]] dans les prochains jours[[/sinon]]. Qu'est-ce qui vous arrange le mieux ?",
@@ -82,11 +87,28 @@ export const CALL_OBJECTIONS: ReadonlyArray<{ question: string; answer: string; 
   },
   {
     question: "« C'est trop cher. »",
-    answer: "Je comprends. Le prix comprend le déplacement, le matériel, les produits et un contrôle de chaque vitre avant de partir.[[si:remiseReguliere]] Avec un passage régulier, vous avez jusqu'à {remiseReguliere} de remise {porteeRemise}.[[/si]]",
+    answer: "Je comprends. Le prix comprend le déplacement, le matériel, les produits et un contrôle de chaque vitre avant de partir.[[si:resteACharge]] Et avec le crédit d'impôt, il ne vous reste que {resteACharge} à charge.[[/si]][[si:remiseReguliere]] Avec un passage régulier, vous avez jusqu'à {remiseReguliere} de remise {porteeRemise}.[[/si]]",
   },
   {
     question: "« Je réfléchis, je compare les devis. »",
-    answer: "Bien sûr, aucun souci. Vous recevez le devis par écrit pour l'avoir sous les yeux. Souhaitez-vous que je vous garde quand même un créneau ? Il reste modifiable.",
+    answer: "Bien sûr, aucun souci. Vous recevez le devis par écrit pour l'avoir sous les yeux. Pour comparer, regardez si le déplacement et les produits sont compris[[si:creditImpot]], et si la facture ouvre droit au crédit d'impôt[[/si]]. Je vous garde quand même un créneau ? Il reste modifiable.",
+  },
+  {
+    question: "« Y a-t-il un crédit d'impôt ? »",
+    answer: "[[si:creditImpot]]Oui. Laver les vitres du logement où vous vivez est un service à la personne : l'État vous rend la moitié de ce que vous payez, que vous soyez imposable ou non.[[/si]][[si:cooperative]] La facture vient de la coopérative {cooperative}, dont nous sommes membres : c'est elle qui est déclarée.[[/si]][[si:avanceImmediate]] Avec l'avance immédiate de l'Urssaf, gratuite, vous ne réglez que votre moitié : l'autre est payée pour vous.[[/si]][[si:creditImpot]] Seule condition de votre côté : ne pas régler en espèces.[[/si]][[sinon:creditImpot]]Pas pour le moment : le prix annoncé est le prix final.[[/sinon]]",
+  },
+  {
+    question: "« Comment on règle ? »",
+    needs: "creditImpot",
+    answer: "[[si:cooperative]]La facture vous est envoyée par la coopérative {cooperative}. [[/si]]Vous réglez par virement, carte bancaire, chèque ou CESU, mais pas en espèces : elles ne comptent pas pour le crédit d'impôt.[[si:avanceImmediate]] Avec l'avance immédiate, c'est l'Urssaf qui prélève votre moitié, après votre accord par email.[[/si]]",
+  },
+  {
+    question: "« Vous lavez aussi le toit de la véranda ? »",
+    answer: "Oui, quand on peut l'atteindre sans risque : nous le lavons à la perche, depuis le sol ou une échelle, sans jamais monter dessus. Le prix dépend de sa taille. Je vous envoie un message juste après l'appel : répondez-y avec deux photos du toit, et nous vous confirmons le prix.",
+  },
+  {
+    question: "« Les cadres sont compris ? »",
+    answer: "Oui, nous essuyons les cadres et les rebords à chaque passage. Seuls des rails ou des encadrements très encrassés, qu'il faut vraiment récurer, comptent en plus, et c'est indiqué sur le devis.",
   },
   {
     question: "« Je ne suis pas là en journée. »",
@@ -102,10 +124,6 @@ export const CALL_OBJECTIONS: ReadonlyArray<{ question: string; answer: string; 
     question: "« Et s'il pleut ? »",
     answer: "Une pluie fine ne gêne pas le lavage. En cas de forte pluie ou de vent, nous vous prévenons et nous reportons le passage, sans frais.",
   },
-  {
-    question: "« Y a-t-il un crédit d'impôt ? »",
-    answer: "[[si:creditImpot]]Oui : pour un particulier, 50 % de crédit d'impôt au titre des services à la personne, dans la limite des plafonds en vigueur.[[/si]][[sinon:creditImpot]]Pas pour le moment : le prix annoncé est le prix final.[[/sinon]]",
-  },
 ];
 
 /** Repères à garder sous les yeux pendant tout l'appel. */
@@ -113,6 +131,7 @@ export const CALL_REMINDERS: readonly string[] = [
   "Rappeler dans l'heure qui suit la demande. Après, la personne a oublié.",
   "Un appel dure deux minutes. Une question à la fois.",
   "Le prix vient de la grille. Jamais de remise improvisée.",
+  "Le prix complet d'abord, puis ce qui reste à charge après le crédit d'impôt.",
   "Deux créneaux précis, puis on note le rendez-vous dans l'agenda.",
   "Chaque appel se termine par une note sur la fiche.",
 ];
@@ -139,6 +158,6 @@ export const CALL_MESSAGES: ReadonlyArray<{ id: string; title: string; when: str
     id: "confirmation",
     title: "Confirmation du rendez-vous",
     when: "Juste après avoir noté le rendez-vous.",
-    text: "Bonjour {prenom}, merci pour notre échange.[[si:rendezVous]] Comme convenu, nous passons {rendezVous}.[[/si]][[si:prixMention]] Forfait : {prixMention}.[[/si]] Vous recevez le devis par écrit. Une question ? Répondez simplement à ce message. {assistant} ({societe})",
+    text: "Bonjour {prenom}, merci pour notre échange.[[si:rendezVous]] Comme convenu, nous passons {rendezVous}.[[/si]][[si:prixMention]] Forfait : {prixMention}.[[/si]][[si:resteACharge]] Après le crédit d'impôt, il vous reste {resteACharge} à charge.[[/si]] Vous recevez le devis par écrit. Une question ? Répondez simplement à ce message. {assistant} ({societe})",
   },
 ];
