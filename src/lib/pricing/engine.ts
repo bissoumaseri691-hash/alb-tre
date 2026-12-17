@@ -6,7 +6,7 @@
  *  1. vitres : prix par type × côtés lavés × quantité ;
  *  2. ajustement de salissure sur les vitres (coefficient du dernier nettoyage), sauf en fin de
  *     chantier : la majoration « fin de chantier » le remplace ;
- *  3. options sur les vitres : petits carreaux, cadres et rebords, fin de chantier ; forfait véranda ;
+ *  3. options sur les vitres : petits carreaux, encadrements très encrassés, fin de chantier ; forfait véranda ;
  *     → prestations ;
  *  4. majoration de hauteur sur les prestations (maison, commerce, copropriété), ou supplément
  *     par étage sans ascenseur (appartement) ;
@@ -34,11 +34,13 @@ import {
   WINDOW_ITEMS,
   WINDOW_ITEM_LABELS,
   WINDOW_SIDES_LABELS,
+  WINDOW_VERANDA_M2,
   windowPaneCount,
   type ContactType,
   type ServiceKey,
   type SoilingLevel,
   type WindowDetails,
+  type WindowVeranda,
 } from "@/lib/domain";
 import { BP_ONE, applyBp, formatEuros, formatPercent, roundToEuro } from "./money";
 import { afterTaxCreditCents, taxCreditCents } from "./tax-credit";
@@ -166,6 +168,12 @@ export function travelFeeCents(distanceKm: number | null, tranches: PricingConfi
   return tranche.montantCents;
 }
 
+const VERANDA_LINE_LABELS: Record<WindowVeranda, string> = {
+  parois: "Véranda, parois sans le toit (forfait)",
+  toit: "Véranda, parois et toit (forfait)",
+  toit_grande: "Grande véranda, parois et toit (forfait)",
+};
+
 /** Arrondi aux 5 minutes supérieures (temps de travail affiché et utilisé pour le plancher). */
 function roundUpMinutes(minutes: number): number {
   return Math.max(5, Math.ceil(Math.round(minutes * 100) / 100 / 5) * 5);
@@ -237,7 +245,7 @@ export function priceWindows(input: WindowPricingInput, stored: StoredWindowGrid
   if (d.options.includes("encadrements") && grid.encadrementsBp > 0) {
     const amount = applyBp(articlesCents, grid.encadrementsBp);
     optionsCents += amount;
-    lines.push(line("encadrements", `Cadres et rebords (+${formatPercent(grid.encadrementsBp)})`, amount));
+    lines.push(line("encadrements", `Rails et encadrements très encrassés (+${formatPercent(grid.encadrementsBp)})`, amount));
   }
   if (afterWorksBp > 0) {
     const amount = applyBp(articlesCents, afterWorksBp);
@@ -247,12 +255,18 @@ export function priceWindows(input: WindowPricingInput, stored: StoredWindowGrid
   minutes =
     (minutes * (BP_ONE + (d.options.includes("petitsCarreaux") ? grid.petitsCarreauxBp : 0) + (d.options.includes("encadrements") ? grid.encadrementsBp : 0) + afterWorksBp)) / BP_ONE;
   if (hasVeranda) {
-    if (!grid.veranda) {
-      reasons.push({ code: "veranda_sur_visite", detail: "Véranda : chiffrée sur visite." });
+    // Le toit n'est jamais compris en silence : il a son forfait, sinon il se chiffre sur photos ou visite.
+    const kind = d.veranda ?? "parois";
+    const price = kind === "parois" ? grid.veranda : kind === "toit" ? grid.verandaToit : grid.verandaToitGrande;
+    if (!price) {
+      reasons.push({ code: "veranda_sur_visite", detail: kind === "parois" ? "Véranda : chiffrée sur visite." : "Véranda avec toit : chiffrée sur photos ou visite." });
     } else {
-      optionsCents += grid.veranda.prixCents;
-      minutes += grid.veranda.minutes;
-      lines.push(line("veranda", "Véranda (forfait)", grid.veranda.prixCents, 1, grid.veranda.prixCents));
+      optionsCents += price.prixCents;
+      minutes += price.minutes;
+      lines.push(line("veranda", VERANDA_LINE_LABELS[kind], price.prixCents, 1, price.prixCents));
+      if (!d.veranda) assumptions.push(`Véranda : toit et taille non précisés, parois seules comptées (forfait jusqu'à ${WINDOW_VERANDA_M2.parois} m²). À vérifier avant l'envoi.`);
+      else if (kind === "parois") assumptions.push(`Véranda sans le toit : forfait prévu jusqu'à ${WINDOW_VERANDA_M2.parois} m², taille à vérifier.`);
+      else assumptions.push(`Toit de véranda (forfait jusqu'à ${WINDOW_VERANDA_M2[kind]} m²) : demander 2 photos avant de valider (taille, pente, hauteur, accès).`);
     }
   }
   const prestationsCents = articlesCents + soilingAdjust + optionsCents;

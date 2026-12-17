@@ -39,7 +39,7 @@ export const SERVICE_PAGES: readonly ServicePage[] = [
     included: [
       "Vitres lavées côté intérieur, côté extérieur, ou les deux",
       "Fenêtres, portes-fenêtres, baies, fenêtres de toit et vérandas",
-      "Cadres et rebords en option",
+      "Essuyage des cadres et rebords compris",
       "Matériel et produits apportés par nos soins",
     ],
     priceFactors: [

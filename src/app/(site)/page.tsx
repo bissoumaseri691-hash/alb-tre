@@ -155,7 +155,7 @@ export default async function HomePage({ searchParams }: Props) {
     offers.welcome ? { key: "bienvenue", content: welcomeLabel(offers.welcome) } : null,
     offers.insured ? { key: "assurance", content: "Assuré en RC pro" } : null,
     // Avance immédiate et coopérative, liées à leurs pages (demande du dirigeant du 14 décembre) :
-    // elles remplacent la date des premières interventions, qui reste sur les pages véranda et crédit d'impôt.
+    // elles remplacent la date des premières interventions, qui n'est plus annoncée sur le site.
     offers.taxCredit?.advance
       ? {
           key: "urssaf",

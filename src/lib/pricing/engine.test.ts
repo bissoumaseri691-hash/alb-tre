@@ -159,6 +159,23 @@ describe("vitres d'une maison", () => {
     expect(q.estimatedMinutes).toBe(105); // 60 × 1,7 = 102
   });
 
+  it("8 bis. toit de véranda : son propre forfait, jamais compris en silence", () => {
+    const stored: StoredWindowGrid = { grid: { ...GRID, verandaToit: { prixCents: 7000, minutes: 90 }, verandaToitGrande: { prixCents: 9500, minutes: 150 } }, minimumCents: 6000 };
+    const price = (veranda?: "parois" | "toit" | "toit_grande") => quote(input(house({ fenetres: 4 }, { options: ["veranda"], veranda })), stored);
+    expect(amounts(price("parois"))).toEqual({ "vitres:fenetres": 4000, veranda: 4000 });
+    expect(amounts(price("toit"))).toEqual({ "vitres:fenetres": 4000, veranda: 7000 });
+    expect(amounts(price("toit_grande"))).toEqual({ "vitres:fenetres": 4000, veranda: 9500 });
+    expect(price("toit").assumptions.join(" ")).toContain("demander 2 photos avant de valider");
+    // Toit non précisé : parois seules, et l'équipe est prévenue.
+    expect(amounts(price())).toEqual({ "vitres:fenetres": 4000, veranda: 4000 });
+    expect(price().assumptions.join(" ")).toContain("toit et taille non précisés");
+    // Toit demandé sans forfait réglé : aucun prix donné.
+    const visit = priceWindows(input(house({ fenetres: 4 }, { options: ["veranda"], veranda: "toit" })), STORED, CONFIG);
+    expect(visit).toMatchObject({ kind: "visite", reasons: [{ code: "veranda_sur_visite", detail: "Véranda avec toit : chiffrée sur photos ou visite." }] });
+    // Sans la case « véranda », la précision est ignorée.
+    expect(amounts(quote(input(house({ fenetres: 8 }, { veranda: "toit" })), stored))).toEqual({ "vitres:fenetres": 8000 });
+  });
+
   it("8. véranda : forfait et temps ajoutés", () => {
     const q = quote(input(house({ fenetres: 4 }, { options: ["veranda"] })));
     expect(amounts(q)).toEqual({ "vitres:fenetres": 4000, veranda: 4000 });

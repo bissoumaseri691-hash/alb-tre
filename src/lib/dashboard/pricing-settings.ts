@@ -31,7 +31,7 @@ import {
   type WindowItem,
 } from "@/lib/domain";
 import { getActiveServiceArea } from "@/lib/geo";
-import { parseEurosToCents, parsePercentToBp, saveWindowGrid, TravelFeesSchema, type TravelFees, type WindowGrid } from "@/lib/pricing";
+import { parseEurosToCents, parsePercentToBp, saveWindowGrid, TravelFeesSchema, type ArticlePrice, type TravelFees, type WindowGrid } from "@/lib/pricing";
 import { formatQuoteNumber, yearIn } from "@/lib/quotes/numbering";
 import { ContratSettingsSchema, getSetting, OffreBienvenueSettingsSchema, RemunerationSettingsSchema, updateSetting } from "@/lib/settings";
 import { can } from "@/lib/auth";
@@ -125,11 +125,14 @@ export function parseWindowGridForm(service: ServiceKey, values: Record<string, 
     WINDOW_FREQUENCIES.map((f) => [f, percent(`frequence_${f}`, `Remise « ${WINDOW_FREQUENCY_LABELS[f].toLowerCase()} »`, 0, 10_000) ?? 0]),
   ) as WindowGrid["frequenceRemiseBp"];
 
-  let veranda: WindowGrid["veranda"] = null;
-  if (fields.extras.includes("veranda")) {
-    const price = euros("veranda_prix", "Forfait véranda");
-    if (price !== null) veranda = { prixCents: price, minutes: number("veranda_minutes", "Minutes", 600, 0) };
-  }
+  const forfait = (prefix: string, label: string): ArticlePrice | null => {
+    if (!fields.extras.includes("veranda")) return null;
+    const price = euros(`${prefix}_prix`, label);
+    return price === null ? null : { prixCents: price, minutes: number(`${prefix}_minutes`, "Minutes", 600, 0) };
+  };
+  const veranda = forfait("veranda", "Forfait véranda");
+  const verandaToit = forfait("verandaToit", "Forfait véranda avec toit");
+  const verandaToitGrande = forfait("verandaToitGrande", "Forfait grande véranda avec toit");
   const minimumCents = euros("minimum", "Minimum de facturation") ?? 0;
   const minimumPonctuelCents = euros("minimumPonctuel", "Minimum d'un passage unique");
   const finDeChantierBp = fields.extras.includes("finDeChantier") ? (percent("finDeChantier", "Fin de chantier", 0) ?? 0) : 0;
@@ -145,7 +148,7 @@ export function parseWindowGridForm(service: ServiceKey, values: Record<string, 
     cotesBp,
     salissureBp,
     petitsCarreauxBp: fields.extras.includes("petitsCarreaux") ? (percent("petitsCarreaux", "Petits carreaux", 0) ?? 0) : 0,
-    encadrementsBp: fields.extras.includes("encadrements") ? (percent("encadrements", "Cadres et rebords", 0) ?? 0) : 0,
+    encadrementsBp: fields.extras.includes("encadrements") ? (percent("encadrements", "Rails et encadrements très encrassés", 0) ?? 0) : 0,
     veranda,
     hauteurBp,
     etageSansAscenseur: fields.floors
@@ -156,6 +159,8 @@ export function parseWindowGridForm(service: ServiceKey, values: Record<string, 
     // Champs facultatifs : absents quand ils ne servent pas (grille identique à l'ancien format).
     ...(finDeChantierBp > 0 ? { finDeChantierBp } : {}),
     ...(minimumPonctuelCents !== null ? { minimumPonctuelCents } : {}),
+    ...(verandaToit ? { verandaToit } : {}),
+    ...(verandaToitGrande ? { verandaToitGrande } : {}),
     ...(raw("remiseDesLe2ePassage") !== "" ? { remiseDesLe2ePassage: true } : {}),
   };
   return Object.keys(errors).length > 0 ? { ok: false, fieldErrors: errors } : { ok: true, grid, minimumCents };

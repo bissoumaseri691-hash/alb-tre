@@ -137,6 +137,7 @@ export const WINDOW_FORM_FIELDS = [
   "windowLastCleaned",
   "windowFrequency",
   ...Object.values(WINDOW_EXTRA_FIELDS),
+  "windowVeranda",
   "timing",
 ] as const;
 export type WindowFormField = (typeof WINDOW_FORM_FIELDS)[number];
@@ -252,8 +253,9 @@ export const DEMANDE_FIELD_LABELS: Record<DemandeField, string> = {
   windowFrequency: "Fréquence",
   extraVeranda: "Véranda",
   extraSmallPanes: "Petits carreaux",
-  extraFrames: "Cadres et rebords",
+  extraFrames: "Rails et encadrements très encrassés",
   extraAfterWorks: "Après des travaux",
+  windowVeranda: "Toit de la véranda",
   timing: "Délai souhaité",
 };
 

@@ -26,9 +26,9 @@ export type WindowGrid = {
   salissureBp: Record<SoilingLevel, number>;
   /** Majoration « petits carreaux », sur le prix des vitres (points de base). */
   petitsCarreauxBp: number;
-  /** Majoration « cadres et rebords », sur le prix des vitres. */
+  /** Majoration « rails et encadrements très encrassés » (l'essuyage courant est compris), sur le prix des vitres. */
   encadrementsBp: number;
-  /** Forfait véranda ; null = sur visite. */
+  /** Forfait véranda, parois seules ; null = sur visite. */
   veranda: ArticlePrice | null;
   /** Majoration selon la hauteur (maison, commerce, copropriété) ; null = sur visite. */
   hauteurBp: Record<WindowHeight, number | null>;
@@ -43,6 +43,10 @@ export type WindowGrid = {
    * elle remplace l'ajustement de salissure. Absente ou 0 : aucune majoration.
    */
   finDeChantierBp?: number;
+  /** Forfait d'une véranda, parois et toit accessible, taille standard ; absent ou null : chiffré sur photos ou visite. */
+  verandaToit?: ArticlePrice | null;
+  /** Forfait d'une grande véranda, parois et toit accessible ; absent ou null : chiffré sur photos ou visite. */
+  verandaToitGrande?: ArticlePrice | null;
   /** Minimum de facturation d'un passage unique (centimes HT) ; absent ou null : le minimum général. */
   minimumPonctuelCents?: number | null;
   /**

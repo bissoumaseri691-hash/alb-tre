@@ -147,8 +147,22 @@ export type WindowExtra = (typeof WINDOW_EXTRAS)[number];
 export const WINDOW_EXTRA_LABELS: Record<WindowExtra, string> = {
   veranda: "Une véranda",
   petitsCarreaux: "Des fenêtres à petits carreaux",
-  encadrements: "Les cadres et rebords aussi",
+  // L'essuyage des cadres et rebords est compris dans le prix ; l'option ne vise que la remise en état.
+  encadrements: "Rails et encadrements très encrassés",
   finDeChantier: "Après des travaux (peinture, colle, ciment)",
+};
+
+/**
+ * Ce qu'il faut laver sur la véranda (décision du dirigeant, 17 décembre 2026) : le toit a son
+ * propre forfait, selon la taille. Les surfaces définissent les catégories ; les prix sont dans la grille.
+ */
+export const WINDOW_VERANDAS = ["parois", "toit", "toit_grande"] as const;
+export type WindowVeranda = (typeof WINDOW_VERANDAS)[number];
+export const WINDOW_VERANDA_M2 = { parois: 12, toit: 20, toit_grande: 30 } as const satisfies Record<WindowVeranda, number>;
+export const WINDOW_VERANDA_LABELS: Record<WindowVeranda, string> = {
+  parois: "Sans le toit",
+  toit: `Avec le toit, jusqu'à ${WINDOW_VERANDA_M2.toit} m²`,
+  toit_grande: `Avec le toit, plus de ${WINDOW_VERANDA_M2.toit} m²`,
 };
 
 /** Options proposées selon le lieu. */
@@ -172,6 +186,8 @@ export type WindowDetails = {
   dernierNettoyage?: WindowLastCleaned;
   frequence?: WindowFrequency;
   options: WindowExtra[];
+  /** Véranda cochée : avec ou sans le toit ; absent = non précisé (à vérifier avec le client). */
+  veranda?: WindowVeranda;
 };
 
 /** Nombre total de vitres déclarées (les entrées de copropriété ne sont pas des vitres). */
@@ -193,6 +209,7 @@ export function describeWindowDetails(details: WindowDetails): Array<{ label: st
   if (details.options.length > 0) {
     lines.push({ label: "À prévoir aussi", value: details.options.map((o) => WINDOW_EXTRA_LABELS[o].toLowerCase()).join(", ") });
   }
+  if (details.veranda && details.options.includes("veranda")) lines.push({ label: "Véranda", value: WINDOW_VERANDA_LABELS[details.veranda] });
   return lines;
 }
 

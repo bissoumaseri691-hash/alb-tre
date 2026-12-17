@@ -94,11 +94,11 @@ export const COMMUNES: readonly CommuneContent[] = [
     highlights: [
       {
         title: "Baies coulissantes sur jardin",
-        text: "Les grandes baies qui donnent sur le jardin prennent la pluie, la terre et le pollen côté extérieur. Cochez « les cadres et rebords aussi » si vous voulez que les rails soient nettoyés en même temps.",
+        text: "Les grandes baies qui donnent sur le jardin prennent la pluie, la terre et le pollen côté extérieur. L'essuyage des cadres et rebords est compris ; si les rails sont très encrassés, dites-le dans le formulaire.",
       },
       {
         title: "Vérandas",
-        text: "Une véranda se lave dedans et dehors, toiture comprise quand elle est accessible en sécurité. Une photo d'ensemble nous suffit souvent pour la chiffrer.",
+        text: "Une véranda se lave dedans et dehors, et le toit aussi si vous le demandez, quand il est accessible en sécurité. Deux photos nous suffisent souvent pour la chiffrer.",
       },
       {
         title: "Résidences et copropriétés",

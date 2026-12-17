@@ -11,6 +11,8 @@ import {
   SOILING_LEVEL_LABELS,
   WINDOW_EXTRAS_BY_PLACE,
   WINDOW_EXTRA_LABELS,
+  WINDOW_VERANDAS,
+  WINDOW_VERANDA_LABELS,
   WINDOW_FREQUENCIES,
   WINDOW_FREQUENCY_LABELS,
   WINDOW_HEIGHTS,
@@ -24,6 +26,7 @@ import {
   type SoilingLevel,
   type WindowDetails,
   type WindowExtra,
+  type WindowVeranda,
   type WindowFrequency,
   type WindowHeight,
   type WindowItem,
@@ -55,6 +58,7 @@ export function PriceSimulator({
   const [soiling, setSoiling] = useState<SoilingLevel>("standard");
   const [frequency, setFrequency] = useState<WindowFrequency>("une_fois");
   const [extras, setExtras] = useState<WindowExtra[]>([]);
+  const [veranda, setVeranda] = useState<WindowVeranda>("parois");
   const [floor, setFloor] = useState(3);
   const [elevator, setElevator] = useState(false);
   const [distance, setDistance] = useState("8");
@@ -73,6 +77,7 @@ export function PriceSimulator({
       hauteur: place === "appartement" ? undefined : height,
       frequence: frequency,
       options: extras.filter((e) => placeExtras.includes(e)),
+      veranda,
     };
     const km = Number(distance.replace(",", "."));
     // Dates de l'offre ignorées ici : le simulateur montre le prix « si l'offre s'applique ».
@@ -91,7 +96,7 @@ export function PriceSimulator({
       grids[service] ?? null,
       config,
     );
-  }, [place, items, counts, sides, height, frequency, extras, placeExtras, distance, service, pro, soiling, floor, elevator, grids, config, newClient, welcome]);
+  }, [place, items, counts, sides, height, frequency, extras, veranda, placeExtras, distance, service, pro, soiling, floor, elevator, grids, config, newClient, welcome]);
 
   const select = "control h-11";
 
@@ -196,6 +201,15 @@ export function PriceSimulator({
               {WINDOW_EXTRA_LABELS[extra]}
             </label>
           ))}
+          {extras.includes("veranda") && placeExtras.includes("veranda") ? (
+            <select className={select} aria-label="Véranda" value={veranda} onChange={(e) => setVeranda(e.target.value as WindowVeranda)}>
+              {WINDOW_VERANDAS.map((v) => (
+                <option key={v} value={v}>
+                  Véranda : {WINDOW_VERANDA_LABELS[v].toLowerCase()}
+                </option>
+              ))}
+            </select>
+          ) : null}
           {place === "maison" || place === "appartement" ? (
             <label className="flex items-center gap-2">
               <input type="checkbox" className="size-4" checked={pro} onChange={(e) => setPro(e.target.checked)} />

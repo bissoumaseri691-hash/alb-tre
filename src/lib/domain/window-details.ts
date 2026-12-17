@@ -12,6 +12,7 @@ import {
   WINDOW_LAST_CLEANED,
   WINDOW_PLACES,
   WINDOW_SIDES,
+  WINDOW_VERANDAS,
   type WindowDetails,
   type WindowItem,
 } from "./windows";
@@ -26,6 +27,7 @@ export const WindowDetailsSchema = z.object({
   dernierNettoyage: z.enum(WINDOW_LAST_CLEANED).optional(),
   frequence: z.enum(WINDOW_FREQUENCIES).optional(),
   options: z.array(z.enum(WINDOW_EXTRAS)).max(WINDOW_EXTRAS.length),
+  veranda: z.enum(WINDOW_VERANDAS).optional(),
 });
 
 /**

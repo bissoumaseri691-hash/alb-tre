@@ -35,6 +35,8 @@ import {
   WINDOW_PLACE_SERVICE,
   WINDOW_SIDES,
   WINDOW_SIDES_LABELS,
+  WINDOW_VERANDAS,
+  WINDOW_VERANDA_LABELS,
   isWindowPlace,
   type WindowFrequency,
   type WindowItem,
@@ -80,7 +82,7 @@ const STEP_2_FIELDS: readonly DemandeField[] = [
 export function stepOfField(field: DemandeField): number {
   if (field === "windowPlace") return 0;
   if ((Object.values(WINDOW_COUNT_FIELDS) as string[]).includes(field)) return 0;
-  if ((Object.values(WINDOW_EXTRA_FIELDS) as string[]).includes(field)) return 0;
+  if ((Object.values(WINDOW_EXTRA_FIELDS) as string[]).includes(field) || field === "windowVeranda") return 0;
   if (STEP_2_FIELDS.includes(field)) return 1;
   return 2;
 }
@@ -346,6 +348,17 @@ export function WindowQuoteForm({
               ))}
             </div>
           </fieldset>
+        ) : null}
+
+        {/* Le toit change le prix : demandé dès que la véranda est cochée. */}
+        {veranda && verandaOffered ? (
+          <Choices
+            name="windowVeranda"
+            legend="Votre véranda"
+            options={WINDOW_VERANDAS.map((v) => ({ value: v, label: WINDOW_VERANDA_LABELS[v] }))}
+            defaultValue={values.windowVeranda}
+            error={errors.windowVeranda}
+          />
         ) : null}
       </div>
 

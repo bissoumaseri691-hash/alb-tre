@@ -100,9 +100,9 @@ function PriceTable({ table, title, id, showTax }: { table: PublicPriceTable; ti
         {table.rows.map((row) => (
           <Row key={row.item} label={row.label} value={euros(row.cents)} sub={table.vatRateBp !== null ? `${euros(row.htCents)} HT` : undefined} />
         ))}
-        {table.verandaCents !== null ? (
-          <Row label="Véranda (forfait)" value={euros(table.verandaCents)} sub={table.vatRateBp !== null && table.verandaHtCents !== null ? `${euros(table.verandaHtCents)} HT` : undefined} />
-        ) : null}
+        {table.verandas.map((v) => (
+          <Row key={v.kind} label={v.label} value={euros(v.cents)} sub={table.vatRateBp !== null ? `${euros(v.htCents)} HT` : undefined} />
+        ))}
         {table.oneOffMinimumCents !== null ? (
           <>
             <Row label="Minimum par passage régulier" value={euros(table.minimumCents)} muted />
@@ -112,17 +112,24 @@ function PriceTable({ table, title, id, showTax }: { table: PublicPriceTable; ti
           <Row label="Minimum par passage" value={euros(table.minimumCents)} muted />
         )}
       </dl>
+      {table.verandas.length > 0 ? (
+        <p className="mt-3 border-t border-[#E4DED3] pt-3 text-sm text-[#5B6670]">
+          {table.verandas.some((v) => v.kind !== "parois")
+            ? "Toit de véranda : prix confirmé d'après deux photos, si on peut l'atteindre sans risque. Autre taille : sur devis."
+            : "Toit de véranda, ou véranda plus grande : sur devis, d'après vos photos."}
+        </p>
+      ) : null}
     </article>
   );
 }
 
-function RowsCard({ title, rows }: { title: string; rows: Array<{ label: string; value: string }> }) {
+function RowsCard({ title, rows }: { title: string; rows: Array<{ label: string; value: string; note?: string }> }) {
   return (
     <article className="site-card p-6">
       <h3 className="font-display text-lg font-semibold">{title}</h3>
       <dl className="mt-2 divide-y divide-[#E4DED3]">
         {rows.map((r) => (
-          <Row key={r.label} label={r.label} value={r.value} />
+          <Row key={r.label} label={r.label} value={r.value} sub={r.note} />
         ))}
       </dl>
     </article>
@@ -226,7 +233,7 @@ export default async function PricesPage() {
           <h2 id="titre-grille" className="site-h2 scroll-mt-24">
             Le prix de chaque vitre
           </h2>
-          <p className="mt-3 text-[#5B6670]">Intérieur et extérieur compris{sharedTax ? ` · ${sharedTax}` : ""}</p>
+          <p className="mt-3 text-[#5B6670]">Intérieur, extérieur et essuyage des cadres et rebords compris{sharedTax ? ` · ${sharedTax}` : ""}</p>
           <div className={`mt-8 grid gap-5 ${prices.pros ? "lg:grid-cols-2" : "max-w-xl"}`}>
             {prices.particuliers ? <PriceTable table={prices.particuliers} title="Particuliers" id="titre-particuliers" showTax={!sharedTax} /> : null}
             {prices.pros ? <PriceTable table={prices.pros} title="Commerces et bureaux" id="titre-pros" showTax={!sharedTax} /> : null}
@@ -242,7 +249,7 @@ export default async function PricesPage() {
               Combien pour chez vous ?
             </h2>
             {prices.travel.length > 0 ? <p className="mt-3 text-[#5B6670]">Hors déplacement.</p> : null}
-            <ul className="mt-8 grid gap-5 md:grid-cols-3">
+            <ul className={`mt-8 grid gap-5 sm:grid-cols-2 ${prices.examples.length > 3 ? "lg:grid-cols-4" : "lg:grid-cols-3"}`}>
               {prices.examples.map((ex) => (
                 <li key={ex.title} className="site-card flex flex-col p-6">
                   <h3 className="font-display text-lg font-semibold">{ex.title}</h3>

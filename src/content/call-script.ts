@@ -47,7 +47,7 @@ export const CALL_SCRIPT = {
     questions: [
       { id: "lieu", ask: "C'est bien pour {lieu}, à l'intérieur et à l'extérieur ?", fields: ["Lieu", "Côtés"] },
       { id: "nombre", ask: "Vous avez à peu près combien de fenêtres ? Et des portes-fenêtres, des baies vitrées ?", fields: ["Fenêtres", "Portes-fenêtres", "Baies vitrées", "Fenêtres de toit", "Vitrines", "Portes vitrées", "Entrées (halls)"] },
-      { id: "acces", ask: "Il y a des vitres à l'étage ? Des petits carreaux, une véranda ?", fields: ["Hauteur", "À prévoir aussi"] },
+      { id: "acces", ask: "Il y a des vitres à l'étage ? Des petits carreaux, une véranda (avec le toit à laver) ?", fields: ["Hauteur", "À prévoir aussi", "Véranda"] },
       { id: "etat", ask: "Elles ont été lavées il y a moins de six mois, ou ça fait plus longtemps ?", fields: ["Dernier nettoyage"] },
       { id: "rythme", ask: "Vous voulez un seul passage, ou un entretien régulier ?", fields: ["Fréquence"] },
     ],

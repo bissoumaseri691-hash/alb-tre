@@ -71,9 +71,9 @@ describe("publicPrices", () => {
       ["baies", 2500],
       ["fenetresToit", 1200],
     ]);
-    expect(p?.particuliers).toMatchObject({ minimumCents: 9000, verandaCents: 16_000, taxLabel: "TVA non applicable, art. 293 B du CGI" });
+    expect(p?.particuliers).toMatchObject({ minimumCents: 9000, verandas: [{ kind: "parois", label: "Véranda sans le toit, jusqu'à 12 m²", cents: 16_000, htCents: 16_000 }], taxLabel: "TVA non applicable, art. 293 B du CGI" });
     expect(p?.pros?.rows.map((r) => r.item)).toEqual(["fenetres", "vitrines", "portesVitrees"]);
-    expect(p?.pros?.verandaCents).toBeNull();
+    expect(p?.pros?.verandas).toEqual([]);
     expect(p?.windowFromCents).toBe(1000);
     expect(p?.vatFranchise).toBe(true);
   });
@@ -85,7 +85,7 @@ describe("publicPrices", () => {
       { label: "Extérieur seulement", value: "60 % du prix" },
       { label: "Intérieur seulement", value: "50 % du prix" },
       { label: "Petits carreaux", value: "+50 %" },
-      { label: "Cadres et rebords", value: "+20 %" },
+      { label: "Rails et encadrements très encrassés", value: "+20 %" },
       { label: "Vitres très encrassées", value: "+25 %" },
       { label: "Sans ascenseur, dès le 3ᵉ étage", value: "+5 € par étage" },
       { label: "2 étages ou plus", value: "sur visite" },
@@ -95,11 +95,11 @@ describe("publicPrices", () => {
   it("exemples calculés par le moteur de prix (minimum et remise compris)", () => {
     const p = publicPrices({ particuliers: PARTICULIERS, pros: PROS, config: config() });
     // Maison : 8 × 10 + 2 × 15 + 1 × 25 = 135 € ; tous les 3 mois : −10 % → 121,50 → 122 € (arrondi à l'euro).
-    expect(p?.examples[0]).toMatchObject({ audience: "particuliers", title: "Maison", detail: "8 fenêtres, 2 portes-fenêtres et 1 baie vitrée, avec un étage", oneOffCents: 13_500, minimumApplied: false, regular: { label: "tous les 3 mois", cents: 12_200 } });
+    expect(p?.examples[0]).toMatchObject({ audience: "particuliers", title: "Maison de plain-pied", detail: "8 fenêtres, 2 portes-fenêtres et 1 baie vitrée", oneOffCents: 13_500, minimumApplied: false, regular: { label: "tous les 3 mois", cents: 12_200 } });
     // Appartement : 4 × 10 + 15 = 55 € → minimum de 90 € ; la remise ne passe pas sous le minimum.
-    expect(p?.examples[1]).toMatchObject({ oneOffCents: 9000, minimumApplied: true, regular: null });
+    expect(p?.examples[2]).toMatchObject({ title: "Appartement", oneOffCents: 9000, minimumApplied: true, regular: null });
     // Commerce : 2 × 20 + 10 = 50 €, minimum pro de 50 €.
-    expect(p?.examples[2]).toMatchObject({ audience: "pros", oneOffCents: 5000 });
+    expect(p?.examples[3]).toMatchObject({ audience: "pros", oneOffCents: 5000 });
   });
 
   it("remise dès le 2e passage, minimum du passage unique, hauteur et fin de chantier : repris tels que réglés", () => {
@@ -111,10 +111,12 @@ describe("publicPrices", () => {
     const p = publicPrices({ particuliers, pros, config: config() });
     expect(p?.formulas.every((f) => f.fromSecond)).toBe(true);
     // Maison à un étage : 135 € + 20 % = 162 € ; passages suivants : 162 € − 10 % = 145,80 → 146 €.
-    expect(p?.examples[0]).toMatchObject({ oneOffCents: 16_200, regular: { label: "tous les 3 mois", cents: 14_600, fromSecond: true } });
+    expect(p?.examples.map((e) => e.title).slice(0, 2)).toEqual(["Maison de plain-pied", "Maison avec un étage"]);
+    expect(p?.examples[0].oneOffCents).toBe(13_500);
+    expect(p?.examples[1]).toMatchObject({ oneOffCents: 16_200, regular: { label: "tous les 3 mois", cents: 14_600, fromSecond: true } });
     // Commerce : 50 € de vitres, minimum de 80 € pour un passage unique, 50 € en passage régulier.
     // En formule, le 1er passage et les suivants sont au minimum de 50 € : pas de « dès le 2e passage ».
-    expect(p?.examples[2]).toMatchObject({ oneOffCents: 8000, minimumApplied: true, regular: { cents: 5000, fromSecond: false } });
+    expect(p?.examples[3]).toMatchObject({ oneOffCents: 8000, minimumApplied: true, regular: { cents: 5000, fromSecond: false } });
     expect(p?.pros).toMatchObject({ minimumCents: 5000, oneOffMinimumCents: 8000 });
     expect(p?.particuliers?.oneOffMinimumCents).toBeNull();
     expect(p?.adjustments).toContainEqual({ label: "Fin de chantier (peinture, colle)", value: "+40 %" });
@@ -138,10 +140,17 @@ describe("publicPrices", () => {
 
   it("coopérative de services à la personne : particuliers TTC (TVA de la coopérative), professionnels en franchise", () => {
     const coop = config({ sap: { actif: true, numeroDeclaration: "SAP123456789", cooperative: { nom: "Coop Exemple", tauxTvaBp: 1000 } } });
-    const particuliers: StoredWindowGrid = { grid: grid({ veranda: { prixCents: 18_000, minutes: 90 } }), minimumCents: 9000 };
+    const particuliers: StoredWindowGrid = { grid: grid({ veranda: { prixCents: 18_000, minutes: 90 }, verandaToit: { prixCents: 21_800, minutes: 150 }, verandaToitGrande: { prixCents: 29_100, minutes: 210 }, finDeChantierBp: 4000 }), minimumCents: 9000 };
     const p = publicPrices({ particuliers, pros: PROS, config: coop });
+    // Fin de chantier : jamais de crédit d'impôt, dit à côté du supplément.
+    expect(p?.adjustments).toContainEqual({ label: "Fin de chantier (peinture, colle)", value: "+40 %", note: "hors crédit d'impôt, sur devis" });
     // Fenêtre : 10 € HT, 11 € TTC ; véranda : 180 € HT, 198 € TTC ; minimum : 90 € HT, 99 € TTC.
-    expect(p?.particuliers).toMatchObject({ taxLabel: "TTC", vatRateBp: 1000, minimumCents: 9900, verandaCents: 19_800, verandaHtCents: 18_000 });
+    expect(p?.particuliers).toMatchObject({ taxLabel: "TTC", vatRateBp: 1000, minimumCents: 9900 });
+    expect(p?.particuliers?.verandas.map((v) => [v.kind, v.cents, v.htCents])).toEqual([
+      ["parois", 19_800, 18_000],
+      ["toit", 23_980, 21_800],
+      ["toit_grande", 32_010, 29_100],
+    ]);
     expect(p?.particuliers?.rows[0]).toMatchObject({ cents: 1100, htCents: 1000 });
     expect(p?.windowFromCents).toBe(1100);
     expect(p?.pros).toMatchObject({ taxLabel: "TVA non applicable, art. 293 B du CGI", vatRateBp: null, minimumCents: 5000 });
@@ -170,9 +179,9 @@ describe("publicPrices", () => {
     expect(commune?.answer).toContain("TTC, avec un minimum de 99 € TTC par passage. Exemple : maison de plain-pied");
     // Page « Nettoyage de véranda » : le même cas, chiffré par le moteur.
     expect(verandaTaxCreditExample(p!.taxCredit)).toMatchObject({ priceCents: 19_800, htCents: 18_000, creditCents: 9900, afterCents: 9900 });
-    expect(p?.examples[0]).toMatchObject({ title: "Maison", oneOffCents: 14_850, taxLabel: "TTC", afterTaxCreditCents: 7425 });
+    expect(p?.examples[0]).toMatchObject({ title: "Maison de plain-pied", oneOffCents: 14_850, taxLabel: "TTC", afterTaxCreditCents: 7425 });
     // Commerce : jamais de crédit d'impôt, prix sans TVA.
-    expect(p?.examples[2]).toMatchObject({ audience: "pros", oneOffCents: 5000, afterTaxCreditCents: null, taxLabel: "TVA non applicable, art. 293 B du CGI" });
+    expect(p?.examples[3]).toMatchObject({ audience: "pros", oneOffCents: 5000, afterTaxCreditCents: null, taxLabel: "TVA non applicable, art. 293 B du CGI" });
     expect(pricesFaq(p!, null).find((q) => q.question.includes("crédit d'impôt"))?.answer).toContain(
       "Exemple : maison de plain-pied (8 fenêtres, 2 portes-fenêtres et 1 baie vitrée), 148,50 € TTC, dont 74,25 € de crédit d'impôt.",
     );
@@ -221,7 +230,7 @@ describe("pricesFaq", () => {
     expect(faq[0].question).toBe("Combien coûte un lavage de vitres à Melun et Fontainebleau ?");
     expect(faq[0].answer).toContain("fenêtres 10 €, portes-fenêtres 15 €, baies vitrées 25 €");
     expect(faq[0].answer).toContain("Minimum de 90 € par passage.");
-    expect(faq[0].answer).toContain("Exemple : maison, 8 fenêtres, 2 portes-fenêtres et 1 baie vitrée, avec un étage, 135 €.");
+    expect(faq[0].answer).toContain("Exemple : maison de plain-pied, 8 fenêtres, 2 portes-fenêtres et 1 baie vitrée, 135 €.");
     expect(faq[1].answer).toBe("Oui : −5 % 2 fois par an, −10 % tous les 3 mois, −15 % tous les mois, sans engagement de durée.");
   });
 });

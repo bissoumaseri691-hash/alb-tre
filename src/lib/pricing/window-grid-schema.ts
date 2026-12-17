@@ -30,6 +30,9 @@ export const WindowGridSchema = z.object({
   // Ajouts du 8 décembre 2026 : facultatifs, les grilles enregistrées avant restent lisibles.
   finDeChantierBp: bp.optional(),
   minimumPonctuelCents: cents.nullable().optional(),
+  // Ajouts du 17 décembre 2026 : toit de véranda.
+  verandaToit: ArticleSchema.nullable().optional(),
+  verandaToitGrande: ArticleSchema.nullable().optional(),
   remiseDesLe2ePassage: z.boolean().optional(),
 });
 

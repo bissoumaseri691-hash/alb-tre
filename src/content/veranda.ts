@@ -8,10 +8,12 @@
  * nettoyage véranda » 70. Google propose aussi « Combien coûte le nettoyage des vitres d'une
  * véranda ? » et « Comment nettoyer les vitres d'une véranda ? » : la FAQ y répond.
  *
- * Promesse à valider par le dirigeant (ETAT.md) : le toit est lavé à la perche, depuis le sol ou
- * une échelle, sans monter dessus, quand l'accès le permet (même règle que les pages de communes).
+ * Le toit n'est pas compris dans le forfait d'appel : il a ses propres forfaits, selon la taille,
+ * confirmés sur photos (décision du dirigeant, 17 décembre 2026). Promesse à valider par lui : le
+ * toit est lavé à la perche, depuis le sol ou une échelle, sans monter dessus, quand l'accès le permet.
  */
 
+import { WINDOW_VERANDA_M2 } from "@/lib/domain";
 import { siteTheme } from "./site";
 
 /** Adresse de la page. */
@@ -30,25 +32,27 @@ export type VerandaPriceFacts = {
   priceHt: string | null;
   /** Reste à charge après le crédit d'impôt de 50 % ; null s'il n'est pas activé. */
   after: string | null;
+  /** Forfaits avec le toit (libellé, prix) ; vide : toit sur devis, d'après photos. */
+  roofs: Array<{ label: string; price: string }>;
 };
 
 export const VERANDA_PAGE = {
   shortName: "Vérandas",
-  lead: "Vitres lavées à l'intérieur et à l'extérieur, toit compris quand on peut l'atteindre sans risque : votre véranda retrouve sa lumière, au forfait.",
+  lead: "Vitres lavées à l'intérieur et à l'extérieur, et le toit si vous le voulez, quand on peut l'atteindre sans risque : votre véranda retrouve sa lumière, au forfait.",
   included: {
     title: "Ce que comprend le forfait véranda",
     items: [
-      "Toutes les vitres de la véranda, côté intérieur et côté extérieur",
-      "Le toit, à la perche, depuis le sol ou une échelle, quand l'accès le permet",
+      "Toutes les parois vitrées, côté intérieur et côté extérieur",
+      "L'essuyage des cadres et des rebords",
       "Le pollen, les traces de pluie et la poussière collée sur les vitres",
       "Un devis écrit avant de venir, au prix du forfait",
     ],
-    note: "Personne ne marche sur le toit d'une véranda : il n'est pas fait pour ça. S'il est trop haut ou trop fragile pour être lavé sans risque, on vous le dit au moment du devis, avant de venir.",
+    note: "Le toit est en option, avec son propre forfait : on le lave à la perche, depuis le sol ou une échelle, et deux photos suffisent à confirmer le prix. Personne ne marche sur le toit d'une véranda : il n'est pas fait pour ça. S'il est trop haut ou trop fragile pour être lavé sans risque, on vous le dit au moment du devis, avant de venir.",
   },
   price: {
     title: "Prix du nettoyage d'une véranda",
     points: [
-      "Une véranda se lave au forfait : pas besoin de compter ses vitres une par une.",
+      "Une véranda se lave au forfait : pas besoin de compter ses vitres une par une. Le prix dépend de sa taille et du toit, à laver ou non.",
       "Avec les fenêtres de la maison, tout se fait dans le même passage. Le forfait s'ajoute au prix de vos vitres et le devis détaille chaque ligne.",
       "Le prix exact est écrit sur votre devis, avant toute intervention.",
     ],
@@ -80,7 +84,7 @@ export const VERANDA_PAGE = {
 /** Questions fréquentes ; les montants viennent du moteur (null : forfait non réglé, chiffré sur devis). */
 export function verandaFaq(price: VerandaPriceFacts | null, taxCredit: boolean): Array<{ question: string; answer: string }> {
   const cost = price
-    ? `Chez nous, c'est un forfait : ${price.price}${price.priceHt ? ` TTC, soit ${price.priceHt} hors taxes,` : ""} pour la véranda lavée dedans et dehors.${price.after ? ` Avec le crédit d'impôt de 50 %, il vous en reste ${price.after} à charge.` : ""} Le prix exact est écrit sur votre devis, avant toute intervention.`
+    ? `Chez nous, c'est un forfait : ${price.price}${price.priceHt ? ` TTC, soit ${price.priceHt} hors taxes,` : ""} pour une véranda jusqu'à ${WINDOW_VERANDA_M2.parois} m², lavée dedans et dehors, sans le toit.${price.after ? ` Avec le crédit d'impôt de 50 %, il vous en reste ${price.after} à charge.` : ""} ${price.roofs.length > 0 ? `${price.roofs.map((r) => `${r.label} : ${r.price}`).join(". ")}.` : "Avec le toit, ou si elle est plus grande, le prix se fait d'après vos photos."} Le prix exact est écrit sur votre devis, avant toute intervention.`
     : "Elle est chiffrée sur devis, d'après vos photos : la taille, la hauteur et l'accès au toit comptent. Le prix est écrit sur le devis, avant toute intervention.";
   return [
     { question: "Combien coûte le nettoyage d'une véranda ?", answer: cost },
@@ -92,7 +96,7 @@ export function verandaFaq(price: VerandaPriceFacts | null, taxCredit: boolean):
     {
       question: "Lavez-vous aussi le toit de la véranda ?",
       answer:
-        "Oui, quand on peut l'atteindre sans risque : à la perche, depuis le sol ou une échelle, sans jamais monter dessus. Si le toit est trop haut ou trop fragile, on vous le dit au moment du devis, avant de venir.",
+        "Oui, si vous le demandez et quand on peut l'atteindre sans risque : à la perche, depuis le sol ou une échelle, sans jamais monter dessus. Le toit n'est pas compris dans le premier forfait ; envoyez deux photos et on vous confirme le prix. Si le toit est trop haut ou trop fragile, on vous le dit au moment du devis, avant de venir.",
     },
     ...(taxCredit
       ? [
@@ -111,7 +115,7 @@ export function verandaFaq(price: VerandaPriceFacts | null, taxCredit: boolean):
     {
       question: "Pouvez-vous laver la véranda et les fenêtres le même jour ?",
       answer:
-        "Oui, et c'est le plus simple : tout se fait dans le même passage. Dans le formulaire, comptez vos fenêtres et cochez « Une véranda ». Le devis détaille chaque ligne.",
+        "Oui, et c'est le plus simple : tout se fait dans le même passage. Dans le formulaire, comptez vos fenêtres, cochez « Une véranda » et dites si le toit est à laver. Le devis détaille chaque ligne.",
     },
   ];
 }

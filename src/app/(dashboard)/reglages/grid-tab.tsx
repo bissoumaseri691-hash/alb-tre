@@ -14,6 +14,7 @@ import {
   SOILING_LEVELS,
   SOILING_LEVEL_LABELS,
   WINDOW_EXTRA_LABELS,
+  WINDOW_VERANDA_M2,
   WINDOW_FREQUENCIES,
   WINDOW_FREQUENCY_LABELS,
   WINDOW_HEIGHTS,
@@ -413,13 +414,26 @@ function GridCard({ service, stored }: { service: ServiceKey; stored: StoredWind
                   hint="Remplace le coefficient « très sale ». Vide : aucune majoration."
                 />
               ) : null}
-              {fields.extras.includes("veranda") ? (
-                <div className="grid grid-cols-2 gap-3">
-                  <Input name="veranda_prix" label="Véranda (forfait)" value={eurosValue(g?.veranda?.prixCents)} suffix="€" idSuffix={service} hint="Vide : sur visite." />
-                  <Input name="veranda_minutes" label="Temps" value={g?.veranda ? String(g.veranda.minutes) : ""} suffix="min" idSuffix={service} />
-                </div>
-              ) : null}
             </div>
+            {fields.extras.includes("veranda") ? (
+              <>
+                <h3 className="mt-6 text-sm font-semibold">Véranda (forfaits HT)</h3>
+                <div className="mt-2 grid gap-4 lg:grid-cols-3">
+                  {(
+                    [
+                      ["veranda", `Sans le toit, jusqu'à ${WINDOW_VERANDA_M2.parois} m²`, g?.veranda],
+                      ["verandaToit", `Avec le toit, jusqu'à ${WINDOW_VERANDA_M2.toit} m²`, g?.verandaToit],
+                      ["verandaToitGrande", `Avec le toit, de ${WINDOW_VERANDA_M2.toit} à ${WINDOW_VERANDA_M2.toit_grande} m²`, g?.verandaToitGrande],
+                    ] as const
+                  ).map(([name, label, price]) => (
+                    <div key={name} className="grid grid-cols-2 gap-3">
+                      <Input name={`${name}_prix`} label={label} value={eurosValue(price?.prixCents)} suffix="€" idSuffix={service} hint="Vide : sur photos ou visite." />
+                      <Input name={`${name}_minutes`} label="Temps" value={price ? String(price.minutes) : ""} suffix="min" idSuffix={service} />
+                    </div>
+                  ))}
+                </div>
+              </>
+            ) : null}
           </>
         ) : null}
 

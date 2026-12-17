@@ -8,7 +8,7 @@
  * recherches les plus fréquentes du métier, et les assistants IA citent volontiers un prix
  * indicatif (recherche du 7 décembre 2026, docs/visibilite-locale.md).
  */
-import { WINDOW_ITEMS, WINDOW_ITEM_LABELS, type ContactType, type ServiceKey, type WindowDetails, type WindowItem } from "@/lib/domain";
+import { WINDOW_ITEMS, WINDOW_ITEM_LABELS, WINDOW_VERANDA_M2, type ContactType, type ServiceKey, type WindowDetails, type WindowItem, type WindowVeranda } from "@/lib/domain";
 import { BP_ONE, VAT_FRANCHISE_MENTION, applyBp, formatPercent, householdVatRateBp, priceWindows, type PricingConfig, type StoredWindowGrid } from "@/lib/pricing";
 import { siteFormulas, type SiteFormula } from "./formulas";
 
@@ -20,6 +20,15 @@ export type PriceAudience = "particuliers" | "pros";
 /** `cents` : prix affiché (TTC pour un particulier quand la TVA s'applique) ; `htCents` : le même prix hors taxes. */
 export type PublicPriceRow = { item: WindowItem; label: string; cents: number; htCents: number };
 
+/** Forfait véranda affiché : ce qu'il comprend et jusqu'à quelle taille sont toujours dits. */
+export type PublicVeranda = { kind: WindowVeranda; label: string; cents: number; htCents: number };
+
+const VERANDA_LABELS: Record<WindowVeranda, string> = {
+  parois: `Véranda sans le toit, jusqu'à ${WINDOW_VERANDA_M2.parois} m²`,
+  toit: `Véranda avec son toit, jusqu'à ${WINDOW_VERANDA_M2.toit} m²`,
+  toit_grande: `Grande véranda avec son toit, de ${WINDOW_VERANDA_M2.toit} à ${WINDOW_VERANDA_M2.toit_grande} m²`,
+};
+
 export type PublicPriceTable = {
   audience: PriceAudience;
   /** Prix d'une vitre de chaque type chiffré, intérieur et extérieur. */
@@ -28,9 +37,8 @@ export type PublicPriceTable = {
   minimumCents: number;
   /** Minimum d'un passage unique, s'il diffère du minimum par passage ; sinon null. */
   oneOffMinimumCents: number | null;
-  /** Forfait véranda ; null = pas de forfait (sur visite). */
-  verandaCents: number | null;
-  verandaHtCents: number | null;
+  /** Forfaits véranda réglés, du plus petit au plus grand ; vide = sur photos ou visite. */
+  verandas: PublicVeranda[];
   /** « TVA non applicable, art. 293 B du CGI », « TTC » ou « HT ». */
   taxLabel: string;
   /**
@@ -42,7 +50,7 @@ export type PublicPriceTable = {
 
 export type PriceExample = {
   audience: PriceAudience;
-  /** « Maison », « Appartement », « Commerce ». */
+  /** « Maison de plain-pied », « Appartement », « Commerce ». */
   title: string;
   /** « 8 fenêtres, 2 portes-fenêtres et 1 baie vitrée ». */
   detail: string;
@@ -93,7 +101,8 @@ export type PublicPrices = {
   taxCredit: PublicTaxCredit | null;
 };
 
-export type PriceAdjustment = { label: string; value: string };
+/** `note` : condition dite sous la valeur (« hors crédit d'impôt, sur devis »). */
+export type PriceAdjustment = { label: string; value: string; note?: string };
 
 export type PricesInput = {
   /** Grille des particuliers (`vitres`). */
@@ -129,13 +138,16 @@ function table(stored: StoredWindowGrid | null, config: PricingConfig, audience:
   });
   if (rows.length === 0) return null;
   const oneOff = stored.grid.minimumPonctuelCents ?? null;
+  const { veranda, verandaToit, verandaToitGrande } = stored.grid;
+  const verandas = ([["parois", veranda], ["toit", verandaToit], ["toit_grande", verandaToitGrande]] as const).flatMap(([kind, price]) =>
+    price && price.prixCents > 0 ? [{ kind, label: VERANDA_LABELS[kind], cents: shown(price.prixCents, config, audience), htCents: price.prixCents }] : [],
+  );
   return {
     audience,
     rows,
     minimumCents: shown(stored.minimumCents, config, audience),
     oneOffMinimumCents: oneOff !== null && oneOff !== stored.minimumCents ? shown(oneOff, config, audience) : null,
-    verandaCents: stored.grid.veranda && stored.grid.veranda.prixCents > 0 ? shown(stored.grid.veranda.prixCents, config, audience) : null,
-    verandaHtCents: stored.grid.veranda && stored.grid.veranda.prixCents > 0 ? stored.grid.veranda.prixCents : null,
+    verandas,
     taxLabel: taxLabel(config, audience),
     vatRateBp: includedVatBp(config, audience),
   };
@@ -147,9 +159,13 @@ function adjustments(stored: StoredWindowGrid, config: PricingConfig): PriceAdju
   if (g.cotesBp.exterieur > 0 && g.cotesBp.exterieur < BP_ONE) out.push({ label: "Extérieur seulement", value: `${formatPercent(g.cotesBp.exterieur)} du prix` });
   if (g.cotesBp.interieur > 0 && g.cotesBp.interieur < BP_ONE) out.push({ label: "Intérieur seulement", value: `${formatPercent(g.cotesBp.interieur)} du prix` });
   if (g.petitsCarreauxBp > 0) out.push({ label: "Petits carreaux", value: `+${formatPercent(g.petitsCarreauxBp)}` });
-  if (g.encadrementsBp > 0) out.push({ label: "Cadres et rebords", value: `+${formatPercent(g.encadrementsBp)}` });
+  if (g.encadrementsBp > 0) out.push({ label: "Rails et encadrements très encrassés", value: `+${formatPercent(g.encadrementsBp)}` });
   if (g.salissureBp.tres_sale > BP_ONE) out.push({ label: "Vitres très encrassées", value: `+${formatPercent(g.salissureBp.tres_sale - BP_ONE)}` });
-  if ((g.finDeChantierBp ?? 0) > 0) out.push({ label: "Fin de chantier (peinture, colle)", value: `+${formatPercent(g.finDeChantierBp ?? 0)}` });
+  if ((g.finDeChantierBp ?? 0) > 0) {
+    // Le moteur n'accorde jamais le crédit d'impôt à une fin de chantier (remise en état) : le dire à côté du prix.
+    const credit = config.sap.actif && config.sap.numeroDeclaration.trim() !== "";
+    out.push({ label: "Fin de chantier (peinture, colle)", value: `+${formatPercent(g.finDeChantierBp ?? 0)}`, ...(credit ? { note: "hors crédit d'impôt, sur devis" } : {}) });
+  }
   const { aPartirDe, parEtageCents } = g.etageSansAscenseur;
   if (parEtageCents > 0) {
     out.push({ label: `Sans ascenseur, dès le ${aPartirDe}ᵉ étage`, value: `+${euros(shown(parEtageCents, config, "particuliers"))} par étage` });
@@ -184,14 +200,31 @@ type ExampleSpec = {
   hasElevator: boolean | null;
 };
 
+type TaxCreditCase = { title: string; detail: string; details: Omit<WindowDetails, "frequence">; floor: number | null; hasElevator: boolean | null };
+
+/**
+ * Cas mis en avant en haut de l'accueil : la maison de plain-pied des publicités (retour d'un
+ * relecteur, 11 décembre 2026 : la plupart des visiteurs viennent pour leur maison, et le prix du
+ * site doit être celui de la publicité). La véranda, mise en avant le 10 décembre, reste dans les exemples.
+ */
+const HOUSE_CASE: TaxCreditCase = {
+  title: "Maison de plain-pied",
+  detail: "8 fenêtres, 2 portes-fenêtres et 1 baie vitrée",
+  details: { lieu: "maison", quantites: { fenetres: 8, portesFenetres: 2, baies: 1 }, cotes: "les_deux", hauteur: "plain_pied", options: [] },
+  floor: null,
+  hasElevator: null,
+};
+
 /** Cas types chiffrés par le moteur (sans déplacement) ; un cas que la grille ne chiffre pas est omis. */
 const EXAMPLES: readonly ExampleSpec[] = [
+  // Le prix annoncé sur l'accueil en premier, puis la même maison avec un étage.
+  { audience: "particuliers", service: "vitres", clientType: "particulier", ...HOUSE_CASE },
   {
     audience: "particuliers",
     service: "vitres",
     clientType: "particulier",
-    title: "Maison",
-    detail: "8 fenêtres, 2 portes-fenêtres et 1 baie vitrée, avec un étage",
+    title: "Maison avec un étage",
+    detail: "8 fenêtres, 2 portes-fenêtres et 1 baie vitrée",
     details: { lieu: "maison", quantites: { fenetres: 8, portesFenetres: 2, baies: 1 }, cotes: "les_deux", hauteur: "un_etage", options: [] },
     floor: null,
     hasElevator: null,
@@ -273,26 +306,11 @@ function examples(input: PricesInput, formulas: SiteFormula[]): PriceExample[] {
   });
 }
 
-type TaxCreditCase = { title: string; detail: string; details: Omit<WindowDetails, "frequence">; floor: number | null; hasElevator: boolean | null };
-
-/**
- * Cas mis en avant en haut de l'accueil : la maison de plain-pied des publicités (retour d'un
- * relecteur, 11 décembre 2026 : la plupart des visiteurs viennent pour leur maison, et le prix du
- * site doit être celui de la publicité). La véranda, mise en avant le 10 décembre, reste dans les exemples.
- */
-const HOUSE_CASE: TaxCreditCase = {
-  title: "Maison de plain-pied",
-  detail: "8 fenêtres, 2 portes-fenêtres et 1 baie vitrée",
-  details: { lieu: "maison", quantites: { fenetres: 8, portesFenetres: 2, baies: 1 }, cotes: "les_deux", hauteur: "plain_pied", options: [] },
-  floor: null,
-  hasElevator: null,
-};
-
-/** Véranda seule, au forfait. */
+/** Véranda seule, au forfait d'appel : sans le toit. */
 const VERANDA_CASE: TaxCreditCase = {
   title: "Véranda",
-  detail: "Le forfait, intérieur et extérieur",
-  details: { lieu: "maison", quantites: {}, cotes: "les_deux", hauteur: "plain_pied", options: ["veranda"] },
+  detail: `Sans le toit, jusqu'à ${WINDOW_VERANDA_M2.parois} m², intérieur et extérieur`,
+  details: { lieu: "maison", quantites: {}, cotes: "les_deux", hauteur: "plain_pied", options: ["veranda"], veranda: "parois" },
   floor: null,
   hasElevator: null,
 };

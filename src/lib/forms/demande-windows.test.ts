@@ -184,6 +184,14 @@ describe("conversion en demande", () => {
     expect(details?.options).toEqual(["veranda", "encadrements"]);
   });
 
+  it("véranda : la précision sur le toit est gardée si la véranda est cochée, sinon ignorée", () => {
+    const lead = incoming(windowValues({ windowVeranda: "toit" }));
+    expect(readWindowDetails(lead.options)?.veranda).toBe("toit");
+    expect(lead.answers["Vitres – Véranda"]).toBe("Avec le toit, jusqu'à 20 m²");
+    expect(readWindowDetails(incoming(windowValues({ extraVeranda: "", windowVeranda: "toit" })).options)?.veranda).toBeUndefined();
+    expect(readWindowDetails(incoming(windowValues({ windowPlace: "appartement", windowVeranda: "toit" })).options)?.veranda).toBeUndefined();
+  });
+
   it("appartement : garde l'étage et l'ascenseur, pas la hauteur", () => {
     const lead = incoming(windowValues({ windowPlace: "appartement", floor: "4", hasElevator: "oui", windowHeight: "plusieurs_etages", extraVeranda: "oui" }));
     expect(lead.known).toMatchObject({ floor: 4, hasElevator: true });

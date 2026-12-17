@@ -10,6 +10,7 @@ import { communePath, publishedCommunes } from "@/lib/site/communes";
 import { prepareDemandeForm } from "@/lib/site/form";
 import { businessEntityJsonLd, faqJsonLd, mainCitiesLabel, serializeJsonLd, type SiteIdentity } from "@/lib/site/identity";
 import { loadSiteContext, loadSiteOffers, loadSitePrices } from "@/lib/site/load";
+import { WINDOW_VERANDA_M2 } from "@/lib/domain";
 import { PRICES_PATH, euros, verandaTaxCreditExample, type PublicPrices } from "@/lib/site/prices";
 import { metaDescription } from "@/lib/site/seo";
 
@@ -30,12 +31,14 @@ async function loadPage() {
 /** Forfait véranda tel que le moteur le chiffre ; null : pas de forfait public. */
 function verandaPrice(prices: PublicPrices | null): (VerandaPriceFacts & { cents: number }) | null {
   const table = prices?.particuliers ?? null;
-  if (!table || table.verandaCents === null) return null;
+  const walls = table?.verandas.find((v) => v.kind === "parois");
+  if (!table || !walls) return null;
   const example = verandaTaxCreditExample(prices?.taxCredit ?? null);
   return {
-    cents: table.verandaCents,
-    price: euros(table.verandaCents),
-    priceHt: table.vatRateBp !== null && table.verandaHtCents !== null ? euros(table.verandaHtCents) : null,
+    cents: walls.cents,
+    price: euros(walls.cents),
+    priceHt: table.vatRateBp !== null ? euros(walls.htCents) : null,
+    roofs: table.verandas.filter((v) => v.kind !== "parois").map((v) => ({ label: v.label, price: euros(v.cents) })),
     after: example ? euros(example.afterCents) : null,
   };
 }
@@ -55,7 +58,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const title = `Nettoyage de véranda${inMainCity(identity)} | ${identity.name}`;
   const description = metaDescription([
     [
-      `Nettoyage de véranda${where ? ` à ${where}` : ""} : vitres lavées dedans et dehors, toit compris s'il est accessible.`,
+      `Nettoyage de véranda${where ? ` à ${where}` : ""} : vitres lavées dedans et dehors, toit en option s'il est accessible.`,
       `Nettoyage de véranda${inMainCity(identity)} : vitres lavées dedans et dehors.`,
     ],
     price ? [`Forfait ${price.price}${price.priceHt ? " TTC" : ""}${price.after ? `, ${price.after} après crédit d'impôt` : ""}.`, `Forfait ${price.price}${price.priceHt ? " TTC" : ""}.`] : [],
@@ -103,7 +106,7 @@ export default async function VerandaPage() {
       geoRadius: identity.radiusKm * 1000,
     };
   }
-  if (price) service.offers = { "@type": "Offer", name: "Forfait véranda", price: (price.cents / 100).toFixed(2), priceCurrency: "EUR" };
+  if (price) service.offers = { "@type": "Offer", name: "Forfait véranda sans le toit", price: (price.cents / 100).toFixed(2), priceCurrency: "EUR" };
   const jsonLd = [service, breadcrumbJsonLd(crumbs, siteUrl), faqJsonLd(faq)].filter(Boolean);
 
   return (
@@ -121,7 +124,7 @@ export default async function VerandaPage() {
               <TaxCreditTicket example={example} />
             ) : price ? (
               <p className="max-w-xl text-lg text-[#3C4956]">
-                Forfait véranda : <strong className="font-semibold text-[#1C2B3A]">{price.price}</strong>
+                Forfait véranda, sans le toit : <strong className="font-semibold text-[#1C2B3A]">{price.price}</strong>
                 {price.priceHt ? " TTC" : ""}
               </p>
             ) : null}
@@ -150,8 +153,8 @@ export default async function VerandaPage() {
           <div className={`mt-10 grid gap-10 ${price ? "lg:grid-cols-[minmax(0,22rem)_1fr]" : "max-w-3xl"}`}>
             {price ? (
               <div className="site-card flex flex-col p-6">
-                <h3 className="font-display text-lg font-semibold">Forfait véranda</h3>
-                <p className="text-sm text-[#5B6670]">Intérieur et extérieur, passage unique</p>
+                <h3 className="font-display text-lg font-semibold">Forfait véranda, sans le toit</h3>
+                <p className="text-sm text-[#5B6670]">Jusqu&apos;à {WINDOW_VERANDA_M2.parois} m², intérieur et extérieur, passage unique</p>
                 <p className="mt-5 font-display text-4xl font-semibold text-[#1C2B3A]">
                   {price.price}
                   {price.priceHt ? <span className="ml-1.5 font-sans text-sm font-semibold text-[#5B6670]">TTC</span> : null}
@@ -167,6 +170,19 @@ export default async function VerandaPage() {
                       <dt>À votre charge</dt>
                       <dd className="whitespace-nowrap text-lg">{euros(example.afterCents)}</dd>
                     </div>
+                  </dl>
+                ) : null}
+                {price.roofs.length > 0 ? (
+                  <dl className="mt-5 space-y-2 border-t border-[#E4DDD0] pt-4 text-[0.98rem] text-[#3C4956]">
+                    {price.roofs.map((r) => (
+                      <div key={r.label} className="flex items-baseline justify-between gap-4">
+                        <dt>{r.label}</dt>
+                        <dd className="whitespace-nowrap font-semibold text-[#1C2B3A]">
+                          {r.price}
+                          {price.priceHt ? " TTC" : ""}
+                        </dd>
+                      </div>
+                    ))}
                   </dl>
                 ) : null}
               </div>

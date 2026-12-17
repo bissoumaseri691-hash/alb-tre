@@ -29,6 +29,7 @@ import {
   WINDOW_PLACES,
   WINDOW_PLACE_SERVICE,
   WINDOW_SIDES,
+  WINDOW_VERANDAS,
   describeWindowDetails,
   isWindowPlace,
   isWindowService,
@@ -171,6 +172,7 @@ export function demandeSchema(now: Date) {
     windowLastCleaned: optionalField(parseChoice(WINDOW_LAST_CLEANED)),
     windowFrequency: optionalField(parseChoice(WINDOW_FREQUENCIES)),
     extraVeranda: optionalField(parseChecked),
+    windowVeranda: optionalField(parseChoice(WINDOW_VERANDAS)),
     extraSmallPanes: optionalField(parseChecked),
     extraFrames: optionalField(parseChecked),
     extraAfterWorks: optionalField(parseChecked),
@@ -287,6 +289,8 @@ export function windowDetailsFromDemande(data: DemandeData): WindowDetails | nul
   if (data.windowHeight && place !== "appartement") details.hauteur = data.windowHeight;
   if (data.windowLastCleaned) details.dernierNettoyage = data.windowLastCleaned;
   if (data.windowFrequency) details.frequence = data.windowFrequency;
+  // Précision sur le toit : seulement si la véranda est cochée (et proposée pour ce lieu).
+  if (data.windowVeranda && details.options.includes("veranda")) details.veranda = data.windowVeranda;
   return details;
 }
 
