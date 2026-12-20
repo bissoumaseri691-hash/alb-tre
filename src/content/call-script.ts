@@ -28,30 +28,42 @@ export type CallStepId = "accroche" | "vitres" | "prix" | "creneau" | "cloture";
 
 export const CALL_STEPS: ReadonlyArray<{ id: CallStepId; title: string; time: string; goal: string }> = [
   { id: "accroche", title: "Accroche", time: "0:00 – 0:20", goal: "Dire qui vous êtes et obtenir deux minutes." },
-  { id: "vitres", title: "Les vitres", time: "0:20 – 0:55", goal: "Vérifier ce qui fixe le prix." },
-  { id: "prix", title: "Le prix", time: "0:55 – 1:25", goal: "Annoncer le forfait calculé, sans négocier." },
-  { id: "creneau", title: "Le créneau", time: "1:25 – 1:50", goal: "Proposer deux créneaux précis et en noter un." },
+  { id: "vitres", title: "La demande", time: "0:20 – 0:45", goal: "La relire en une phrase et la faire confirmer. Ne demander que ce qui manque." },
+  { id: "prix", title: "Le prix", time: "0:45 – 1:15", goal: "Annoncer le forfait calculé, sans négocier." },
+  { id: "creneau", title: "Le créneau", time: "1:15 – 1:50", goal: "Proposer deux créneaux précis et en noter un." },
   { id: "cloture", title: "Conclure", time: "1:50 – 2:00", goal: "Récapituler, remercier, noter l'appel." },
 ];
 
 export const CALL_SCRIPT = {
   accroche: {
-    say: "Bonjour[[si:client]], je suis bien avec {client} ?[[/si]][[sinon:client]] ![[/sinon]] C'est {assistant} {deSociete}. Vous nous avez demandé un devis pour vos vitres[[si:commune]] à {commune}[[/si]]. Je vous appelle pour voir ça avec vous. Vous avez deux minutes ?",
+    say: "Bonjour[[si:client]], je suis bien avec {client} ?[[/si]][[sinon:client]] ![[/sinon]] C'est {assistant} {deSociete}. Vous nous avez demandé un devis pour vos vitres[[si:commune]] à {commune}[[/si]] : je vous appelle pour confirmer votre demande et vous donner le prix. Vous avez deux minutes ?",
     ifBusy: "Pas de souci, je ne vous dérange pas plus longtemps. Je vous rappelle plutôt en fin de journée, ou demain matin ?",
     voicemail:
-      "Bonjour, [[si:client]]ce message est pour {client}. [[/si]]C'est {assistant} {deSociete}, je vous appelle pour votre devis de vitres. Je réessaie un peu plus tard[[si:telephoneSociete]]. Vous pouvez aussi nous rappeler au {telephoneSociete}[[/si]]. Bonne journée !",
+      "Bonjour, [[si:client]]ce message est pour {client}. [[/si]]C'est {assistant} {deSociete}, je vous appelle pour confirmer votre demande de devis pour vos vitres et vous donner le prix. Je réessaie un peu plus tard[[si:telephoneSociete]]. Vous pouvez aussi nous rappeler au {telephoneSociete}[[/si]]. Bonne journée !",
     tips: ["Souriez, parlez lentement. La personne doit comprendre tout de suite qui appelle et pourquoi.", "Elle n'a pas le temps ? Notez un rappel dans l'agenda (étape « Le créneau », type « Rappel téléphonique »)."],
   },
   vitres: {
-    intro: "Parfait. Je vous pose quelques questions rapides, pour vous donner un prix juste.",
+    /** La personne a rempli un formulaire détaillé : on le lui relit, on ne le refait pas. */
+    confirm: "Parfait. J'ai votre demande sous les yeux : {recapitulatif}. C'est bien ça ?",
+    /** Avant les questions, quand il manque quelque chose dans la demande. */
+    missingIntro: "Et pour vous donner le bon prix :",
+    /** Demande sans aucun détail (formulaire court). */
+    intro: "Parfait. Je vous pose deux ou trois questions rapides, pour vous donner un prix juste.",
+    /** Posées seulement si la demande ne donne pas la réponse (`windowRecap`). */
     questions: [
-      { id: "lieu", ask: "C'est bien pour {lieu}, à l'intérieur et à l'extérieur ?", fields: ["Lieu", "Côtés"] },
-      { id: "nombre", ask: "Vous avez à peu près combien de fenêtres ? Et des portes-fenêtres, des baies vitrées ?", fields: ["Fenêtres", "Portes-fenêtres", "Baies vitrées", "Fenêtres de toit", "Vitrines", "Portes vitrées", "Entrées (halls)"] },
-      { id: "acces", ask: "Il y a des vitres à l'étage ? Des petits carreaux, une véranda (avec le toit à laver) ?", fields: ["Hauteur", "À prévoir aussi", "Véranda"] },
-      { id: "etat", ask: "Elles ont été lavées il y a moins de six mois, ou ça fait plus longtemps ?", fields: ["Dernier nettoyage"] },
-      { id: "rythme", ask: "Vous voulez un seul passage, ou un entretien régulier ?", fields: ["Fréquence"] },
+      { id: "nombre", ask: "Vous avez à peu près combien de fenêtres ? Et des portes-fenêtres, des baies vitrées ?" },
+      { id: "detail", ask: "Parmi ces vitres, il y a des baies vitrées ou des portes-fenêtres ?" },
+      { id: "cotes", ask: "C'est à laver à l'intérieur et à l'extérieur ?" },
+      { id: "hauteur", ask: "Il y a des vitres à l'étage ?" },
+      { id: "veranda", ask: "Pour la véranda, le toit est à laver aussi ?" },
+      { id: "etat", ask: "Elles ont été lavées il y a moins de six mois, ou ça fait plus longtemps ?" },
+      { id: "rythme", ask: "Vous voulez un seul passage, ou un entretien régulier ?" },
     ],
-    tips: ["La réponse ne correspond pas à la fiche ? Corrigez la fiche puis rechargez la page, le prix se recalcule.", "La personne ne sait pas compter ses vitres ? Demandez-lui des photos (étape suivante)."],
+    tips: [
+      "Ne refaites pas le formulaire : lisez le résumé d'un ton naturel, puis laissez la personne confirmer.",
+      "Elle corrige quelque chose ? Corrigez la fiche puis rechargez la page, le prix se recalcule.",
+      "Elle ne sait pas compter ses vitres ? Demandez-lui des photos (étape suivante).",
+    ],
   },
   prix: {
     say: "D'accord, merci. Pour ce que vous me décrivez, nous sommes sur un forfait de {prix}[[si:prixSansOffre]], au lieu de {prixSansOffre}, grâce à notre offre de bienvenue sur la première intervention[[/si]], produits et matériel compris[[si:sansTva]], sans TVA à ajouter[[/si]].[[si:resteACharge]] Comme c'est pour votre logement, l'État vous en rend la moitié en crédit d'impôt : il vous reste {resteACharge} à votre charge.[[/si]][[si:resteAvance]] Et avec l'avance immédiate de l'Urssaf, vous ne réglez que cette moitié : l'autre est payée pour vous.[[/si]][[si:prixSuivants]] Les passages suivants seront à {prixSuivants}.[[/si]][[si:garantie]] Vous avez aussi notre garantie zéro trace : s'il reste une trace après notre passage, nous revenons gratuitement.[[/si]] Vous recevrez le devis par écrit.",
@@ -129,7 +141,7 @@ export const CALL_OBJECTIONS: ReadonlyArray<{ question: string; answer: string; 
 /** Repères à garder sous les yeux pendant tout l'appel. */
 export const CALL_REMINDERS: readonly string[] = [
   "Rappeler dans l'heure qui suit la demande. Après, la personne a oublié.",
-  "Un appel dure deux minutes. Une question à la fois.",
+  "Un appel dure deux minutes. On confirme la demande, on ne la refait pas.",
   "Le prix vient de la grille. Jamais de remise improvisée.",
   "Le prix complet d'abord, puis ce qui reste à charge après le crédit d'impôt.",
   "Deux créneaux précis, puis on note le rendez-vous dans l'agenda.",
@@ -146,7 +158,7 @@ export const CALL_MESSAGES: ReadonlyArray<{ id: string; title: string; when: str
     id: "sans_reponse",
     title: "Pas de réponse",
     when: "Après un appel resté sans réponse.",
-    text: "Bonjour {prenom}, c'est {assistant} {deSociete}, suite à votre demande de devis pour vos vitres[[si:commune]] à {commune}[[/si]]. J'ai essayé de vous joindre. Quand puis-je vous rappeler ? Pour gagner du temps, vous pouvez aussi nous envoyer 2 ou 3 photos de vos vitres. Bonne journée, {assistant} ({societe})",
+    text: "Bonjour {prenom}, c'est {assistant} {deSociete}. J'ai essayé de vous joindre pour confirmer votre demande de devis pour vos vitres[[si:commune]] à {commune}[[/si]] et vous donner le prix. Quand puis-je vous rappeler ? Bonne journée, {assistant} ({societe})",
   },
   {
     id: "photos",

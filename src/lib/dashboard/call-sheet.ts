@@ -16,7 +16,22 @@ import { can } from "@/lib/auth/roles";
 import type { CurrentUser } from "@/lib/auth/types";
 import type { CallScriptVars } from "@/content/call-script";
 import { FORMULAS_COPY } from "@/content/site";
-import { WINDOW_FREQUENCY_LABELS, type WindowPlace } from "@/lib/domain";
+import {
+  WINDOW_FREQUENCY_LABELS,
+  WINDOW_ITEMS,
+  WINDOW_PLACE_SERVICE,
+  WINDOW_VERANDA_M2,
+  type WindowDetails,
+  type WindowExtra,
+  type WindowFrequency,
+  type WindowHeight,
+  type WindowItem,
+  type WindowLastCleaned,
+  type WindowPlace,
+  type WindowSides,
+  type WindowVeranda,
+} from "@/lib/domain";
+import { readWindowDetails, readWindowHints, type WindowHints } from "@/lib/domain/window-details";
 import {
   formatEuros,
   formatPercent,
@@ -187,6 +202,113 @@ export function spokenSlot(slot: Pick<CallSlot, "dayLabel" | "half">): string {
 }
 
 // ---------------------------------------------------------------------------
+// Relecture de la demande
+// ---------------------------------------------------------------------------
+
+/**
+ * Questions de l'étape « La demande » : la personne a déjà rempli un formulaire détaillé, on ne
+ * lui redemande que ce qui n'y est pas (demande du dirigeant, 17 décembre 2026).
+ */
+export type CallQuestionId = "nombre" | "detail" | "cotes" | "hauteur" | "veranda" | "etat" | "rythme";
+
+const PLACE_RECAP: Record<WindowPlace, string> = {
+  maison: "une maison",
+  appartement: "un appartement",
+  commerce: "un commerce ou des bureaux",
+  copropriete: "une copropriété",
+};
+const HEIGHT_RECAP: Record<WindowHeight, string> = { plain_pied: "de plain-pied", un_etage: "avec un étage", plusieurs_etages: "de deux étages ou plus" };
+const ITEM_NOUNS: Record<WindowItem, readonly [string, string]> = {
+  fenetres: ["fenêtre", "fenêtres"],
+  portesFenetres: ["porte-fenêtre", "portes-fenêtres"],
+  baies: ["baie vitrée", "baies vitrées"],
+  fenetresToit: ["fenêtre de toit", "fenêtres de toit"],
+  vitrines: ["vitrine", "vitrines"],
+  portesVitrees: ["porte vitrée", "portes vitrées"],
+  entrees: ["hall d'entrée", "halls d'entrée"],
+};
+const EXTRA_RECAP: Record<Exclude<WindowExtra, "veranda">, string> = {
+  petitsCarreaux: "des fenêtres à petits carreaux",
+  encadrements: "des rails très encrassés",
+  finDeChantier: "un nettoyage après travaux",
+};
+const VERANDA_RECAP: Record<WindowVeranda, string> = {
+  parois: "une véranda, sans le toit",
+  toit: `une véranda, toit compris, jusqu'à ${WINDOW_VERANDA_M2.toit} m²`,
+  toit_grande: `une véranda, toit compris, de plus de ${WINDOW_VERANDA_M2.toit} m²`,
+};
+const SIDES_RECAP: Record<WindowSides, string> = {
+  les_deux: "à laver à l'intérieur et à l'extérieur",
+  exterieur: "à laver à l'extérieur seulement",
+  interieur: "à laver à l'intérieur seulement",
+};
+const FREQUENCY_RECAP: Record<WindowFrequency, string> = {
+  une_fois: "un seul passage",
+  mensuel: "un passage tous les mois",
+  trimestriel: "un passage tous les trois mois",
+  semestriel: "deux passages par an",
+};
+const LAST_CLEANED_RECAP: Record<WindowLastCleaned, string> = {
+  moins_6_mois: "le dernier lavage date de moins de six mois",
+  plus_6_mois: "le dernier lavage date de six mois à un an",
+  plus_1_an: "le dernier lavage date de plus d'un an",
+};
+
+/** « a », « a et b », « a, b et c ». */
+function joinFr(items: readonly string[]): string {
+  if (items.length <= 1) return items[0] ?? "";
+  return `${items.slice(0, -1).join(", ")} et ${items[items.length - 1]}`;
+}
+
+export type CallRecap = {
+  /** La demande dite en une ou deux phrases (« une maison de plain-pied, avec 8 fenêtres… ») ; null si elle ne dit rien. */
+  text: string | null;
+  /** Ce qui manque pour le prix : seules questions à poser. */
+  missing: CallQuestionId[];
+};
+
+/** Relecture de ce que la personne a rempli, et liste de ce qui reste à lui demander. */
+export function windowRecap(p: { details: WindowDetails | null; hints: WindowHints; quantity: number | null; soilingKnown: boolean }): CallRecap {
+  const d = p.details;
+  const place = d?.lieu ?? p.hints.lieu ?? null;
+  const frequency = d?.frequence ?? p.hints.frequence ?? null;
+  const counted = d
+    ? WINDOW_ITEMS.flatMap((item) => {
+        const n = d.quantites[item] ?? 0;
+        return n > 0 ? [`${n} ${ITEM_NOUNS[item][n > 1 ? 1 : 0]}`] : [];
+      })
+    : [];
+  const total = counted.length === 0 && p.quantity !== null && p.quantity > 0 ? p.quantity : null;
+  const things = counted.length > 0 ? joinFr(counted) : total !== null ? `environ ${total} vitre${total > 1 ? "s" : ""}` : null;
+  const options = d?.options ?? [];
+  // La véranda en dernier : « une véranda, sans le toit » ne doit pas se lire comme « sans » le reste.
+  const extras = [
+    ...options.flatMap((o) => (o === "veranda" ? [] : [EXTRA_RECAP[o]])),
+    ...(options.includes("veranda") ? [d?.veranda ? VERANDA_RECAP[d.veranda] : "une véranda"] : []),
+  ];
+
+  const what: string[] = [];
+  if (place) what.push(`${PLACE_RECAP[place]}${d?.hauteur && place !== "appartement" ? ` ${HEIGHT_RECAP[d.hauteur]}` : ""}`);
+  if (things) what.push(what.length > 0 ? `avec ${things}` : things);
+  if (extras.length > 0) what.push(things ? `plus ${joinFr(extras)}` : what.length > 0 ? `avec ${joinFr(extras)}` : joinFr(extras));
+  const how = [d?.cotes ? SIDES_RECAP[d.cotes] : null, frequency ? FREQUENCY_RECAP[frequency] : null, d?.dernierNettoyage ? LAST_CLEANED_RECAP[d.dernierNettoyage] : null].filter(
+    (v): v is string => v !== null,
+  );
+  const sentences = [what.join(", "), joinFr(how)].filter((v) => v !== "");
+  const text = sentences.length > 0 ? sentences.map((v, i) => (i === 0 ? v : v.charAt(0).toUpperCase() + v.slice(1))).join(". ") : null;
+
+  const missing: CallQuestionId[] = [];
+  if (!things && !options.includes("veranda")) missing.push("nombre");
+  if (total !== null) missing.push("detail");
+  if (!d?.cotes) missing.push("cotes");
+  if (place !== "appartement" && !d?.hauteur) missing.push("hauteur");
+  if (options.includes("veranda") && !d?.veranda) missing.push("veranda");
+  if (!d?.dernierNettoyage && !p.soilingKnown) missing.push("etat");
+  if (!frequency) missing.push("rythme");
+  return { text, missing };
+}
+
+// ---------------------------------------------------------------------------
 // Données du script
 // ---------------------------------------------------------------------------
 
@@ -198,6 +320,8 @@ const PLACE_PHRASES: Record<WindowPlace, string> = {
 };
 
 export type CallFacts = {
+  /** La demande relue à la personne (`windowRecap`) ; null si le formulaire ne dit rien. */
+  recap: string | null;
   /** Prénom de la personne qui appelle (compte connecté). */
   assistant: string | null;
   company: string;
@@ -239,6 +363,7 @@ export function callVars(facts: CallFacts, price: CallPrice, suggested: readonly
     prenom: facts.firstName?.trim() || fullName || "",
     commune: facts.commune,
     lieu: facts.place ? PLACE_PHRASES[facts.place] : "vos vitres",
+    recapitulatif: facts.recap,
     prix: priceSpoken,
     prixSansOffre: priced?.withoutOffer ?? null,
     prixSuivants: priced?.following ? `${priced.following}${priced.taxLabel ? ` ${priced.taxLabel}` : ""}` : null,
@@ -275,6 +400,8 @@ export type CallSheet = {
   facts: CallFacts;
   /** Fréquence demandée (« Tous les 3 mois »), si elle est connue. */
   frequencyLabel: string | null;
+  /** Questions à poser : seulement ce que la demande ne dit pas. */
+  missing: CallQuestionId[];
 };
 
 const SLOT_DAYS = 7;
@@ -318,13 +445,23 @@ export async function loadCallSheet(db: DbOrTx, user: Pick<CurrentUser, "id" | "
   const best = formulas.reduce((max, f) => Math.max(max, f.discountBp), 0);
   const quarterly = formulas.find((f) => f.frequency === FORMULAS_COPY.highlighted);
   const taxCredit = siteTaxCredit(devis);
+  // Détail du formulaire, s'il correspond toujours à la prestation (elle a pu être corrigée à la main).
+  const declared = readWindowDetails(lead.options);
+  const recap = windowRecap({
+    details: declared && lead.service !== null && WINDOW_PLACE_SERVICE[declared.lieu] === lead.service ? declared : null,
+    hints: readWindowHints(lead.options),
+    quantity: lead.quantity,
+    soilingKnown: lead.soilingLevel !== null,
+  });
 
   return {
     price,
     slots,
     suggested: suggestCallSlots(slots),
     frequencyLabel: frequency ? WINDOW_FREQUENCY_LABELS[frequency] : null,
+    missing: recap.missing,
     facts: {
+      recap: recap.text,
       assistant: user.fullName?.trim().split(/\s+/)[0] ?? null,
       company: societe.nom,
       companyPhone: societe.telephone.trim() || null,

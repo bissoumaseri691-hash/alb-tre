@@ -24,8 +24,7 @@ import { requireLeadAccess } from "@/lib/dashboard/context";
 import { formatDate, formatPhone, formatRelativeTime, formatTime, leadSourceLabel, serviceLabel } from "@/lib/dashboard/format";
 import { loadLeadView, type LeadView } from "@/lib/dashboard/lead";
 import { CALL_BLOCKED_LABELS } from "@/lib/dashboard/lead-model";
-import { describeWindowDetails, isWindowService } from "@/lib/domain";
-import { readWindowDetails } from "@/lib/domain/window-details";
+import { isWindowService } from "@/lib/domain";
 import { addNoteAction, changeStatusAction } from "../actions";
 
 export const metadata: Metadata = { title: "Mode appel" };
@@ -57,7 +56,7 @@ export default async function CallPage({ params }: Props) {
 
   const contents: Record<CallStepId, ReactNode> = {
     accroche: <OpeningStep say={say} />,
-    vitres: <WindowsStep say={say} view={view} leadHref={leadHref} />,
+    vitres: <WindowsStep say={say} sheet={sheet} view={view} leadHref={leadHref} />,
     prix: <PriceStep say={say} sheet={sheet} view={view} leadHref={leadHref} />,
     creneau: <SlotStep say={say} sheet={sheet} view={view} />,
     cloture: <ClosingStep say={say} sheet={sheet} view={view} appointmentText={appointmentText} />,
@@ -225,37 +224,33 @@ function OpeningStep({ say }: { say: SayFn }) {
   );
 }
 
-function WindowsStep({ say, view, leadHref }: { say: SayFn; view: LeadView; leadHref: string }) {
+function WindowsStep({ say, sheet, view, leadHref }: { say: SayFn; sheet: CallSheet; view: LeadView; leadHref: string }) {
   const s = CALL_SCRIPT.vitres;
-  const details = readWindowDetails(view.lead.options);
-  const declared = details ? describeWindowDetails(details) : [];
+  const questions = s.questions.filter((q) => sheet.missing.includes(q.id));
+  const recap = sheet.facts.recap !== null;
   return (
     <>
-      <Say>{say(s.intro)}</Say>
-      <ol className="flex flex-col gap-3">
-        {s.questions.map((q, i) => {
-          const answers = declared.filter((d) => (q.fields as readonly string[]).includes(d.label));
-          return (
-            <li key={q.id} className="call-question">
-              <p className="call-say">
-                <span className="call-question-number" aria-hidden="true">
-                  {i + 1}
-                </span>
-                {say(q.ask)}
-              </p>
-              <p className="mt-1.5 text-sm">
-                <span className="text-muted-foreground">Sur la fiche : </span>
-                {answers.length > 0 ? (
-                  <span className="font-medium">{answers.map((a) => (a.label === "Lieu" || a.label === "Côtés" || a.label === "Hauteur" || a.label === "Dernier nettoyage" || a.label === "Fréquence" || a.label === "À prévoir aussi" ? a.value : `${a.label} : ${a.value}`)).join(" · ")}</span>
-                ) : (
-                  <span className="font-medium text-warning-strong">non précisé, à demander</span>
-                )}
-              </p>
-            </li>
-          );
-        })}
-      </ol>
-      {!details && view.lead.quantity ? <p className="text-sm">Nombre de vitres indiqué : {view.lead.quantity} (sans détail par type).</p> : null}
+      <Say>{say(recap ? s.confirm : s.intro)}</Say>
+      {questions.length > 0 ? (
+        <div>
+          <p className="call-label">Seulement ce qui manque dans la demande</p>
+          {recap ? <p className="call-say">{say(s.missingIntro)}</p> : null}
+          <ol className="mt-2 flex flex-col gap-3">
+            {questions.map((q, i) => (
+              <li key={q.id} className="call-question">
+                <p className="call-say">
+                  <span className="call-question-number" aria-hidden="true">
+                    {i + 1}
+                  </span>
+                  {say(q.ask)}
+                </p>
+              </li>
+            ))}
+          </ol>
+        </div>
+      ) : (
+        <p className="text-sm text-muted-foreground">Tout ce qui fait le prix est dans la demande : rien d&apos;autre à demander.</p>
+      )}
       {view.lead.photos.length > 0 ? (
         <p className="text-sm">
           {view.lead.photos.length > 1 ? `${view.lead.photos.length} photos jointes` : "1 photo jointe"} à la demande :{" "}

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { CALL_MESSAGES, CALL_OBJECTIONS, CALL_SCRIPT, fillScript } from "@/content/call-script";
 import type { PricingConfig, StoredWindowGrid, WindowGrid, WindowPricingInput } from "@/lib/pricing";
-import { callPrice, callSlots, callVars, firstSlotDay, spokenSlot, suggestCallSlots, type CallFacts } from "./call-sheet";
+import { callPrice, callSlots, callVars, firstSlotDay, spokenSlot, suggestCallSlots, windowRecap, type CallFacts } from "./call-sheet";
 
 const GRID: WindowGrid = {
   articles: { fenetres: { prixCents: 1000, minutes: 8 }, portesFenetres: { prixCents: 1500, minutes: 12 }, baies: { prixCents: 2500, minutes: 18 }, fenetresToit: null, vitrines: null, portesVitrees: null, entrees: null },
@@ -37,6 +37,7 @@ const HOUSE: WindowPricingInput = {
   distanceKm: 5,
 };
 const FACTS: CallFacts = {
+  recap: "une maison avec un étage, avec 8 fenêtres, 2 portes-fenêtres et 1 baie vitrée. À laver à l'intérieur et à l'extérieur",
   assistant: "Léa",
   company: "Albâtre",
   companyPhone: "01 99 00 00 00",
@@ -131,6 +132,50 @@ describe("créneaux à proposer", () => {
   });
 });
 
+describe("relecture de la demande", () => {
+  const none = { hints: {}, quantity: null, soilingKnown: false };
+
+  it("formulaire détaillé : la demande est relue, rien n'est redemandé", () => {
+    const recap = windowRecap({
+      ...none,
+      details: {
+        lieu: "maison",
+        quantites: { fenetres: 1, baies: 1, portesFenetres: 0 },
+        cotes: "les_deux",
+        hauteur: "plain_pied",
+        options: ["veranda", "petitsCarreaux"],
+        veranda: "parois",
+        frequence: "mensuel",
+        dernierNettoyage: "moins_6_mois",
+      },
+      soilingKnown: true,
+    });
+    expect(recap.text).toBe(
+      "une maison de plain-pied, avec 1 fenêtre et 1 baie vitrée, plus des fenêtres à petits carreaux et une véranda, sans le toit. À laver à l'intérieur et à l'extérieur, un passage tous les mois et le dernier lavage date de moins de six mois",
+    );
+    expect(recap.missing).toEqual([]);
+    const said = fillScript(CALL_SCRIPT.vitres.confirm, { recapitulatif: recap.text });
+    expect(said).toBe(`Parfait. J'ai votre demande sous les yeux : ${recap.text}. C'est bien ça ?`);
+  });
+
+  it("seulement ce qui manque : côtés, hauteur, toit de la véranda, état, rythme", () => {
+    const recap = windowRecap({ ...none, details: { lieu: "maison", quantites: { fenetres: 6 }, options: ["veranda"] } });
+    expect(recap.text).toBe("une maison, avec 6 fenêtres, plus une véranda");
+    expect(recap.missing).toEqual(["cotes", "hauteur", "veranda", "etat", "rythme"]);
+    // Appartement : pas de question sur la hauteur ; véranda seule : pas de question sur le nombre.
+    const flat = windowRecap({ ...none, details: { lieu: "appartement", quantites: {}, cotes: "les_deux", options: ["veranda"], veranda: "toit", frequence: "une_fois", dernierNettoyage: "plus_1_an" } });
+    expect(flat.text).toBe("un appartement, avec une véranda, toit compris, jusqu'à 20 m². À laver à l'intérieur et à l'extérieur, un seul passage et le dernier lavage date de plus d'un an");
+    expect(flat.missing).toEqual([]);
+  });
+
+  it("formulaire court (Meta) : lieu, total et rythme relus, le reste demandé ; rien du tout : toutes les questions", () => {
+    const meta = windowRecap({ details: null, hints: { lieu: "maison", frequence: "trimestriel" }, quantity: 11, soilingKnown: false });
+    expect(meta.text).toBe("une maison, avec environ 11 vitres. Un passage tous les trois mois");
+    expect(meta.missing).toEqual(["detail", "cotes", "hauteur", "etat"]);
+    expect(windowRecap({ ...none, details: null })).toEqual({ text: null, missing: ["nombre", "cotes", "hauteur", "etat", "rythme"] });
+  });
+});
+
 describe("script rempli", () => {
   const price = callPrice({ ...HOUSE, welcomeOffer: { remiseBp: 2000, libelle: "Offre de bienvenue" } }, STORED, CONFIG);
   const slots = callSlots({ today: "2026-12-09", days: 7, weekend: false, timeZone: "Europe/Paris", commune: "Melun", items: [] });
@@ -138,7 +183,7 @@ describe("script rempli", () => {
 
   it("accroche, prix et créneaux avec les données de la demande ; aucune accolade ne reste", () => {
     expect(fillScript(CALL_SCRIPT.accroche.say, vars)).toBe(
-      "Bonjour, je suis bien avec Camille Durand ? C'est Léa d'Albâtre. Vous nous avez demandé un devis pour vos vitres à Melun. Je vous appelle pour voir ça avec vous. Vous avez deux minutes ?",
+      "Bonjour, je suis bien avec Camille Durand ? C'est Léa d'Albâtre. Vous nous avez demandé un devis pour vos vitres à Melun : je vous appelle pour confirmer votre demande et vous donner le prix. Vous avez deux minutes ?",
     );
     const said = fillScript(CALL_SCRIPT.prix.say, vars);
     expect(said).toContain("un forfait de 130 €, au lieu de 162 €, grâce à notre offre de bienvenue");
@@ -157,7 +202,7 @@ describe("script rempli", () => {
 
   it("données manquantes : phrases de repli, rien d'inventé", () => {
     const bare = callVars({ ...FACTS, formula: null, assistant: null, firstName: null, lastName: null, commune: null, guarantee: false, regularDiscount: null }, { kind: "hors_moteur" }, [], null);
-    expect(fillScript(CALL_SCRIPT.accroche.say, bare)).toContain("Bonjour ! C'est [votre prénom] d'Albâtre. Vous nous avez demandé un devis pour vos vitres. Je vous appelle");
+    expect(fillScript(CALL_SCRIPT.accroche.say, bare)).toContain("Bonjour ! C'est [votre prénom] d'Albâtre. Vous nous avez demandé un devis pour vos vitres : je vous appelle pour confirmer");
     expect(fillScript(CALL_SCRIPT.creneau.say, bare)).toBe("Nous regroupons nos passages par secteur dans les prochains jours. Qu'est-ce qui vous arrange le mieux ?");
     expect(fillScript(CALL_MESSAGES[2].text, bare)).not.toContain("Forfait");
     expect(fillScript(CALL_OBJECTIONS[1].answer, bare)).not.toContain("remise");
