@@ -128,7 +128,7 @@ export function SiteTab({
           </div>
           <label className="mt-4 flex items-center gap-3 text-sm">
             <input type="checkbox" name="interventionWeekend" defaultChecked={site.interventionWeekend} className="size-4" />
-            Interventions possibles le week-end, sur demande
+            Interventions le samedi et le dimanche (réponse « week-end » de la FAQ)
           </label>
           <label className="mt-3 flex items-center gap-3 text-sm">
             <input type="checkbox" name="afficherVideos" defaultChecked={site.afficherVideos} className="size-4" />

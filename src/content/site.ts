@@ -307,14 +307,14 @@ export const TAX_CREDIT_PAGE = {
   ways: { title: "Deux façons d'en profiter" },
   who: {
     title: "Qui y a droit",
-    yesTitle: "Vous y avez droit si",
+    yesTitle: "Conditions d'éligibilité",
     yes: [
       "Vous êtes un particulier et votre domicile fiscal est en France.",
       "Nous lavons les vitres du logement où vous vivez : résidence principale ou secondaire, en France.",
       "Vous êtes propriétaire ou locataire, imposable ou non.",
       "Vous réglez autrement qu'en espèces.",
     ],
-    noTitle: "Ce qui n'est pas concerné",
+    noTitle: "Prestations non éligibles",
     no: [
       "Les commerces, les bureaux et les parties communes de copropriété.",
       "Un logement que vous donnez en location.",
@@ -385,10 +385,10 @@ export function taxCreditPartner(facts: TaxCreditFacts): { title: string; intro:
     title: `${facts.company} et la coopérative ${coop}`,
     intro: `Pour ouvrir droit au crédit d'impôt, une prestation doit être facturée par un organisme déclaré « services à la personne ». ${facts.company} est membre de la coopérative ${coop}, déclarée sous le numéro ${facts.declaration}.`,
     points: [
-      { title: "Qui vient chez vous", text: "Toujours nous. Vous gardez le même interlocuteur, de votre demande jusqu'au dernier coup de raclette." },
-      { title: "Qui établit le devis et la facture", text: `La coopérative ${coop}, à son en-tête. C'est ce qui vous donne droit au crédit d'impôt.` },
-      { title: "À qui vous réglez", text: "À la coopérative, par virement, carte bancaire, chèque ou CESU. Jamais en espèces : l'administration fiscale ne les accepte pas." },
-      { title: "Qui vous envoie l'attestation fiscale", text: "La coopérative, au début de chaque année, pour votre déclaration de revenus." },
+      { title: "Qui vient chez vous ?", text: "Toujours nous. Vous gardez le même interlocuteur, de votre demande jusqu'au dernier coup de raclette." },
+      { title: "Qui établit le devis et la facture ?", text: `La coopérative ${coop}, à son en-tête. C'est ce qui vous donne droit au crédit d'impôt.` },
+      { title: "À qui réglez-vous ?", text: "À la coopérative, par virement, carte bancaire, chèque ou CESU. Jamais en espèces : l'administration fiscale ne les accepte pas." },
+      { title: "Qui vous envoie l'attestation fiscale ?", text: "La coopérative, au début de chaque année, pour votre déclaration de revenus." },
     ],
     notes: [
       "Nous intervenons en mode prestataire : vous n'êtes l'employeur de personne et vous n'avez rien à déclarer à l'Urssaf.",
@@ -429,7 +429,7 @@ export function taxCreditFaq(facts: Pick<TaxCreditFacts, "advance">): Array<{ qu
     },
     {
       question: "Puis-je payer en espèces ?",
-      answer: "Non. Une facture réglée en espèces n'est pas acceptée par l'administration fiscale. Vous réglez par virement, carte bancaire, chèque ou CESU.",
+      answer: "Non. Une facture réglée en espèces n'est pas acceptée par l'administration fiscale. Le règlement s'effectue par virement bancaire, carte bancaire, chèque ou CESU.",
     },
   ];
 }
@@ -504,12 +504,12 @@ export const HOME_FAQ: readonly FaqItem[] = [
     theme: "vitres",
     needsWeekend: true,
     question: "Intervenez-vous le week-end ?",
-    answer: "Oui, sur demande : dites-le dans votre demande de devis, nous vous proposons un créneau le samedi ou le dimanche selon nos disponibilités.",
+    answer: "Oui, nous intervenons le samedi et le dimanche. Précisez votre préférence lors de votre demande de devis, un créneau vous sera proposé selon nos disponibilités.",
   },
   {
     theme: "vitres",
     question: "Que se passe-t-il s'il pleut le jour prévu ?",
-    answer: "Une pluie fine ne gêne pas le lavage des vitres. En cas de forte pluie ou de vent, nous vous prévenons et nous reportons le passage, sans frais.",
+    answer: "Une pluie fine ne gêne pas le lavage des vitres. En cas de forte pluie ou de vent, nous vous prévenons et convenons ensemble d'un report, sans frais.",
   },
   {
     question: "Faut-il être présent pendant l'intervention ?",

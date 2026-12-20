@@ -112,7 +112,7 @@ export const CALL_OBJECTIONS: ReadonlyArray<{ question: string; answer: string; 
   {
     question: "« Comment on règle ? »",
     needs: "creditImpot",
-    answer: "[[si:cooperative]]La facture vous est envoyée par la coopérative {cooperative}. [[/si]]Vous réglez par virement, carte bancaire, chèque ou CESU, mais pas en espèces : elles ne comptent pas pour le crédit d'impôt.[[si:avanceImmediate]] Avec l'avance immédiate, c'est l'Urssaf qui prélève votre moitié, après votre accord par email.[[/si]]",
+    answer: "[[si:cooperative]]La facture vous est envoyée par la coopérative {cooperative}. [[/si]]Le règlement se fait par virement, carte bancaire, chèque ou CESU, jamais en espèces : elles ne comptent pas pour le crédit d'impôt.[[si:avanceImmediate]] Avec l'avance immédiate, c'est l'Urssaf qui prélève votre moitié, après votre accord par email.[[/si]]",
   },
   {
     question: "« Vous lavez aussi le toit de la véranda ? »",
@@ -125,7 +125,7 @@ export const CALL_OBJECTIONS: ReadonlyArray<{ question: string; answer: string; 
   {
     question: "« Je ne suis pas là en journée. »",
     needs: "weekend",
-    answer: "Aucun problème : nous pouvons intervenir le week-end, sur demande. Je regarde avec vous un créneau le samedi.",
+    answer: "Aucun problème : nous intervenons aussi le samedi et le dimanche. Je regarde avec vous un créneau le week-end.",
   },
   {
     question: "« Vous êtes assurés ? »",
@@ -134,7 +134,7 @@ export const CALL_OBJECTIONS: ReadonlyArray<{ question: string; answer: string; 
   },
   {
     question: "« Et s'il pleut ? »",
-    answer: "Une pluie fine ne gêne pas le lavage. En cas de forte pluie ou de vent, nous vous prévenons et nous reportons le passage, sans frais.",
+    answer: "Une pluie fine ne gêne pas le lavage. En cas de forte pluie ou de vent, nous vous prévenons et convenons ensemble d'un report, sans frais.",
   },
 ];
 

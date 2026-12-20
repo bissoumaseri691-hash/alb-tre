@@ -110,7 +110,7 @@ describe("crédit d'impôt", () => {
     const partner = taxCreditPartner(facts);
     expect(partner.title).toBe("Vitres Exemple et la coopérative Coop Exemple");
     expect(partner.intro).toContain("membre de la coopérative Coop Exemple, déclarée sous le numéro SAP123456789");
-    expect(partner.points.map((p) => p.title)).toEqual(["Qui vient chez vous", "Qui établit le devis et la facture", "À qui vous réglez", "Qui vous envoie l'attestation fiscale"]);
+    expect(partner.points.map((p) => p.title)).toEqual(["Qui vient chez vous ?", "Qui établit le devis et la facture ?", "À qui réglez-vous ?", "Qui vous envoie l'attestation fiscale ?"]);
     expect(partner.notes.join(" ")).toMatch(/mode prestataire/);
     expect(partner.notes.join(" ")).toContain("TVA à 10 %");
     // Déclaration en propre : pas de coopérative, pas de TVA annoncée.
