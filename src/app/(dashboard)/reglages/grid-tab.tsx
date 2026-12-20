@@ -210,7 +210,7 @@ export function GridTab({
               rows={2}
               maxLength={1000}
               defaultValue={devis.conditionsPaiement}
-              placeholder="Ex. : paiement à la fin de l'intervention, par virement, chèque ou espèces. Pas d'acompte."
+              placeholder="Ex. : paiement à la fin de l'intervention, par virement ou carte bancaire. Pas d'acompte."
             />
             <p className="field-hint">À faire valider par votre comptable. Vide : le devis affiche « [à compléter] ». L&apos;assurance RC pro se règle dans l&apos;onglet Société.</p>
           </div>

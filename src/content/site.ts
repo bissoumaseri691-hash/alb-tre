@@ -271,7 +271,7 @@ export const TAX_CREDIT_COPY = {
   conditions: [
     "Pour les particuliers, dans le logement où ils vivent : résidence principale ou secondaire, propriétaire ou locataire.",
     "Jusqu'à 12 000 € de dépenses par an et par foyer, davantage dans certains cas.",
-    "Règlement par virement, carte bancaire, chèque ou CESU.",
+    "Règlement par virement ou carte bancaire.",
   ],
   excluded: "Les commerces, les bureaux et les parties communes de copropriété n'y ont pas droit.",
   pageLink: "Tout comprendre sur le crédit d'impôt",
@@ -348,7 +348,7 @@ export function taxCreditWays(facts: Pick<TaxCreditFacts, "cooperative" | "advan
     title: facts.advance ? "Sans l'avance immédiate" : "Comment ça se passe",
     promise: "Vous êtes remboursé l'année suivante",
     steps: [
-      "Vous réglez votre facture en entier, par virement, carte bancaire, chèque ou CESU.",
+      "Vous réglez votre facture en entier, par virement ou carte bancaire.",
       "Au début de l'année suivante, vous recevez une attestation fiscale avec le total de l'année.",
       "Vous reportez ce total dans votre déclaration de revenus, case 7DB. Les impôts vous rendent la moitié, par virement si vous n'êtes pas imposable.",
     ],
@@ -387,7 +387,7 @@ export function taxCreditPartner(facts: TaxCreditFacts): { title: string; intro:
     points: [
       { title: "Qui vient chez vous ?", text: "Toujours nous. Vous gardez le même interlocuteur, de votre demande jusqu'au dernier coup de raclette." },
       { title: "Qui établit le devis et la facture ?", text: `La coopérative ${coop}, à son en-tête. C'est ce qui vous donne droit au crédit d'impôt.` },
-      { title: "À qui réglez-vous ?", text: "À la coopérative, par virement, carte bancaire, chèque ou CESU. Jamais en espèces : l'administration fiscale ne les accepte pas." },
+      { title: "À qui réglez-vous ?", text: "À la coopérative, par virement ou carte bancaire. Jamais en espèces : l'administration fiscale ne les accepte pas." },
       { title: "Qui vous envoie l'attestation fiscale ?", text: "La coopérative, au début de chaque année, pour votre déclaration de revenus." },
     ],
     notes: [
@@ -429,7 +429,7 @@ export function taxCreditFaq(facts: Pick<TaxCreditFacts, "advance">): Array<{ qu
     },
     {
       question: "Puis-je payer en espèces ?",
-      answer: "Non. Une facture réglée en espèces n'est pas acceptée par l'administration fiscale. Le règlement s'effectue par virement bancaire, carte bancaire, chèque ou CESU.",
+      answer: "Non. Une facture réglée en espèces n'est pas acceptée par l'administration fiscale. Le règlement s'effectue par virement ou par carte bancaire.",
     },
   ];
 }

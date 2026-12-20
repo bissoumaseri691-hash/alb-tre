@@ -112,7 +112,7 @@ export const CALL_OBJECTIONS: ReadonlyArray<{ question: string; answer: string; 
   {
     question: "« Comment on règle ? »",
     needs: "creditImpot",
-    answer: "[[si:cooperative]]La facture vous est envoyée par la coopérative {cooperative}. [[/si]]Le règlement se fait par virement, carte bancaire, chèque ou CESU, jamais en espèces : elles ne comptent pas pour le crédit d'impôt.[[si:avanceImmediate]] Avec l'avance immédiate, c'est l'Urssaf qui prélève votre moitié, après votre accord par email.[[/si]]",
+    answer: "[[si:cooperative]]La facture vous est envoyée par la coopérative {cooperative}. [[/si]]Le règlement se fait par virement ou carte bancaire, jamais en espèces : elles ne comptent pas pour le crédit d'impôt.[[si:avanceImmediate]] Avec l'avance immédiate, c'est l'Urssaf qui prélève votre moitié, après votre accord par email.[[/si]]",
   },
   {
     question: "« Vous lavez aussi le toit de la véranda ? »",
